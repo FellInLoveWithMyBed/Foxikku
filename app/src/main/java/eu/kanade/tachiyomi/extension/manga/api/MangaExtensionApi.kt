@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.extension.manga.api
 
 import android.content.Context
+import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.extension.ExtensionUpdateNotifier
 import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
 import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
@@ -38,6 +39,7 @@ internal class MangaExtensionApi {
     private val getExtensionRepo: GetMangaExtensionRepo by injectLazy()
     private val updateExtensionRepo: UpdateMangaExtensionRepo by injectLazy()
     private val extensionManager: MangaExtensionManager by injectLazy()
+    private val sourcePreferences: SourcePreferences by injectLazy()
     private val json: Json by injectLazy()
 
     // FOX --> v2 store index (index.pb) support
@@ -49,8 +51,14 @@ internal class MangaExtensionApi {
     }
 
     suspend fun findExtensions(): List<MangaExtension.Available> {
+        // FOX --> skip the repos the user turned off, ported from Komikku
+        val disabledRepos = sourcePreferences.disabledMangaExtensionRepos().get()
+        // FOX <--
         return withIOContext {
             getExtensionRepo.getAll()
+                // FOX -->
+                .filterNot { it.baseUrl in disabledRepos }
+                // FOX <--
                 .map { async { getExtensions(it) } }
                 .awaitAll()
                 .flatten()

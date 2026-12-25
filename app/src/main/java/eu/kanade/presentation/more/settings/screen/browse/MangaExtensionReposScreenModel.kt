@@ -4,10 +4,12 @@ import androidx.compose.runtime.Immutable
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import dev.icerock.moko.resources.StringResource
+import eu.kanade.domain.source.service.SourcePreferences
 import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import mihon.domain.extensionrepo.manga.interactor.CreateMangaExtensionRepo
@@ -16,6 +18,7 @@ import mihon.domain.extensionrepo.manga.interactor.GetMangaExtensionRepo
 import mihon.domain.extensionrepo.manga.interactor.ReplaceMangaExtensionRepo
 import mihon.domain.extensionrepo.manga.interactor.UpdateMangaExtensionRepo
 import mihon.domain.extensionrepo.model.ExtensionRepo
+import tachiyomi.core.common.preference.getAndSet
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.i18n.MR
 import uy.kohesive.injekt.Injekt
@@ -27,6 +30,7 @@ class MangaExtensionReposScreenModel(
     private val deleteExtensionRepo: DeleteMangaExtensionRepo = Injekt.get(),
     private val replaceExtensionRepo: ReplaceMangaExtensionRepo = Injekt.get(),
     private val updateExtensionRepo: UpdateMangaExtensionRepo = Injekt.get(),
+    private val sourcePreferences: SourcePreferences = Injekt.get(),
 ) : StateScreenModel<RepoScreenState>(RepoScreenState.Loading) {
 
     private val _events: Channel<RepoEvent> = Channel(Int.MAX_VALUE)
@@ -34,14 +38,20 @@ class MangaExtensionReposScreenModel(
 
     init {
         screenModelScope.launchIO {
-            getExtensionRepo.subscribeAll()
-                .collectLatest { repos ->
+            // FOX --> watch the repos and the disabled set together, ported from Komikku
+            combine(
+                getExtensionRepo.subscribeAll(),
+                sourcePreferences.disabledMangaExtensionRepos().changes(),
+            ) { repos, disabled -> repos.toImmutableSet() to disabled }
+                .collectLatest { (repos, disabled) ->
                     mutableState.update {
                         RepoScreenState.Success(
-                            repos = repos.toImmutableSet(),
+                            repos = repos,
+                            disabledRepos = disabled,
                         )
                     }
                 }
+            // FOX <--
         }
     }
 
@@ -96,6 +106,18 @@ class MangaExtensionReposScreenModel(
         }
     }
 
+    // FOX --> turn one repo on or off, ported from Komikku
+
+    /**
+     * A disabled repo stays in the list, but its extensions are hidden and get no updates.
+     */
+    fun setRepoEnabled(baseUrl: String, enabled: Boolean) {
+        sourcePreferences.disabledMangaExtensionRepos().getAndSet { disabled ->
+            if (enabled) disabled - baseUrl else disabled + baseUrl
+        }
+    }
+    // FOX <--
+
     fun showDialog(dialog: RepoDialog) {
         mutableState.update {
             when (it) {
@@ -136,6 +158,9 @@ sealed class RepoScreenState {
     @Immutable
     data class Success(
         val repos: ImmutableSet<ExtensionRepo>,
+        // FOX --> base URL of each repo the user turned off
+        val disabledRepos: Set<String> = emptySet(),
+        // FOX <--
         val oldRepos: ImmutableSet<String>? = null,
         val dialog: RepoDialog? = null,
     ) : RepoScreenState() {
