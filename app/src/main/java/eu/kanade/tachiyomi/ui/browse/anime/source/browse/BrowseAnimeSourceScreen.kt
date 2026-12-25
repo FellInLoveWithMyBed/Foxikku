@@ -24,7 +24,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -139,10 +138,8 @@ data class BrowseAnimeSourceScreen(
         var topBarHeight by remember { mutableIntStateOf(0) }
         // FOX --> bulk favourite, ported from Komikku
         val animeList = screenModel.animePagerFlowFlow.collectAsLazyPagingItems()
-        // Read the loaded anime here, in composition, not inside the button callbacks.
-        val loadedAnime by remember(animeList) {
-            derivedStateOf { animeList.itemSnapshotList.items.mapNotNull { it.value } }
-        }
+        // The screen model records the loaded anime, so select all does not read the list snapshot.
+        val loadedAnime by screenModel.loadedAnime.collectAsState()
         // FOX <--
         Scaffold(
             topBar = {
