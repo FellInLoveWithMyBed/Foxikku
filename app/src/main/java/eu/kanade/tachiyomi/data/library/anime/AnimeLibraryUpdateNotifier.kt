@@ -251,13 +251,24 @@ class AnimeLibraryUpdateNotifier(
 
             val description = getNewEpisodesDescription(episodes)
             setContentText(description)
-            setStyle(NotificationCompat.BigTextStyle().bigText(description))
 
             setSmallIcon(R.drawable.ic_ani)
 
+            // FOX -->
+            // Show the cover as a big picture, like Anikku does.
             if (icon != null) {
                 setLargeIcon(icon)
+                setStyle(
+                    NotificationCompat.BigPictureStyle()
+                        .bigPicture(icon)
+                        .bigLargeIcon(notificationBitmap)
+                        .setBigContentTitle(anime.title)
+                        .setSummaryText(description),
+                )
+            } else {
+                setStyle(NotificationCompat.BigTextStyle().bigText(description))
             }
+            // FOX <--
 
             setGroup(Notifications.GROUP_NEW_EPISODES)
             setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
