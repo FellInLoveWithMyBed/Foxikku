@@ -99,7 +99,9 @@ private fun ExtensionRepoListItem(
 
             IconButton(
                 onClick = {
-                    val url = "${repo.baseUrl}/index.min.json"
+                    // FOX --> the base link works for both store formats
+                    val url = repo.baseUrl
+                    // FOX <--
                     context.copyToClipboard(url, url)
                 },
             ) {
