@@ -336,6 +336,21 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
         }
 
         if (failedUpdates.isNotEmpty()) {
+            // FOX --> keep the failed anime for the in-app error list, from Komikku
+            val now = System.currentTimeMillis()
+            failedUpdates.forEach { (anime, message) ->
+                AnimeUpdateErrorStore.record(
+                    context,
+                    AnimeUpdateError(
+                        animeId = anime.id,
+                        title = anime.title,
+                        sourceId = anime.source,
+                        message = message ?: context.stringResource(MR.strings.unknown_error),
+                        timestamp = now,
+                    ),
+                )
+            }
+            // FOX <--
             val errorFile = writeErrorFile(failedUpdates)
             notifier.showUpdateErrorNotification(
                 failedUpdates.size,
