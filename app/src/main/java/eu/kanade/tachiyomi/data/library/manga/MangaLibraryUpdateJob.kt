@@ -321,6 +321,20 @@ class MangaLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
         }
 
         if (failedUpdates.isNotEmpty()) {
+            // FOX --> keep the failed manga for the in-app error list, from Komikku
+            MangaUpdateErrorStore.recordAll(
+                context,
+                failedUpdates.map { (manga, message) ->
+                    MangaUpdateError(
+                        mangaId = manga.id,
+                        title = manga.title,
+                        sourceId = manga.source,
+                        message = message ?: context.stringResource(MR.strings.unknown_error),
+                        timestamp = System.currentTimeMillis(),
+                    )
+                },
+            )
+            // FOX <--
             val errorFile = writeErrorFile(failedUpdates)
             notifier.showUpdateErrorNotification(
                 failedUpdates.size,

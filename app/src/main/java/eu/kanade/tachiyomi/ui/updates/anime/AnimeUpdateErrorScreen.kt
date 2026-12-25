@@ -15,6 +15,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -30,6 +31,7 @@ import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.data.library.anime.AnimeUpdateError
 import eu.kanade.tachiyomi.data.library.anime.AnimeUpdateErrorStore
+import eu.kanade.tachiyomi.ui.browse.anime.migration.search.MigrateAnimeSearchScreen
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.i18n.MR
@@ -89,6 +91,9 @@ class AnimeUpdateErrorScreen : Screen() {
                                 AnimeUpdateErrorItem(
                                     error = error,
                                     onClick = { navigator.push(AnimeScreen(error.animeId)) },
+                                    onMigrate = {
+                                        navigator.push(MigrateAnimeSearchScreen(error.animeId))
+                                    },
                                     onDelete = { AnimeUpdateErrorStore.remove(context, listOf(error.animeId)) },
                                 )
                             }
@@ -104,6 +109,7 @@ class AnimeUpdateErrorScreen : Screen() {
 private fun AnimeUpdateErrorItem(
     error: AnimeUpdateError,
     onClick: () -> Unit,
+    onMigrate: () -> Unit,
     onDelete: () -> Unit,
 ) {
     Row(
@@ -133,6 +139,11 @@ private fun AnimeUpdateErrorItem(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        // FOX --> migrate the failed anime to another source
+        TextButton(onClick = onMigrate) {
+            Text(text = stringResource(MR.strings.action_migrate))
+        }
+        // FOX <--
         IconButton(onClick = onDelete) {
             Icon(
                 imageVector = Icons.Outlined.DeleteOutline,

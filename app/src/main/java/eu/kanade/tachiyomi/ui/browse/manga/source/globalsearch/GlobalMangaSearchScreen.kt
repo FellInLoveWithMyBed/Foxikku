@@ -13,6 +13,7 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.core.util.ifMangaSourcesLoaded
 import eu.kanade.presentation.browse.manga.GlobalMangaSearchScreen
 import eu.kanade.presentation.util.Screen
+import eu.kanade.tachiyomi.ui.browse.manga.BulkFavoriteMangaScreenModel
 import eu.kanade.tachiyomi.ui.browse.manga.source.browse.BrowseMangaSourceScreen
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
 import tachiyomi.presentation.core.screens.LoadingScreen
@@ -38,6 +39,10 @@ class GlobalMangaSearchScreen(
             )
         }
         val state by screenModel.state.collectAsState()
+        // FOX --> bulk favourite, ported from Komikku
+        val bulkFavoriteScreenModel = rememberScreenModel { BulkFavoriteMangaScreenModel() }
+        val bulkFavoriteState by bulkFavoriteScreenModel.state.collectAsState()
+        // FOX <--
         var showSingleLoadingScreen by remember {
             mutableStateOf(
                 searchQuery.isNotEmpty() && !extensionFilter.isNullOrEmpty() && state.total == 1,
@@ -65,6 +70,9 @@ class GlobalMangaSearchScreen(
         } else {
             GlobalMangaSearchScreen(
                 state = state,
+                // FOX --> bulk favourite, ported from Komikku
+                bulkFavoriteScreenModel = bulkFavoriteScreenModel,
+                // FOX <--
                 navigateUp = navigator::pop,
                 onChangeSearchQuery = screenModel::updateSearchQuery,
                 onSearch = { screenModel.search() },
@@ -74,8 +82,22 @@ class GlobalMangaSearchScreen(
                 onClickSource = {
                     navigator.push(BrowseMangaSourceScreen(it.id, state.searchQuery))
                 },
-                onClickItem = { navigator.push(MangaScreen(it.id, true)) },
-                onLongClickItem = { navigator.push(MangaScreen(it.id, true)) },
+                // FOX --> bulk favourite, ported from Komikku
+                onClickItem = {
+                    if (bulkFavoriteState.selectionMode) {
+                        bulkFavoriteScreenModel.toggleSelection(it)
+                    } else {
+                        navigator.push(MangaScreen(it.id, true))
+                    }
+                },
+                onLongClickItem = {
+                    if (bulkFavoriteState.selectionMode) {
+                        bulkFavoriteScreenModel.toggleSelection(it)
+                    } else {
+                        navigator.push(MangaScreen(it.id, true))
+                    }
+                },
+                // FOX <--
             )
         }
     }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.PushPin
@@ -26,8 +27,11 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import eu.kanade.presentation.components.AppBar
+import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.SearchToolbar
 import eu.kanade.tachiyomi.ui.browse.manga.source.globalsearch.MangaSourceFilter
+import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
@@ -45,6 +49,9 @@ fun GlobalMangaSearchToolbar(
     onlyShowHasResults: Boolean,
     onToggleResults: () -> Unit,
     scrollBehavior: TopAppBarScrollBehavior,
+    // FOX --> bulk favourite, ported from Komikku
+    onBulkSelectClick: (() -> Unit)? = null,
+    // FOX <--
 ) {
     Column(modifier = Modifier.background(MaterialTheme.colorScheme.surface)) {
         Box {
@@ -55,6 +62,21 @@ fun GlobalMangaSearchToolbar(
                 onClickCloseSearch = navigateUp,
                 navigateUp = navigateUp,
                 scrollBehavior = scrollBehavior,
+                // FOX --> bulk favourite, ported from Komikku
+                actions = {
+                    if (onBulkSelectClick != null) {
+                        AppBarActions(
+                            actions = persistentListOf(
+                                AppBar.Action(
+                                    title = stringResource(MR.strings.add_to_library),
+                                    icon = Icons.Outlined.Checklist,
+                                    onClick = onBulkSelectClick,
+                                ),
+                            ),
+                        )
+                    }
+                },
+                // FOX <--
             )
             if (progress in 1..<total) {
                 LinearProgressIndicator(

@@ -43,8 +43,11 @@ fun MangaUpdateScreen(
     onMultiBookmarkClicked: (List<MangaUpdatesItem>, bookmark: Boolean) -> Unit,
     onMultiMarkAsReadClicked: (List<MangaUpdatesItem>, read: Boolean) -> Unit,
     onMultiDeleteClicked: (List<MangaUpdatesItem>) -> Unit,
-    onUpdateSelected: (MangaUpdatesItem, Boolean, Boolean, Boolean) -> Unit,
+    onUpdateSelected: (MangaUpdatesItem, MangaUpdateSelectionOptions) -> Unit,
     onOpenChapter: (MangaUpdatesItem) -> Unit,
+    // FOX --> grouped updates, ported from Komikku
+    collapseToggle: (key: String) -> Unit,
+    // FOX <--
 ) {
     BackHandler(enabled = state.selectionMode, onBack = { onSelectAll(false) })
 
@@ -93,6 +96,10 @@ fun MangaUpdateScreen(
                         mangaUpdatesUiItems(
                             uiModels = state.getUiModel(),
                             selectionMode = state.selectionMode,
+                            // FOX --> grouped updates, ported from Komikku
+                            expandedState = state.expandedState,
+                            collapseToggle = collapseToggle,
+                            // FOX <--
                             onUpdateSelected = onUpdateSelected,
                             onClickCover = onClickCover,
                             onClickUpdate = onOpenChapter,
@@ -140,7 +147,29 @@ private fun MangaUpdatesBottomBar(
     )
 }
 
+// FOX --> grouped updates, ported from Komikku
+
+/** Bundles the flags of one selection into one type. */
+data class MangaUpdateSelectionOptions(
+    val selected: Boolean,
+    val fromLongPress: Boolean = false,
+    val isGroup: Boolean = false,
+    val isExpanded: Boolean = false,
+)
+// FOX <--
+
 sealed interface MangaUpdatesUiModel {
     data class Header(val date: LocalDate) : MangaUpdatesUiModel
-    data class Item(val item: MangaUpdatesItem) : MangaUpdatesUiModel
+
+    // FOX --> grouped updates, ported from Komikku
+
+    /** One manga row. [Leader] is the first row of a group and holds the collapse button. */
+    sealed interface Row : MangaUpdatesUiModel {
+        val item: MangaUpdatesItem
+    }
+
+    data class Leader(override val item: MangaUpdatesItem, val isExpandable: Boolean) : Row
+
+    data class Item(override val item: MangaUpdatesItem) : Row
+    // FOX <--
 }

@@ -1,5 +1,8 @@
 package eu.kanade.presentation.updates.manga
 
+import androidx.compose.animation.graphics.res.animatedVectorResource
+import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
+import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
@@ -16,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -39,8 +44,10 @@ import eu.kanade.presentation.entries.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.entries.manga.components.ChapterDownloadIndicator
 import eu.kanade.presentation.util.animateItemFastScroll
 import eu.kanade.presentation.util.relativeTimeSpanString
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
 import eu.kanade.tachiyomi.ui.updates.manga.MangaUpdatesItem
+import eu.kanade.tachiyomi.util.lang.toLocalDate
 import tachiyomi.domain.updates.manga.model.MangaUpdatesWithRelations
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.ListGroupHeader
@@ -69,7 +76,11 @@ internal fun LazyListScope.mangaUpdatesLastUpdatedItem(
 internal fun LazyListScope.mangaUpdatesUiItems(
     uiModels: List<MangaUpdatesUiModel>,
     selectionMode: Boolean,
-    onUpdateSelected: (MangaUpdatesItem, Boolean, Boolean, Boolean) -> Unit,
+    // FOX --> grouped updates, ported from Komikku
+    expandedState: Set<String>,
+    collapseToggle: (key: String) -> Unit,
+    // FOX <--
+    onUpdateSelected: (MangaUpdatesItem, MangaUpdateSelectionOptions) -> Unit,
     onClickCover: (MangaUpdatesItem) -> Unit,
     onClickUpdate: (MangaUpdatesItem) -> Unit,
     onDownloadChapter: (List<MangaUpdatesItem>, ChapterDownloadAction) -> Unit,
@@ -79,12 +90,14 @@ internal fun LazyListScope.mangaUpdatesUiItems(
         contentType = {
             when (it) {
                 is MangaUpdatesUiModel.Header -> "header"
+                is MangaUpdatesUiModel.Leader -> "item"
                 is MangaUpdatesUiModel.Item -> "item"
             }
         },
         key = {
             when (it) {
                 is MangaUpdatesUiModel.Header -> "mangaUpdatesHeader-${it.hashCode()}"
+                is MangaUpdatesUiModel.Leader -> "mangaUpdates-${it.item.update.mangaId}-${it.item.update.chapterId}"
                 is MangaUpdatesUiModel.Item -> "mangaUpdates-${it.item.update.mangaId}-${it.item.update.chapterId}"
             }
         },
@@ -96,12 +109,19 @@ internal fun LazyListScope.mangaUpdatesUiItems(
                     text = relativeDateText(item.date),
                 )
             }
-            is MangaUpdatesUiModel.Item -> {
+            is MangaUpdatesUiModel.Leader -> {
                 val updatesItem = item.item
+                val expanded = expandedState.contains(updatesItem.groupKey())
                 MangaUpdatesUiItem(
                     modifier = Modifier.animateItemFastScroll(),
                     update = updatesItem.update,
                     selected = updatesItem.selected,
+                    // FOX --> grouped updates, ported from Komikku
+                    isLeader = true,
+                    isExpandable = item.isExpandable,
+                    expanded = expanded,
+                    collapseToggle = { collapseToggle(updatesItem.groupKey()) },
+                    // FOX <--
                     readProgress = updatesItem.update.lastPageRead
                         .takeIf { !updatesItem.update.read && it > 0L }
                         ?.let {
@@ -111,15 +131,30 @@ internal fun LazyListScope.mangaUpdatesUiItems(
                             )
                         },
                     onLongClick = {
-                        onUpdateSelected(updatesItem, !updatesItem.selected, true, true)
+                        onUpdateSelected(
+                            updatesItem,
+                            // FOX --> grouped updates, ported from Komikku
+                            MangaUpdateSelectionOptions(
+                                selected = !updatesItem.selected,
+                                fromLongPress = true,
+                                isGroup = item.isExpandable,
+                                isExpanded = expanded,
+                            ),
+                            // FOX <--
+                        )
                     },
                     onClick = {
                         when {
                             selectionMode -> onUpdateSelected(
                                 updatesItem,
-                                !updatesItem.selected,
-                                true,
-                                false,
+                                // FOX --> grouped updates, ported from Komikku
+                                MangaUpdateSelectionOptions(
+                                    selected = !updatesItem.selected,
+                                    fromLongPress = false,
+                                    isGroup = item.isExpandable,
+                                    isExpanded = expanded,
+                                ),
+                                // FOX <--
                             )
                             else -> onClickUpdate(updatesItem)
                         }
@@ -132,15 +167,85 @@ internal fun LazyListScope.mangaUpdatesUiItems(
                     downloadProgressProvider = updatesItem.downloadProgressProvider,
                 )
             }
+            is MangaUpdatesUiModel.Item -> {
+                val updatesItem = item.item
+                // FOX -->
+                // Grouped updates, ported from Komikku: a chapter row of a group is drawn only
+                // after the group is expanded.
+                if (!expandedState.contains(updatesItem.groupKey())) return@items
+                // FOX <--
+                MangaUpdatesUiItem(
+                    modifier = Modifier.animateItemFastScroll(),
+                    update = updatesItem.update,
+                    selected = updatesItem.selected,
+                    // FOX --> every row of a group draws the cover and the title
+                    isLeader = true,
+                    isExpandable = false,
+                    expanded = false,
+                    collapseToggle = {},
+                    // FOX <--
+                    readProgress = updatesItem.update.lastPageRead
+                        .takeIf { !updatesItem.update.read && it > 0L }
+                        ?.let {
+                            stringResource(
+                                MR.strings.chapter_progress,
+                                it + 1,
+                            )
+                        },
+                    // FOX --> grouped updates, ported from Komikku
+                    onLongClick = {
+                        onUpdateSelected(
+                            updatesItem,
+                            MangaUpdateSelectionOptions(
+                                selected = !updatesItem.selected,
+                                fromLongPress = true,
+                            ),
+                        )
+                    },
+                    onClick = {
+                        when {
+                            selectionMode -> onUpdateSelected(
+                                updatesItem,
+                                MangaUpdateSelectionOptions(
+                                    selected = !updatesItem.selected,
+                                    fromLongPress = false,
+                                ),
+                            )
+                            else -> onClickUpdate(updatesItem)
+                        }
+                    },
+                    // FOX <--
+                    onClickCover = { onClickCover(updatesItem) }.takeIf { !selectionMode },
+                    onDownloadChapter = { action: ChapterDownloadAction ->
+                        onDownloadChapter(listOf(updatesItem), action)
+                    }.takeIf { !selectionMode },
+                    downloadStateProvider = updatesItem.downloadStateProvider,
+                    downloadProgressProvider = updatesItem.downloadProgressProvider,
+                )
+            }
         }
     }
 }
+
+// FOX --> grouped updates, ported from Komikku
+
+/** Key of one manga group on one day. It says if that group is expanded. */
+internal fun MangaUpdatesItem.groupKey(): String {
+    return "${update.dateFetch.toLocalDate().toEpochDay()}-${update.mangaId}"
+}
+// FOX <--
 
 @Composable
 private fun MangaUpdatesUiItem(
     update: MangaUpdatesWithRelations,
     selected: Boolean,
     readProgress: String?,
+    // FOX --> grouped updates, ported from Komikku
+    isLeader: Boolean,
+    isExpandable: Boolean,
+    expanded: Boolean,
+    collapseToggle: () -> Unit,
+    // FOX <--
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onClickCover: (() -> Unit)?,
@@ -231,6 +336,25 @@ private fun MangaUpdatesUiItem(
                 }
             }
         }
+
+        // FOX --> grouped updates, ported from Komikku
+        if (isLeader && isExpandable) {
+            IconButton(
+                onClick = collapseToggle,
+                modifier = Modifier.size(40.dp),
+            ) {
+                val painter = rememberAnimatedVectorPainter(
+                    AnimatedImageVector.animatedVectorResource(R.drawable.anim_caret_down),
+                    !expanded,
+                )
+                Icon(
+                    painter = painter,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+        // FOX <--
 
         ChapterDownloadIndicator(
             enabled = onDownloadChapter != null,
