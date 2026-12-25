@@ -37,6 +37,7 @@ class ExtensionRepoService(
             .removeSuffix("/index.pb")
             .removeSuffix("/index.min.json")
             .removeSuffix("/index.json")
+            .removeSuffix("/repo.json")
             .removeSuffix("/")
 
         return fetchStoreDetails(baseUrl) ?: fetchLegacyRepoDetails(baseUrl)

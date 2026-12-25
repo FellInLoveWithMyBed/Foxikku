@@ -23,6 +23,7 @@ class CreateMangaExtensionRepo(
             .removeSuffix("/index.min.json")
             .removeSuffix("/index.pb")
             .removeSuffix("/index.json")
+            .removeSuffix("/repo.json")
             .removeSuffix("/")
         // FOX <--
         return service.fetchRepoDetails(baseUrl)?.let { insert(it) } ?: Result.InvalidUrl

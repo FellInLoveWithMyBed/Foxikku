@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.source
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
+import eu.kanade.tachiyomi.source.model.SMangaUpdate
 import eu.kanade.tachiyomi.util.awaitSingle
 import rx.Observable
 
@@ -59,6 +60,29 @@ interface MangaSource {
     @Suppress("DEPRECATION")
     suspend fun getPageList(chapter: SChapter): List<Page> {
         return fetchPageList(chapter).awaitSingle()
+    }
+
+    /**
+     * Get the updated details and chapters of a manga in one call.
+     *
+     * A source built for extensions-lib 1.6 overrides this. Older sources keep the two separate
+     * calls below, so the default here falls back to them.
+     *
+     * @since extensions-lib 1.6
+     * @param manga the manga to update.
+     * @param chapters the chapters that are already known.
+     * @param fetchDetails fetch the details again.
+     * @param fetchChapters fetch the chapter list again.
+     */
+    suspend fun getMangaUpdate(
+        manga: SManga,
+        chapters: List<SChapter>,
+        fetchDetails: Boolean,
+        fetchChapters: Boolean,
+    ): SMangaUpdate {
+        val newManga = if (fetchDetails) getMangaDetails(manga) else manga
+        val newChapters = if (fetchChapters) getChapterList(manga) else chapters
+        return SMangaUpdate(newManga, newChapters)
     }
 
     @Deprecated(

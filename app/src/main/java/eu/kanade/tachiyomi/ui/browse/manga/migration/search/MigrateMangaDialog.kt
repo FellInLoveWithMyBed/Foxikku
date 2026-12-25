@@ -183,7 +183,14 @@ internal class MigrateMangaDialogScreenModel(
         mutableState.update { it.copy(isMigrating = true) }
 
         try {
-            val chapters = source.getChapterList(newManga.toSManga())
+            // FOX --> one combined call, so extensions built for extensions-lib 1.6 work
+            val chapters = source.getMangaUpdate(
+                manga = newManga.toSManga(),
+                chapters = emptyList(),
+                fetchDetails = false,
+                fetchChapters = true,
+            ).chapters
+            // FOX <--
 
             migrateMangaInternal(
                 oldSource = prevSource,

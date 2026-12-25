@@ -276,8 +276,15 @@ class MangaScreenModel(
         val state = successState ?: return
         try {
             withIOContext {
-                val networkManga = state.source.getMangaDetails(state.manga.toSManga())
-                updateManga.awaitUpdateFromSource(state.manga, networkManga, manualFetch)
+                // FOX --> one combined call, so extensions built for extensions-lib 1.6 work
+                val update = state.source.getMangaUpdate(
+                    manga = state.manga.toSManga(),
+                    chapters = emptyList(),
+                    fetchDetails = true,
+                    fetchChapters = false,
+                )
+                updateManga.awaitUpdateFromSource(state.manga, update.manga, manualFetch)
+                // FOX <--
             }
         } catch (e: Throwable) {
             // Ignore early hints "errors" that aren't handled by OkHttp
@@ -570,7 +577,14 @@ class MangaScreenModel(
         val state = successState ?: return
         try {
             withIOContext {
-                val chapters = state.source.getChapterList(state.manga.toSManga())
+                // FOX --> one combined call, so extensions built for extensions-lib 1.6 work
+                val chapters = state.source.getMangaUpdate(
+                    manga = state.manga.toSManga(),
+                    chapters = emptyList(),
+                    fetchDetails = false,
+                    fetchChapters = true,
+                ).chapters
+                // FOX <--
 
                 val newChapters = syncChaptersWithSource.await(
                     chapters,
