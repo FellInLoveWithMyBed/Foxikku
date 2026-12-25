@@ -4,9 +4,7 @@ package eu.kanade.tachiyomi.ui.browse.anime
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.util.fastAny
-import androidx.compose.ui.util.fastDistinctBy
 import androidx.compose.ui.util.fastForEach
-import androidx.compose.ui.util.fastForEachIndexed
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import eu.kanade.domain.entries.anime.interactor.UpdateAnime
@@ -20,7 +18,6 @@ import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.mutate
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
-import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -57,10 +54,6 @@ class BulkFavoriteAnimeScreenModel(
     private val addTracks: AddAnimeTracks = Injekt.get(),
 ) : StateScreenModel<BulkFavoriteAnimeScreenModel.State>(initialState) {
 
-    fun backHandler() {
-        toggleSelectionMode(false)
-    }
-
     fun toggleSelectionMode(newMode: Boolean? = null) {
         mutableState.update { state ->
             val mode = newMode ?: !state.selectionMode
@@ -69,10 +62,6 @@ class BulkFavoriteAnimeScreenModel(
                 selection = if (mode) state.selection else persistentListOf(),
             )
         }
-    }
-
-    fun select(anime: Anime) {
-        toggleSelection(anime, toSelectedState = true)
     }
 
     /**
@@ -96,27 +85,14 @@ class BulkFavoriteAnimeScreenModel(
         }
     }
 
-    fun reverseSelection(animes: List<Anime>) {
-        mutableState.update { state ->
-            val newSelection = animes
-                .filterNot { anime -> state.selection.contains(anime) }
-                .fastDistinctBy { it.id }
-                .toPersistentList()
-            state.copy(
-                selection = newSelection,
-                selectionMode = newSelection.isNotEmpty(),
-            )
-        }
-    }
-
     /**
      * Looks for a duplicate in the library before adding. If one exists, it shows the duplicate
      * dialog. If not, it adds the selected anime to the library.
      */
-    fun addFavorite(startIdx: Int = 0) {
+    fun addFavorite() {
         screenModelScope.launch {
             startRunning()
-            val duplicate = findDuplicate(startIdx)
+            val duplicate = findDuplicate()
             if (duplicate != null) {
                 setDialog(Dialog.AddDuplicateAnime(duplicate.first, duplicate.second))
             } else {
@@ -186,24 +162,14 @@ class BulkFavoriteAnimeScreenModel(
         }
     }
 
-    private suspend fun findDuplicate(startIdx: Int = 0): Pair<Anime, Anime>? {
+    private suspend fun findDuplicate(): Pair<Anime, Anime>? {
         val animes = state.value.selection
-        animes.fastForEachIndexed { index, anime ->
-            if (index < startIdx) return@fastForEachIndexed
+        animes.fastForEach { anime ->
             val duplicate = getDuplicateLibraryAnime.await(anime).getOrNull(0)
-                ?: return@fastForEachIndexed
+                ?: return@fastForEach
             return anime to duplicate
         }
         return null
-    }
-
-    fun removeDuplicateSelectedAnime(index: Int) {
-        mutableState.update { state ->
-            val newSelection = state.selection.mutate { list ->
-                list.removeAt(index)
-            }
-            state.copy(selection = newSelection)
-        }
     }
 
     /**
@@ -279,7 +245,7 @@ class BulkFavoriteAnimeScreenModel(
     /**
      * Adds or removes one anime from the library.
      */
-    fun changeAnimeFavorite(anime: Anime) {
+    private fun changeAnimeFavorite(anime: Anime) {
         screenModelScope.launch {
             var new = anime.copy(
                 favorite = !anime.favorite,
@@ -356,7 +322,7 @@ class BulkFavoriteAnimeScreenModel(
         }
     }
 
-    fun stopRunning() {
+    private fun stopRunning() {
         mutableState.update {
             it.copy(isRunning = false)
         }

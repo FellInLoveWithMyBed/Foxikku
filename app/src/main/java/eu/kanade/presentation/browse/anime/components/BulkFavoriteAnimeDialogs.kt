@@ -2,14 +2,11 @@
 // Bulk favourite dialogs, ported from Komikku.
 package eu.kanade.presentation.browse.anime.components
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import cafe.adriel.voyager.navigator.LocalNavigator
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
-import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.entries.anime.DuplicateAnimeDialog
 import eu.kanade.tachiyomi.ui.browse.anime.BulkFavoriteAnimeScreenModel
 import eu.kanade.tachiyomi.ui.browse.anime.BulkFavoriteAnimeScreenModel.Dialog
@@ -18,8 +15,6 @@ import eu.kanade.tachiyomi.ui.browse.anime.migration.search.MigrateAnimeDialog
 import eu.kanade.tachiyomi.ui.browse.anime.migration.search.MigrateAnimeDialogScreenModel
 import eu.kanade.tachiyomi.ui.category.CategoriesTab
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
-import tachiyomi.i18n.MR
-import tachiyomi.presentation.core.i18n.stringResource
 
 /**
  * Shows the dialogs of the bulk favourite mode.
@@ -70,21 +65,5 @@ fun BulkFavoriteAnimeDialogs(
 
         null -> {}
     }
-}
-
-/**
- * The app bar action that turns on the bulk selection mode.
- */
-@Composable
-fun bulkSelectionButton(
-    isRunning: Boolean,
-    toggleSelectionMode: () -> Unit,
-): AppBar.AppBarAction {
-    return AppBar.Action(
-        title = stringResource(MR.strings.add_to_library),
-        icon = Icons.Outlined.Checklist,
-        onClick = toggleSelectionMode,
-        enabled = !isRunning,
-    )
 }
 // FOX <--

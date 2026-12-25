@@ -13,11 +13,13 @@ import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextDecoration
 import sh.calvin.reorderable.ReorderableCollectionItemScope
 import tachiyomi.domain.category.model.Category
 import tachiyomi.i18n.MR
@@ -55,6 +57,13 @@ fun ReorderableCollectionItemScope.CategoryListItem(
             Text(
                 text = category.name,
                 modifier = Modifier.weight(1f),
+                // FOX -->
+                // A hidden category is dimmed and struck through, like in Komikku. Aniyomi already
+                // keeps hidden categories out of the library, but nothing showed which category
+                // was hidden in this list.
+                color = LocalContentColor.current.let { if (category.hidden) it.copy(alpha = 0.6f) else it },
+                textDecoration = TextDecoration.LineThrough.takeIf { category.hidden },
+                // FOX <--
             )
             IconButton(onClick = onRename) {
                 Icon(
