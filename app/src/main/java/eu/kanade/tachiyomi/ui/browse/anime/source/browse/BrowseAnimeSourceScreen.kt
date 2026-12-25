@@ -136,6 +136,9 @@ data class BrowseAnimeSourceScreen(
         }
 
         var topBarHeight by remember { mutableIntStateOf(0) }
+        // FOX --> bulk favourite, ported from Komikku
+        val animeList = screenModel.animePagerFlowFlow.collectAsLazyPagingItems()
+        // FOX <--
         Scaffold(
             topBar = {
                 Column(
@@ -150,6 +153,18 @@ data class BrowseAnimeSourceScreen(
                             isRunning = bulkFavoriteState.isRunning,
                             onClickClearSelection = { bulkFavoriteScreenModel.toggleSelectionMode(false) },
                             onChangeCategoryClick = { bulkFavoriteScreenModel.addFavorite() },
+                            // FOX --> select all and select inverse, like Komikku
+                            onSelectAll = {
+                                bulkFavoriteScreenModel.selectAll(
+                                    animeList.itemSnapshotList.items.mapNotNull { it.value },
+                                )
+                            },
+                            onReverseSelection = {
+                                bulkFavoriteScreenModel.reverseSelection(
+                                    animeList.itemSnapshotList.items.mapNotNull { it.value },
+                                )
+                            },
+                            // FOX <--
                         )
                     } else {
                         // FOX <--
@@ -246,7 +261,7 @@ data class BrowseAnimeSourceScreen(
         ) { paddingValues ->
             BrowseAnimeSourceContent(
                 source = screenModel.source,
-                animeList = screenModel.animePagerFlowFlow.collectAsLazyPagingItems(),
+                animeList = animeList,
                 columns = screenModel.getColumnsPreference(LocalConfiguration.current.orientation),
                 entries = screenModel.getColumnsPreferenceForCurrentOrientation(LocalConfiguration.current.orientation),
                 topBarHeight = topBarHeight,

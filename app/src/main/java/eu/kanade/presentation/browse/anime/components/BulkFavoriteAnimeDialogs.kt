@@ -41,7 +41,7 @@ fun BulkFavoriteAnimeDialogs(
         is Dialog.AddDuplicateAnime -> {
             DuplicateAnimeDialog(
                 onDismissRequest = screenModel::dismissDialog,
-                onConfirm = { screenModel.addFavoriteDuplicate() },
+                onConfirm = { screenModel.addDuplicateAndContinue() },
                 onOpenAnime = { navigator?.push(AnimeScreen(dialog.duplicate.id)) },
                 onMigrate = { screenModel.showMigrateDialog(dialog.anime, dialog.duplicate) },
             )

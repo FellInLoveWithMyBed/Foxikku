@@ -4,6 +4,7 @@ package eu.kanade.tachiyomi.ui.browse.anime
 
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.util.fastAny
+import androidx.compose.ui.util.fastDistinctBy
 import androidx.compose.ui.util.fastForEach
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
@@ -18,6 +19,7 @@ import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.mutate
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -65,6 +67,40 @@ class BulkFavoriteAnimeScreenModel(
     }
 
     /**
+     * Selects every given anime, and keeps the ones that were already selected.
+     */
+    fun selectAll(animes: List<Anime>) {
+        mutableState.update { state ->
+            val newSelection = state.selection
+                .mutate { list ->
+                    animes.fastDistinctBy { it.id }.forEach { anime ->
+                        if (list.none { it.id == anime.id }) list.add(anime)
+                    }
+                }
+            state.copy(
+                selection = newSelection,
+                selectionMode = newSelection.isNotEmpty(),
+            )
+        }
+    }
+
+    /**
+     * Selects the given anime that are not selected, and unselects the ones that are.
+     */
+    fun reverseSelection(animes: List<Anime>) {
+        mutableState.update { state ->
+            val newSelection = animes
+                .fastDistinctBy { it.id }
+                .filterNot { anime -> state.selection.any { it.id == anime.id } }
+                .toPersistentList()
+            state.copy(
+                selection = newSelection,
+                selectionMode = newSelection.isNotEmpty(),
+            )
+        }
+    }
+
+    /**
      * @param toSelectedState set to `true` to only select, set to `false` to only unselect
      */
     fun toggleSelection(anime: Anime, toSelectedState: Boolean? = null) {
@@ -99,6 +135,43 @@ class BulkFavoriteAnimeScreenModel(
                 addFavoriteDuplicate()
             }
         }
+    }
+
+    /**
+     * Adds only the anime of the open duplicate dialog to the library, removes it from the
+     * selection, and then looks at the rest of the selection again. This is the "add anyway"
+     * action.
+     */
+    fun addDuplicateAndContinue() {
+        val dialog = state.value.dialog as? Dialog.AddDuplicateAnime ?: return
+        dismissDialog()
+        mutableState.update { state ->
+            state.copy(
+                selection = state.selection.mutate { list ->
+                    list.removeAll { it.id == dialog.anime.id }
+                },
+            )
+        }
+        screenModelScope.launchIO {
+            try {
+                addAnimeToLibrary(dialog.anime)
+            } catch (e: Exception) {
+                logcat(LogPriority.ERROR, e)
+            }
+        }
+        if (state.value.selection.isNotEmpty()) {
+            addFavorite()
+        } else {
+            stopRunning()
+            toggleSelectionMode(false)
+        }
+    }
+
+    private suspend fun addAnimeToLibrary(anime: Anime) {
+        val source = sourceManager.getOrStub(anime.source)
+        setAnimeDefaultEpisodeFlags.await(anime)
+        addTracks.bindEnhancedTrackers(anime, source)
+        updateAnime.awaitUpdateFavorite(anime.id, true)
     }
 
     /**
@@ -202,10 +275,7 @@ class BulkFavoriteAnimeScreenModel(
 
         screenModelScope.launchIO {
             try {
-                val source = sourceManager.getOrStub(anime.source)
-                setAnimeDefaultEpisodeFlags.await(anime)
-                addTracks.bindEnhancedTrackers(anime, source)
-                updateAnime.awaitUpdateFavorite(anime.id, true)
+                addAnimeToLibrary(anime)
             } catch (e: Exception) {
                 logcat(LogPriority.ERROR, e)
             }

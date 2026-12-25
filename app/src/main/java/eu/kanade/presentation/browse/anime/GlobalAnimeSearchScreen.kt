@@ -57,6 +57,14 @@ fun GlobalAnimeSearchScreen(
                     isRunning = bulkState.isRunning,
                     onClickClearSelection = { bulkFavoriteScreenModel.toggleSelectionMode(false) },
                     onChangeCategoryClick = { bulkFavoriteScreenModel.addFavorite() },
+                    // FOX --> select all and select inverse, like Komikku
+                    onSelectAll = {
+                        bulkFavoriteScreenModel.selectAll(state.searchResults())
+                    },
+                    onReverseSelection = {
+                        bulkFavoriteScreenModel.reverseSelection(state.searchResults())
+                    },
+                    // FOX <--
                 )
             } else {
                 // FOX <--
@@ -92,6 +100,15 @@ fun GlobalAnimeSearchScreen(
         )
     }
 }
+
+// FOX --> the anime in the search results, used by select all and select inverse
+private fun AnimeSearchScreenModel.State.searchResults(): List<Anime> {
+    return filteredItems.values
+        .filterIsInstance<AnimeSearchItemResult.Success>()
+        .flatMap { it.result }
+        .distinctBy { it.id }
+}
+// FOX <--
 
 @Composable
 internal fun GlobalSearchContent(
