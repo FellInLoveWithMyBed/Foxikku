@@ -28,6 +28,9 @@ fun BrowseAnimeSourceList(
     contentPadding: PaddingValues,
     onAnimeClick: (Anime) -> Unit,
     onAnimeLongClick: (Anime) -> Unit,
+    // FOX --> bulk favourite, ported from Komikku
+    selectionIds: Set<Long> = emptySet(),
+    // FOX <--
 ) {
     val sourceListState = rememberLazyListState()
     BoxWithConstraints {
@@ -52,6 +55,7 @@ fun BrowseAnimeSourceList(
                     onLongClick = { onAnimeLongClick(anime) },
                     entries = entries,
                     containerHeight = containerHeightPx - topBarHeight,
+                    isSelected = anime.id in selectionIds,
                 )
             }
 
@@ -73,8 +77,12 @@ private fun BrowseAnimeSourceListItem(
     onLongClick: () -> Unit = onClick,
     entries: Int,
     containerHeight: Int,
+    // FOX --> bulk favourite, ported from Komikku
+    isSelected: Boolean = false,
+    // FOX <--
 ) {
     EntryListItem(
+        isSelected = isSelected,
         title = anime.title,
         coverData = AnimeCover(
             animeId = anime.id,

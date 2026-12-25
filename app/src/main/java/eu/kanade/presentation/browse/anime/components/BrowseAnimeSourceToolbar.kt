@@ -3,6 +3,7 @@ package eu.kanade.presentation.browse.anime.components
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.ViewModule
+import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
@@ -37,6 +38,9 @@ fun BrowseAnimeSourceToolbar(
     onSettingsClick: () -> Unit,
     onSearch: (String) -> Unit,
     scrollBehavior: TopAppBarScrollBehavior? = null,
+    // FOX --> bulk favourite, ported from Komikku
+    onBulkSelectClick: (() -> Unit)? = null,
+    // FOX <--
 ) {
     // Avoid capturing unstable source in actions lambda
     val title = source?.name
@@ -56,6 +60,17 @@ fun BrowseAnimeSourceToolbar(
             AppBarActions(
                 actions = persistentListOf<AppBar.AppBarAction>().builder()
                     .apply {
+                        // FOX --> bulk favourite, ported from Komikku
+                        if (onBulkSelectClick != null) {
+                            add(
+                                AppBar.Action(
+                                    title = stringResource(MR.strings.add_to_library),
+                                    icon = Icons.Outlined.Checklist,
+                                    onClick = onBulkSelectClick,
+                                ),
+                            )
+                        }
+                        // FOX <--
                         add(
                             AppBar.Action(
                                 title = stringResource(MR.strings.action_display_mode),
