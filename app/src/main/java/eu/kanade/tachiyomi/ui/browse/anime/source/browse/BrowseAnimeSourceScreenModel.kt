@@ -6,6 +6,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.fastAny
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.cachedIn
@@ -26,10 +27,13 @@ import eu.kanade.tachiyomi.data.cache.AnimeCoverCache
 import eu.kanade.tachiyomi.util.removeBackgrounds
 import eu.kanade.tachiyomi.util.removeCovers
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.PersistentList
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -107,17 +111,15 @@ class BrowseAnimeSourceScreenModel(
     // FOX --> bulk favourite, ported from Komikku
 
     /**
-     * Anime that the pager has loaded for the current listing. The pager records each page as it
-     * loads, so select all reads an observed state and not the list snapshot.
+     * Anime that the pager has loaded for the current listing. The pager adds each anime as it
+     * loads, so select all reads observed state and not the list snapshot.
      */
-    private val loadedAnimeById = MutableStateFlow<Map<Long, Anime>>(emptyMap())
-    val loadedAnime: StateFlow<List<Anime>> = loadedAnimeById
-        .map { it.values.toList() }
-        .stateIn(screenModelScope, SharingStarted.Eagerly, emptyList())
+    private val _loadedAnime = MutableStateFlow<PersistentList<Anime>>(persistentListOf())
+    val loadedAnime: StateFlow<PersistentList<Anime>> = _loadedAnime.asStateFlow()
 
     private fun recordLoadedAnime(anime: Anime) {
-        loadedAnimeById.update { loaded ->
-            if (loaded.containsKey(anime.id)) loaded else loaded + (anime.id to anime)
+        _loadedAnime.update { loaded ->
+            if (loaded.fastAny { it.id == anime.id }) loaded else loaded.add(anime)
         }
     }
     // FOX <--
@@ -130,7 +132,7 @@ class BrowseAnimeSourceScreenModel(
         .distinctUntilChanged()
         .map { listing ->
             // FOX --> a new listing starts with no loaded anime
-            loadedAnimeById.value = emptyMap()
+            _loadedAnime.value = persistentListOf()
             // FOX <--
             Pager(PagingConfig(pageSize = 25)) {
                 getRemoteAnime.subscribe(sourceId, listing.query ?: "", listing.filters)
