@@ -78,21 +78,21 @@ class AnimeUpdateErrorScreen : Screen() {
                     message = stringResource(MR.strings.information_no_recent),
                     modifier = Modifier.padding(paddingValues),
                 )
-                return@Scaffold
-            }
-
-            LazyColumn(contentPadding = paddingValues) {
-                errors.groupBy { it.message }.forEach { (message, group) ->
-                    item(key = "header-$message") {
-                        ListGroupHeader(text = message)
-                    }
-                    items(count = group.size, key = { "error-${group[it].animeId}" }) { index ->
-                        val error = group[index]
-                        AnimeUpdateErrorItem(
-                            error = error,
-                            onClick = { navigator.push(AnimeScreen(error.animeId)) },
-                            onDelete = { AnimeUpdateErrorStore.remove(context, listOf(error.animeId)) },
-                        )
+            } else {
+                LazyColumn(contentPadding = paddingValues) {
+                    errors.groupBy { it.message }.forEach { (message, group) ->
+                        item(key = "header-$message") {
+                            ListGroupHeader(text = message)
+                        }
+                        group.forEach { error ->
+                            item(key = "error-${error.animeId}") {
+                                AnimeUpdateErrorItem(
+                                    error = error,
+                                    onClick = { navigator.push(AnimeScreen(error.animeId)) },
+                                    onDelete = { AnimeUpdateErrorStore.remove(context, listOf(error.animeId)) },
+                                )
+                            }
+                        }
                     }
                 }
             }

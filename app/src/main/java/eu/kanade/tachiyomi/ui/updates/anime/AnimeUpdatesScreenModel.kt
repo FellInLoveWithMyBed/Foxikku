@@ -304,7 +304,6 @@ class AnimeUpdatesScreenModel(
         // FOX <--
     ) {
         val selected = options.selected
-        val userSelected = options.userSelected
         val fromLongPress = options.fromLongPress
         mutableState.update { state ->
             val newItems = state.items.toMutableList().apply {
@@ -337,7 +336,7 @@ class AnimeUpdatesScreenModel(
                         }
                 }
                 // FOX <--
-                if (selected && userSelected && fromLongPress) {
+                if (selected && fromLongPress) {
                     if (firstSelection) {
                         selectedPositions[0] = selectedIndex
                         selectedPositions[1] = selectedIndex
@@ -363,7 +362,7 @@ class AnimeUpdatesScreenModel(
                             }
                         }
                     }
-                } else if (userSelected && !fromLongPress) {
+                } else if (!fromLongPress) {
                     if (!selected) {
                         if (selectedIndex == selectedPositions[0]) {
                             selectedPositions[0] = indexOfFirst { it.selected }

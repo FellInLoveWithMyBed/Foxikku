@@ -173,7 +173,6 @@ private fun AnimeUpdatesBottomBar(
 /** Bundles the flags of one selection into one type. */
 data class AnimeUpdateSelectionOptions(
     val selected: Boolean,
-    val userSelected: Boolean = false,
     val fromLongPress: Boolean = false,
     val isGroup: Boolean = false,
     val isExpanded: Boolean = false,
@@ -185,9 +184,13 @@ sealed interface AnimeUpdatesUiModel {
 
     // FOX --> grouped updates, ported from Komikku
 
-    /** First row of an anime group. It shows the cover and the collapse button. */
-    data class Leader(val item: AnimeUpdatesItem, val isExpandable: Boolean) : AnimeUpdatesUiModel
-    // FOX <--
+    /** One anime row. [Leader] is the first row of a group and holds the collapse button. */
+    sealed interface Row : AnimeUpdatesUiModel {
+        val item: AnimeUpdatesItem
+    }
 
-    data class Item(val item: AnimeUpdatesItem) : AnimeUpdatesUiModel
+    data class Leader(override val item: AnimeUpdatesItem, val isExpandable: Boolean) : Row
+
+    data class Item(override val item: AnimeUpdatesItem) : Row
+    // FOX <--
 }

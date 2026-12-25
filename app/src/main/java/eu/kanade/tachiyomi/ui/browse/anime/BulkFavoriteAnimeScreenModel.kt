@@ -10,10 +10,6 @@ import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import eu.kanade.domain.entries.anime.interactor.UpdateAnime
 import eu.kanade.domain.track.anime.interactor.AddAnimeTracks
-import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
-import eu.kanade.tachiyomi.data.cache.AnimeCoverCache
-import eu.kanade.tachiyomi.util.removeBackgrounds
-import eu.kanade.tachiyomi.util.removeCovers
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.mutate
@@ -25,7 +21,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import logcat.LogPriority
 import tachiyomi.core.common.preference.CheckboxState
-import tachiyomi.core.common.preference.mapAsCheckboxState
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.launchNonCancellable
 import tachiyomi.core.common.util.system.logcat
@@ -34,13 +29,11 @@ import tachiyomi.domain.category.anime.interactor.SetAnimeCategories
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.entries.anime.interactor.GetDuplicateLibraryAnime
 import tachiyomi.domain.entries.anime.model.Anime
-import tachiyomi.domain.entries.anime.model.toAnimeUpdate
 import tachiyomi.domain.items.episode.interactor.SetAnimeDefaultEpisodeFlags
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import java.time.Instant
 
 class BulkFavoriteAnimeScreenModel(
     initialState: State = State(),
@@ -50,8 +43,6 @@ class BulkFavoriteAnimeScreenModel(
     private val getAnimeCategories: GetAnimeCategories = Injekt.get(),
     private val setAnimeCategories: SetAnimeCategories = Injekt.get(),
     private val updateAnime: UpdateAnime = Injekt.get(),
-    private val coverCache: AnimeCoverCache = Injekt.get(),
-    private val backgroundCache: AnimeBackgroundCache = Injekt.get(),
     private val setAnimeDefaultEpisodeFlags: SetAnimeDefaultEpisodeFlags = Injekt.get(),
     private val addTracks: AddAnimeTracks = Injekt.get(),
 ) : StateScreenModel<BulkFavoriteAnimeScreenModel.State>(initialState) {
@@ -177,16 +168,10 @@ class BulkFavoriteAnimeScreenModel(
     /**
      * Adds the selected anime to the library. Shows the category dialog when the user has to
      * choose a category.
-     *
-     * @param skipAllDuplicates true to skip anime that are already in the library.
      */
-    fun addFavoriteDuplicate(skipAllDuplicates: Boolean = false) {
+    private fun addFavoriteDuplicate() {
         screenModelScope.launch {
-            val animeList = if (skipAllDuplicates) {
-                getNotDuplicateLibraryAnime()
-            } else {
-                state.value.selection
-            }
+            val animeList = state.value.selection
             if (animeList.isEmpty()) {
                 stopRunning()
                 toggleSelectionMode(false)
@@ -210,36 +195,16 @@ class BulkFavoriteAnimeScreenModel(
                 }
 
                 else -> {
-                    // Preselect the categories that all selected anime already share.
-                    val common = getCommonCategories(animeList)
-                    val mix = getMixCategories(animeList)
-                    val preselected = categories
-                        .map {
-                            when (it) {
-                                in common -> CheckboxState.State.Checked(it)
-                                in mix -> CheckboxState.TriState.Exclude(it)
-                                else -> CheckboxState.State.None(it)
-                            }
-                        }
-                        .toImmutableList()
                     stopRunning()
-                    setDialog(Dialog.ChangeAnimeCategory(animeList, preselected))
+                    setDialog(Dialog.ChangeAnimeCategory(animeList, categorySelection(animeList, categories)))
                 }
             }
         }
     }
 
-    private suspend fun getNotDuplicateLibraryAnime(): List<Anime> {
-        return state.value.selection.filterNot { anime ->
-            getDuplicateLibraryAnime.await(anime).isNotEmpty()
-        }
-    }
-
     private suspend fun findDuplicate(): Pair<Anime, Anime>? {
-        val animes = state.value.selection
-        animes.fastForEach { anime ->
-            val duplicate = getDuplicateLibraryAnime.await(anime).getOrNull(0)
-                ?: return@fastForEach
+        for (anime in state.value.selection) {
+            val duplicate = getDuplicateLibraryAnime.await(anime).getOrNull(0) ?: continue
             return anime to duplicate
         }
         return null
@@ -288,18 +253,25 @@ class BulkFavoriteAnimeScreenModel(
         }
     }
 
-    private suspend fun getCommonCategories(animes: List<Anime>): Collection<Category> {
-        if (animes.isEmpty()) return emptyList()
-        return animes
-            .map { getAnimeCategories.await(it.id).toSet() }
-            .reduce { set1, set2 -> set1.intersect(set2) }
-    }
-
-    private suspend fun getMixCategories(animes: List<Anime>): Collection<Category> {
-        if (animes.isEmpty()) return emptyList()
-        val animeCategories = animes.map { getAnimeCategories.await(it.id).toSet() }
-        val common = animeCategories.reduce { set1, set2 -> set1.intersect(set2) }
-        return animeCategories.flatten().distinct().subtract(common)
+    /**
+     * Ticks the categories that every anime already shares, and marks the others as mixed.
+     */
+    private suspend fun categorySelection(
+        animes: List<Anime>,
+        categories: List<Category>,
+    ): ImmutableList<CheckboxState<Category>> {
+        val perAnime = animes.map { getAnimeCategories.await(it.id).toSet() }
+        val common = perAnime.reduceOrNull { first, second -> first.intersect(second) }.orEmpty()
+        val mixed = perAnime.flatten().distinct() - common
+        return categories
+            .map {
+                when (it) {
+                    in common -> CheckboxState.State.Checked(it)
+                    in mixed -> CheckboxState.TriState.Exclude(it)
+                    else -> CheckboxState.State.None(it)
+                }
+            }
+            .toImmutableList()
     }
 
     /**
@@ -310,64 +282,6 @@ class BulkFavoriteAnimeScreenModel(
             .firstOrNull()
             ?.filterNot { it.isSystemCategory }
             .orEmpty()
-    }
-
-    /**
-     * Adds or removes one anime from the library.
-     */
-    private fun changeAnimeFavorite(anime: Anime) {
-        screenModelScope.launch {
-            var new = anime.copy(
-                favorite = !anime.favorite,
-                dateAdded = when (anime.favorite) {
-                    true -> 0
-                    false -> Instant.now().toEpochMilli()
-                },
-            )
-
-            if (!new.favorite) {
-                new = new.removeCovers(coverCache)
-                new = new.removeBackgrounds(backgroundCache)
-            } else {
-                setAnimeDefaultEpisodeFlags.await(anime)
-                addTracks.bindEnhancedTrackers(anime, sourceManager.getOrStub(anime.source))
-            }
-
-            updateAnime.await(new.toAnimeUpdate())
-        }
-    }
-
-    /**
-     * Adds one anime to the library, with a category choice when needed.
-     */
-    fun addFavorite(anime: Anime) {
-        screenModelScope.launch {
-            val categories = getCategories()
-            val defaultCategoryId = libraryPreferences.defaultAnimeCategory().get()
-            val defaultCategory = categories.find { it.id == defaultCategoryId.toLong() }
-
-            when {
-                defaultCategory != null -> {
-                    moveAnimeToCategories(anime, listOf(defaultCategory.id))
-                    changeAnimeFavorite(anime)
-                }
-
-                defaultCategoryId == 0 || categories.isEmpty() -> {
-                    moveAnimeToCategories(anime, emptyList())
-                    changeAnimeFavorite(anime)
-                }
-
-                else -> {
-                    val preselectedIds = getAnimeCategories.await(anime.id).map { it.id }
-                    setDialog(
-                        Dialog.ChangeAnimeCategory(
-                            listOf(anime),
-                            categories.mapAsCheckboxState { it.id in preselectedIds }.toImmutableList(),
-                        ),
-                    )
-                }
-            }
-        }
     }
 
     fun showMigrateDialog(anime: Anime, duplicate: Anime) {

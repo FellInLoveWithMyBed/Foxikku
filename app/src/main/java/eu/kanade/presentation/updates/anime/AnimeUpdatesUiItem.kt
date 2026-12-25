@@ -102,7 +102,7 @@ internal fun LazyListScope.animeUpdatesUiItems(
         },
         key = {
             when (it) {
-                is AnimeUpdatesUiModel.Header -> "animeUpdatesHeader-${it.hashCode()}"
+                is AnimeUpdatesUiModel.Header -> "animeUpdatesHeader-${it.date}"
                 is AnimeUpdatesUiModel.Leader -> "animeUpdates-${it.item.update.animeId}-${it.item.update.episodeId}"
                 is AnimeUpdatesUiModel.Item -> "animeUpdates-${it.item.update.animeId}-${it.item.update.episodeId}"
             }
@@ -117,6 +117,7 @@ internal fun LazyListScope.animeUpdatesUiItems(
             }
             is AnimeUpdatesUiModel.Leader -> {
                 val updatesItem = item.item
+                val expanded = expandedState.contains(updatesItem.groupKey())
                 AnimeUpdatesUiItem(
                     modifier = Modifier.animateItemFastScroll(),
                     update = updatesItem.update,
@@ -124,7 +125,7 @@ internal fun LazyListScope.animeUpdatesUiItems(
                     // FOX --> grouped updates, ported from Komikku
                     isLeader = true,
                     isExpandable = item.isExpandable,
-                    expanded = expandedState.contains(updatesItem.groupKey()),
+                    expanded = expanded,
                     collapseToggle = { collapseToggle(updatesItem.groupKey()) },
                     // FOX <--
                     watchProgress = updatesItem.update.lastSecondSeen
@@ -142,10 +143,9 @@ internal fun LazyListScope.animeUpdatesUiItems(
                             // FOX --> grouped updates, ported from Komikku
                             AnimeUpdateSelectionOptions(
                                 selected = !updatesItem.selected,
-                                userSelected = true,
                                 fromLongPress = true,
                                 isGroup = item.isExpandable,
-                                isExpanded = expandedState.contains(updatesItem.groupKey()),
+                                isExpanded = expanded,
                             ),
                             // FOX <--
                         )
@@ -157,10 +157,9 @@ internal fun LazyListScope.animeUpdatesUiItems(
                                 // FOX --> grouped updates, ported from Komikku
                                 AnimeUpdateSelectionOptions(
                                     selected = !updatesItem.selected,
-                                    userSelected = true,
                                     fromLongPress = false,
                                     isGroup = item.isExpandable,
-                                    isExpanded = expandedState.contains(updatesItem.groupKey()),
+                                    isExpanded = expanded,
                                 ),
                                 // FOX <--
                             )
@@ -186,6 +185,12 @@ internal fun LazyListScope.animeUpdatesUiItems(
                     modifier = Modifier.animateItemFastScroll(),
                     update = updatesItem.update,
                     selected = updatesItem.selected,
+                    // FOX --> every row of a group draws the cover and the title
+                    isLeader = true,
+                    isExpandable = false,
+                    expanded = false,
+                    collapseToggle = {},
+                    // FOX <--
                     watchProgress = updatesItem.update.lastSecondSeen
                         .takeIf { !updatesItem.update.seen && it > 0L }
                         ?.let {
@@ -201,7 +206,6 @@ internal fun LazyListScope.animeUpdatesUiItems(
                             updatesItem,
                             AnimeUpdateSelectionOptions(
                                 selected = !updatesItem.selected,
-                                userSelected = true,
                                 fromLongPress = true,
                             ),
                         )
@@ -212,7 +216,6 @@ internal fun LazyListScope.animeUpdatesUiItems(
                                 updatesItem,
                                 AnimeUpdateSelectionOptions(
                                     selected = !updatesItem.selected,
-                                    userSelected = true,
                                     fromLongPress = false,
                                 ),
                             )
@@ -246,10 +249,10 @@ private fun AnimeUpdatesUiItem(
     selected: Boolean,
     watchProgress: String?,
     // FOX --> grouped updates, ported from Komikku
-    isLeader: Boolean = true,
-    isExpandable: Boolean = false,
-    expanded: Boolean = false,
-    collapseToggle: () -> Unit = {},
+    isLeader: Boolean,
+    isExpandable: Boolean,
+    expanded: Boolean,
+    collapseToggle: () -> Unit,
     // FOX <--
     onClick: () -> Unit,
     onLongClick: () -> Unit,

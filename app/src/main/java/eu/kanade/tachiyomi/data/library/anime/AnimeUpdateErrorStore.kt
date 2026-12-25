@@ -60,14 +60,16 @@ object AnimeUpdateErrorStore {
     }
 
     /**
-     * Adds one failed anime to the list. When the same anime fails again, the new error replaces
-     * the old one.
+     * Adds the failed anime to the list and writes the file once. When the same anime fails
+     * again, the new error replaces the old one.
      */
     @Synchronized
-    fun record(context: Context, error: AnimeUpdateError) {
+    fun recordAll(context: Context, errors: List<AnimeUpdateError>) {
+        if (errors.isEmpty()) return
+        val newIds = errors.map { it.animeId }.toSet()
         val updated = mutableErrors.value
-            .filterNot { it.animeId == error.animeId }
-            .plus(error)
+            .filterNot { it.animeId in newIds }
+            .plus(errors)
             .sortedByDescending { it.timestamp }
             .take(MAX_ERRORS)
         mutableErrors.value = updated
