@@ -42,6 +42,8 @@ import eu.kanade.presentation.entries.components.DotSeparatorText
 import eu.kanade.presentation.entries.components.ItemCover
 import eu.kanade.presentation.entries.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.entries.manga.components.ChapterDownloadIndicator
+import eu.kanade.presentation.updates.UpdateSelectionOptions
+import eu.kanade.presentation.updates.UpdatesUiModel
 import eu.kanade.presentation.util.animateItemFastScroll
 import eu.kanade.presentation.util.relativeTimeSpanString
 import eu.kanade.tachiyomi.R
@@ -74,13 +76,13 @@ internal fun LazyListScope.mangaUpdatesLastUpdatedItem(
 }
 
 internal fun LazyListScope.mangaUpdatesUiItems(
-    uiModels: List<MangaUpdatesUiModel>,
+    uiModels: List<UpdatesUiModel<MangaUpdatesItem>>,
     selectionMode: Boolean,
     // FOX --> grouped updates, ported from Komikku
     expandedState: Set<String>,
     collapseToggle: (key: String) -> Unit,
     // FOX <--
-    onUpdateSelected: (MangaUpdatesItem, MangaUpdateSelectionOptions) -> Unit,
+    onUpdateSelected: (MangaUpdatesItem, UpdateSelectionOptions) -> Unit,
     onClickCover: (MangaUpdatesItem) -> Unit,
     onClickUpdate: (MangaUpdatesItem) -> Unit,
     onDownloadChapter: (List<MangaUpdatesItem>, ChapterDownloadAction) -> Unit,
@@ -89,27 +91,27 @@ internal fun LazyListScope.mangaUpdatesUiItems(
         items = uiModels,
         contentType = {
             when (it) {
-                is MangaUpdatesUiModel.Header -> "header"
-                is MangaUpdatesUiModel.Leader -> "item"
-                is MangaUpdatesUiModel.Item -> "item"
+                is UpdatesUiModel.Header -> "header"
+                is UpdatesUiModel.Leader -> "item"
+                is UpdatesUiModel.Item -> "item"
             }
         },
         key = {
             when (it) {
-                is MangaUpdatesUiModel.Header -> "mangaUpdatesHeader-${it.hashCode()}"
-                is MangaUpdatesUiModel.Leader -> "mangaUpdates-${it.item.update.mangaId}-${it.item.update.chapterId}"
-                is MangaUpdatesUiModel.Item -> "mangaUpdates-${it.item.update.mangaId}-${it.item.update.chapterId}"
+                is UpdatesUiModel.Header -> "mangaUpdatesHeader-${it.hashCode()}"
+                is UpdatesUiModel.Leader -> "mangaUpdates-${it.item.update.mangaId}-${it.item.update.chapterId}"
+                is UpdatesUiModel.Item -> "mangaUpdates-${it.item.update.mangaId}-${it.item.update.chapterId}"
             }
         },
     ) { item ->
         when (item) {
-            is MangaUpdatesUiModel.Header -> {
+            is UpdatesUiModel.Header -> {
                 ListGroupHeader(
                     modifier = Modifier.animateItemFastScroll(),
                     text = relativeDateText(item.date),
                 )
             }
-            is MangaUpdatesUiModel.Leader -> {
+            is UpdatesUiModel.Leader -> {
                 val updatesItem = item.item
                 val expanded = expandedState.contains(updatesItem.groupKey())
                 MangaUpdatesUiItem(
@@ -134,7 +136,7 @@ internal fun LazyListScope.mangaUpdatesUiItems(
                         onUpdateSelected(
                             updatesItem,
                             // FOX --> grouped updates, ported from Komikku
-                            MangaUpdateSelectionOptions(
+                            UpdateSelectionOptions(
                                 selected = !updatesItem.selected,
                                 fromLongPress = true,
                                 isGroup = item.isExpandable,
@@ -148,7 +150,7 @@ internal fun LazyListScope.mangaUpdatesUiItems(
                             selectionMode -> onUpdateSelected(
                                 updatesItem,
                                 // FOX --> grouped updates, ported from Komikku
-                                MangaUpdateSelectionOptions(
+                                UpdateSelectionOptions(
                                     selected = !updatesItem.selected,
                                     fromLongPress = false,
                                     isGroup = item.isExpandable,
@@ -167,7 +169,7 @@ internal fun LazyListScope.mangaUpdatesUiItems(
                     downloadProgressProvider = updatesItem.downloadProgressProvider,
                 )
             }
-            is MangaUpdatesUiModel.Item -> {
+            is UpdatesUiModel.Item -> {
                 val updatesItem = item.item
                 // FOX -->
                 // Grouped updates, ported from Komikku: a chapter row of a group is drawn only
@@ -196,7 +198,7 @@ internal fun LazyListScope.mangaUpdatesUiItems(
                     onLongClick = {
                         onUpdateSelected(
                             updatesItem,
-                            MangaUpdateSelectionOptions(
+                            UpdateSelectionOptions(
                                 selected = !updatesItem.selected,
                                 fromLongPress = true,
                             ),
@@ -206,7 +208,7 @@ internal fun LazyListScope.mangaUpdatesUiItems(
                         when {
                             selectionMode -> onUpdateSelected(
                                 updatesItem,
-                                MangaUpdateSelectionOptions(
+                                UpdateSelectionOptions(
                                     selected = !updatesItem.selected,
                                     fromLongPress = false,
                                 ),

@@ -22,6 +22,8 @@ import eu.kanade.tachiyomi.animesource.model.AnimeUpdateStrategy
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
+import eu.kanade.tachiyomi.data.library.UpdateError
+import eu.kanade.tachiyomi.data.library.UpdateErrorStores
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.util.storage.getUriCompat
 import eu.kanade.tachiyomi.util.system.createFileInCacheDir
@@ -337,11 +339,11 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
 
         if (failedUpdates.isNotEmpty()) {
             // FOX --> keep the failed anime for the in-app error list, from Komikku
-            AnimeUpdateErrorStore.recordAll(
+            UpdateErrorStores.anime.recordAll(
                 context,
                 failedUpdates.map { (anime, message) ->
-                    AnimeUpdateError(
-                        animeId = anime.id,
+                    UpdateError(
+                        entryId = anime.id,
                         title = anime.title,
                         sourceId = anime.source,
                         message = message ?: context.stringResource(MR.strings.unknown_error),

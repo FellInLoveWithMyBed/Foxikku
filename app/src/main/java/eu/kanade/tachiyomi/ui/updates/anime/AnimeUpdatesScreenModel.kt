@@ -10,8 +10,10 @@ import eu.kanade.core.preference.asState
 import eu.kanade.core.util.addOrRemove
 import eu.kanade.domain.items.episode.interactor.SetSeenStatus
 import eu.kanade.presentation.entries.anime.components.EpisodeDownloadAction
-import eu.kanade.presentation.updates.anime.AnimeUpdateSelectionOptions
-import eu.kanade.presentation.updates.anime.AnimeUpdatesUiModel
+import eu.kanade.presentation.updates.UpdateSelectionOptions
+import eu.kanade.presentation.updates.UpdatesUiModel
+import eu.kanade.presentation.updates.groupSelectionIndices
+import eu.kanade.presentation.updates.toGroupedUpdatesUiModel
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadCache
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
@@ -46,7 +48,6 @@ import tachiyomi.domain.updates.anime.interactor.GetAnimeUpdates
 import tachiyomi.domain.updates.anime.model.AnimeUpdatesWithRelations
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import java.time.ZoneId
 import java.time.ZonedDateTime
 
 class AnimeUpdatesScreenModel(
@@ -300,7 +301,7 @@ class AnimeUpdatesScreenModel(
     fun toggleSelection(
         item: AnimeUpdatesItem,
         // FOX --> grouped updates, ported from Komikku
-        options: AnimeUpdateSelectionOptions,
+        options: UpdateSelectionOptions,
         // FOX <--
     ) {
         val selected = options.selected
@@ -321,19 +322,15 @@ class AnimeUpdatesScreenModel(
                 // Komikku behavior: a tap on a collapsed group leader selects every episode of that
                 // anime on that day.
                 if (options.isGroup && !options.isExpanded) {
-                    val zone = ZoneId.systemDefault()
-                    val day = selectedItem.update.dateFetch.toLocalDate()
-                    val dayStart = day.atStartOfDay(zone).toInstant().toEpochMilli()
-                    val dayEnd = day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
-                    mapIndexed { index, listItem -> index to listItem }
-                        .filter {
-                            it.second.update.animeId == selectedItem.update.animeId &&
-                                it.second.update.dateFetch in dayStart..<dayEnd
-                        }
-                        .forEach { (index, inGroup) ->
-                            set(index, inGroup.copy(selected = selected))
-                            selectedEpisodeIds.addOrRemove(inGroup.update.episodeId, selected)
-                        }
+                    groupSelectionIndices(
+                        selectedIndex,
+                        groupId = { it.update.animeId },
+                        dateFetch = { it.update.dateFetch },
+                    ).forEach { groupIndex ->
+                        val inGroup = get(groupIndex)
+                        set(groupIndex, inGroup.copy(selected = selected))
+                        selectedEpisodeIds.addOrRemove(inGroup.update.episodeId, selected)
+                    }
                 }
                 // FOX <--
                 if (selected && fromLongPress) {
@@ -439,29 +436,14 @@ class AnimeUpdatesScreenModel(
         val selected = items.filter { it.selected }
         val selectionMode = selected.isNotEmpty()
 
-        fun getUiModel(): List<AnimeUpdatesUiModel> {
+        fun getUiModel(): List<UpdatesUiModel<AnimeUpdatesItem>> {
             // FOX -->
             // Grouped updates, ported from Komikku: one row per anime for each day. The first row of
             // the group is the leader. It holds the cover and the collapse button.
-            return items
-                .groupBy { it.update.dateFetch.toLocalDate() }
-                .flatMap { (date, dayItems) ->
-                    val header = AnimeUpdatesUiModel.Header(date)
-                    val grouped = dayItems
-                        .groupBy { it.update.animeId }
-                        .values
-                        .flatMap { animeItems ->
-                            val isExpandable = animeItems.size > 1
-                            animeItems.mapIndexed { index, item ->
-                                if (index == 0) {
-                                    AnimeUpdatesUiModel.Leader(item, isExpandable)
-                                } else {
-                                    AnimeUpdatesUiModel.Item(item)
-                                }
-                            }
-                        }
-                    listOf(header) + grouped
-                }
+            return items.toGroupedUpdatesUiModel(
+                date = { it.update.dateFetch.toLocalDate() },
+                groupId = { it.update.animeId },
+            )
             // FOX <--
         }
     }

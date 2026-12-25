@@ -10,8 +10,10 @@ import eu.kanade.core.preference.asState
 import eu.kanade.core.util.addOrRemove
 import eu.kanade.domain.items.chapter.interactor.SetReadStatus
 import eu.kanade.presentation.entries.manga.components.ChapterDownloadAction
-import eu.kanade.presentation.updates.manga.MangaUpdateSelectionOptions
-import eu.kanade.presentation.updates.manga.MangaUpdatesUiModel
+import eu.kanade.presentation.updates.UpdateSelectionOptions
+import eu.kanade.presentation.updates.UpdatesUiModel
+import eu.kanade.presentation.updates.groupSelectionIndices
+import eu.kanade.presentation.updates.toGroupedUpdatesUiModel
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
@@ -45,7 +47,6 @@ import tachiyomi.domain.updates.manga.interactor.GetMangaUpdates
 import tachiyomi.domain.updates.manga.model.MangaUpdatesWithRelations
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import java.time.ZoneId
 import java.time.ZonedDateTime
 
 class MangaUpdatesScreenModel(
@@ -267,7 +268,7 @@ class MangaUpdatesScreenModel(
     fun toggleSelection(
         item: MangaUpdatesItem,
         // FOX --> grouped updates, ported from Komikku
-        options: MangaUpdateSelectionOptions,
+        options: UpdateSelectionOptions,
         // FOX <--
     ) {
         val selected = options.selected
@@ -288,19 +289,15 @@ class MangaUpdatesScreenModel(
                 // Komikku behavior: a tap on a collapsed group leader selects every chapter of that
                 // manga on that day.
                 if (options.isGroup && !options.isExpanded) {
-                    val zone = ZoneId.systemDefault()
-                    val day = selectedItem.update.dateFetch.toLocalDate()
-                    val dayStart = day.atStartOfDay(zone).toInstant().toEpochMilli()
-                    val dayEnd = day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
-                    mapIndexed { index, listItem -> index to listItem }
-                        .filter {
-                            it.second.update.mangaId == selectedItem.update.mangaId &&
-                                it.second.update.dateFetch in dayStart..<dayEnd
-                        }
-                        .forEach { (index, inGroup) ->
-                            set(index, inGroup.copy(selected = selected))
-                            selectedChapterIds.addOrRemove(inGroup.update.chapterId, selected)
-                        }
+                    groupSelectionIndices(
+                        selectedIndex,
+                        groupId = { it.update.mangaId },
+                        dateFetch = { it.update.dateFetch },
+                    ).forEach { groupIndex ->
+                        val inGroup = get(groupIndex)
+                        set(groupIndex, inGroup.copy(selected = selected))
+                        selectedChapterIds.addOrRemove(inGroup.update.chapterId, selected)
+                    }
                 }
                 // FOX <--
                 if (selected && fromLongPress) {
@@ -406,29 +403,14 @@ class MangaUpdatesScreenModel(
         val selected = items.filter { it.selected }
         val selectionMode = selected.isNotEmpty()
 
-        fun getUiModel(): List<MangaUpdatesUiModel> {
+        fun getUiModel(): List<UpdatesUiModel<MangaUpdatesItem>> {
             // FOX -->
             // Grouped updates, ported from Komikku: one row per manga for each day. The first row of
             // the group is the leader. It holds the cover and the collapse button.
-            return items
-                .groupBy { it.update.dateFetch.toLocalDate() }
-                .flatMap { (date, dayItems) ->
-                    val header = MangaUpdatesUiModel.Header(date)
-                    val grouped = dayItems
-                        .groupBy { it.update.mangaId }
-                        .values
-                        .flatMap { mangaItems ->
-                            val isExpandable = mangaItems.size > 1
-                            mangaItems.mapIndexed { index, item ->
-                                if (index == 0) {
-                                    MangaUpdatesUiModel.Leader(item, isExpandable)
-                                } else {
-                                    MangaUpdatesUiModel.Item(item)
-                                }
-                            }
-                        }
-                    listOf(header) + grouped
-                }
+            return items.toGroupedUpdatesUiModel(
+                date = { it.update.dateFetch.toLocalDate() },
+                groupId = { it.update.mangaId },
+            )
             // FOX <--
         }
     }

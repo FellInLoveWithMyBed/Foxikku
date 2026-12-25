@@ -16,6 +16,7 @@ import androidx.compose.ui.util.fastAll
 import androidx.compose.ui.util.fastAny
 import eu.kanade.presentation.entries.anime.components.EpisodeDownloadAction
 import eu.kanade.presentation.entries.components.EntryBottomActionMenu
+import eu.kanade.presentation.updates.UpdateSelectionOptions
 import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.updates.anime.AnimeUpdatesItem
@@ -30,7 +31,6 @@ import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.screens.LoadingScreen
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import java.time.LocalDate
 import kotlin.time.Duration.Companion.seconds
 
 @Composable
@@ -47,7 +47,7 @@ fun AnimeUpdateScreen(
     onMultiFillermarkClicked: (List<AnimeUpdatesItem>, fillermark: Boolean) -> Unit,
     onMultiMarkAsSeenClicked: (List<AnimeUpdatesItem>, seen: Boolean) -> Unit,
     onMultiDeleteClicked: (List<AnimeUpdatesItem>) -> Unit,
-    onUpdateSelected: (AnimeUpdatesItem, AnimeUpdateSelectionOptions) -> Unit,
+    onUpdateSelected: (AnimeUpdatesItem, UpdateSelectionOptions) -> Unit,
     onOpenEpisode: (AnimeUpdatesItem, altPlayer: Boolean) -> Unit,
     // FOX --> grouped updates, ported from Komikku
     collapseToggle: (key: String) -> Unit,
@@ -166,31 +166,4 @@ private fun AnimeUpdatesBottomBar(
         }.takeIf { playerPreferences.alwaysUseExternalPlayer().get() && selected.size == 1 },
         isManga = false,
     )
-}
-
-// FOX --> grouped updates, ported from Komikku
-
-/** Bundles the flags of one selection into one type. */
-data class AnimeUpdateSelectionOptions(
-    val selected: Boolean,
-    val fromLongPress: Boolean = false,
-    val isGroup: Boolean = false,
-    val isExpanded: Boolean = false,
-)
-// FOX <--
-
-sealed interface AnimeUpdatesUiModel {
-    data class Header(val date: LocalDate) : AnimeUpdatesUiModel
-
-    // FOX --> grouped updates, ported from Komikku
-
-    /** One anime row. [Leader] is the first row of a group and holds the collapse button. */
-    sealed interface Row : AnimeUpdatesUiModel {
-        val item: AnimeUpdatesItem
-    }
-
-    data class Leader(override val item: AnimeUpdatesItem, val isExpandable: Boolean) : Row
-
-    data class Item(override val item: AnimeUpdatesItem) : Row
-    // FOX <--
 }

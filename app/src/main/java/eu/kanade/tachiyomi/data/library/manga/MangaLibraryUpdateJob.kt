@@ -23,6 +23,8 @@ import eu.kanade.domain.entries.manga.model.toSManga
 import eu.kanade.domain.items.chapter.interactor.SyncChaptersWithSource
 import eu.kanade.tachiyomi.data.cache.MangaCoverCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
+import eu.kanade.tachiyomi.data.library.UpdateError
+import eu.kanade.tachiyomi.data.library.UpdateErrorStores
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
@@ -322,11 +324,11 @@ class MangaLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
 
         if (failedUpdates.isNotEmpty()) {
             // FOX --> keep the failed manga for the in-app error list, from Komikku
-            MangaUpdateErrorStore.recordAll(
+            UpdateErrorStores.manga.recordAll(
                 context,
                 failedUpdates.map { (manga, message) ->
-                    MangaUpdateError(
-                        mangaId = manga.id,
+                    UpdateError(
+                        entryId = manga.id,
                         title = manga.title,
                         sourceId = manga.source,
                         message = message ?: context.stringResource(MR.strings.unknown_error),

@@ -16,6 +16,7 @@ import androidx.compose.ui.util.fastAll
 import androidx.compose.ui.util.fastAny
 import eu.kanade.presentation.entries.components.EntryBottomActionMenu
 import eu.kanade.presentation.entries.manga.components.ChapterDownloadAction
+import eu.kanade.presentation.updates.UpdateSelectionOptions
 import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
 import eu.kanade.tachiyomi.ui.updates.manga.MangaUpdatesItem
 import eu.kanade.tachiyomi.ui.updates.manga.MangaUpdatesScreenModel
@@ -27,7 +28,6 @@ import tachiyomi.presentation.core.components.material.PullRefresh
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.screens.LoadingScreen
-import java.time.LocalDate
 import kotlin.time.Duration.Companion.seconds
 
 @Composable
@@ -43,7 +43,7 @@ fun MangaUpdateScreen(
     onMultiBookmarkClicked: (List<MangaUpdatesItem>, bookmark: Boolean) -> Unit,
     onMultiMarkAsReadClicked: (List<MangaUpdatesItem>, read: Boolean) -> Unit,
     onMultiDeleteClicked: (List<MangaUpdatesItem>) -> Unit,
-    onUpdateSelected: (MangaUpdatesItem, MangaUpdateSelectionOptions) -> Unit,
+    onUpdateSelected: (MangaUpdatesItem, UpdateSelectionOptions) -> Unit,
     onOpenChapter: (MangaUpdatesItem) -> Unit,
     // FOX --> grouped updates, ported from Komikku
     collapseToggle: (key: String) -> Unit,
@@ -145,31 +145,4 @@ private fun MangaUpdatesBottomBar(
         }.takeIf { selected.fastAny { it.downloadStateProvider() == MangaDownload.State.DOWNLOADED } },
         isManga = true,
     )
-}
-
-// FOX --> grouped updates, ported from Komikku
-
-/** Bundles the flags of one selection into one type. */
-data class MangaUpdateSelectionOptions(
-    val selected: Boolean,
-    val fromLongPress: Boolean = false,
-    val isGroup: Boolean = false,
-    val isExpanded: Boolean = false,
-)
-// FOX <--
-
-sealed interface MangaUpdatesUiModel {
-    data class Header(val date: LocalDate) : MangaUpdatesUiModel
-
-    // FOX --> grouped updates, ported from Komikku
-
-    /** One manga row. [Leader] is the first row of a group and holds the collapse button. */
-    sealed interface Row : MangaUpdatesUiModel {
-        val item: MangaUpdatesItem
-    }
-
-    data class Leader(override val item: MangaUpdatesItem, val isExpandable: Boolean) : Row
-
-    data class Item(override val item: MangaUpdatesItem) : Row
-    // FOX <--
 }
