@@ -53,10 +53,10 @@ class GetApplicationRelease(
     ): Boolean {
         // Removes prefixes like "r" or "v"
         val newVersion = versionTag.replace("[^\\d.]".toRegex(), "")
-        return if (isPreview) {
-            // Preview builds: based on releases in "tachiyomiorg/tachiyomi-preview" repo
-            // tagged as something like "r1234"
-            newVersion.toInt() > commitCount
+        // FOX --> Foxikku publishes only v<version> tags, so a version compare works for every build.
+        // The r<count> compare stays for the old preview tag format.
+        return if (isPreview && !versionTag.startsWith("v")) {
+            newVersion.toIntOrNull()?.let { it > commitCount } ?: false
         } else {
             // Release builds: based on releases in "tachiyomiorg/tachiyomi" repo
             // tagged as something like "v0.1.2"
@@ -66,7 +66,7 @@ class GetApplicationRelease(
             val oldSemVer = oldVersion.split(".").map { it.toInt() }
 
             oldSemVer.mapIndexed { index, i ->
-                if (newSemVer[index] > i) {
+                if ((newSemVer.getOrNull(index) ?: 0) > i) {
                     return true
                 }
             }
