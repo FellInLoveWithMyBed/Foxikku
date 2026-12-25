@@ -84,6 +84,9 @@ fun Screen.animeUpdatesTab(
                 onMultiMarkAsSeenClicked = screenModel::markUpdatesSeen,
                 onMultiDeleteClicked = screenModel::showConfirmDeleteEpisodes,
                 onUpdateSelected = screenModel::toggleSelection,
+                // FOX --> grouped updates, ported from Komikku
+                collapseToggle = screenModel::toggleExpandedState,
+                // FOX <--
                 onOpenEpisode = { updateItem: AnimeUpdatesItem, altPlayer: Boolean ->
                     scope.launchIO {
                         openEpisode(updateItem, altPlayer)

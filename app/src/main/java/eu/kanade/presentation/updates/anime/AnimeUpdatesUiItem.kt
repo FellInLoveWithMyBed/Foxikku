@@ -1,5 +1,8 @@
 package eu.kanade.presentation.updates.anime
 
+import androidx.compose.animation.graphics.res.animatedVectorResource
+import androidx.compose.animation.graphics.res.rememberAnimatedVectorPainter
+import androidx.compose.animation.graphics.vector.AnimatedImageVector
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
@@ -17,6 +21,7 @@ import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Circle
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,8 +45,10 @@ import eu.kanade.presentation.entries.components.DotSeparatorText
 import eu.kanade.presentation.entries.components.ItemCover
 import eu.kanade.presentation.util.animateItemFastScroll
 import eu.kanade.presentation.util.relativeTimeSpanString
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
 import eu.kanade.tachiyomi.ui.updates.anime.AnimeUpdatesItem
+import eu.kanade.tachiyomi.util.lang.toLocalDate
 import tachiyomi.domain.updates.anime.model.AnimeUpdatesWithRelations
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
@@ -75,7 +82,11 @@ internal fun LazyListScope.animeUpdatesLastUpdatedItem(
 internal fun LazyListScope.animeUpdatesUiItems(
     uiModels: List<AnimeUpdatesUiModel>,
     selectionMode: Boolean,
-    onUpdateSelected: (AnimeUpdatesItem, Boolean, Boolean, Boolean) -> Unit,
+    // FOX --> grouped updates, ported from Komikku
+    expandedState: Set<String>,
+    collapseToggle: (key: String) -> Unit,
+    // FOX <--
+    onUpdateSelected: (AnimeUpdatesItem, AnimeUpdateSelectionOptions) -> Unit,
     onClickCover: (AnimeUpdatesItem) -> Unit,
     onClickUpdate: (AnimeUpdatesItem, altPlayer: Boolean) -> Unit,
     onDownloadEpisode: (List<AnimeUpdatesItem>, EpisodeDownloadAction) -> Unit,
@@ -85,12 +96,14 @@ internal fun LazyListScope.animeUpdatesUiItems(
         contentType = {
             when (it) {
                 is AnimeUpdatesUiModel.Header -> "header"
+                is AnimeUpdatesUiModel.Leader -> "item"
                 is AnimeUpdatesUiModel.Item -> "item"
             }
         },
         key = {
             when (it) {
                 is AnimeUpdatesUiModel.Header -> "animeUpdatesHeader-${it.hashCode()}"
+                is AnimeUpdatesUiModel.Leader -> "animeUpdates-${it.item.update.animeId}-${it.item.update.episodeId}"
                 is AnimeUpdatesUiModel.Item -> "animeUpdates-${it.item.update.animeId}-${it.item.update.episodeId}"
             }
         },
@@ -102,8 +115,73 @@ internal fun LazyListScope.animeUpdatesUiItems(
                     text = relativeDateText(item.date),
                 )
             }
+            is AnimeUpdatesUiModel.Leader -> {
+                val updatesItem = item.item
+                AnimeUpdatesUiItem(
+                    modifier = Modifier.animateItemFastScroll(),
+                    update = updatesItem.update,
+                    selected = updatesItem.selected,
+                    // FOX --> grouped updates, ported from Komikku
+                    isLeader = true,
+                    isExpandable = item.isExpandable,
+                    expanded = expandedState.contains(updatesItem.groupKey()),
+                    collapseToggle = { collapseToggle(updatesItem.groupKey()) },
+                    // FOX <--
+                    watchProgress = updatesItem.update.lastSecondSeen
+                        .takeIf { !updatesItem.update.seen && it > 0L }
+                        ?.let {
+                            stringResource(
+                                AYMR.strings.episode_progress,
+                                formatProgress(it),
+                                formatProgress(updatesItem.update.totalSeconds),
+                            )
+                        },
+                    onLongClick = {
+                        onUpdateSelected(
+                            updatesItem,
+                            // FOX --> grouped updates, ported from Komikku
+                            AnimeUpdateSelectionOptions(
+                                selected = !updatesItem.selected,
+                                userSelected = true,
+                                fromLongPress = true,
+                                isGroup = item.isExpandable,
+                                isExpanded = expandedState.contains(updatesItem.groupKey()),
+                            ),
+                            // FOX <--
+                        )
+                    },
+                    onClick = {
+                        when {
+                            selectionMode -> onUpdateSelected(
+                                updatesItem,
+                                // FOX --> grouped updates, ported from Komikku
+                                AnimeUpdateSelectionOptions(
+                                    selected = !updatesItem.selected,
+                                    userSelected = true,
+                                    fromLongPress = false,
+                                    isGroup = item.isExpandable,
+                                    isExpanded = expandedState.contains(updatesItem.groupKey()),
+                                ),
+                                // FOX <--
+                            )
+                            else -> onClickUpdate(updatesItem, false)
+                        }
+                    },
+                    onClickCover = { onClickCover(updatesItem) }.takeIf { !selectionMode },
+                    onDownloadEpisode = { action: EpisodeDownloadAction ->
+                        onDownloadEpisode(listOf(updatesItem), action)
+                    }.takeIf { !selectionMode },
+                    downloadStateProvider = updatesItem.downloadStateProvider,
+                    downloadProgressProvider = updatesItem.downloadProgressProvider,
+                )
+            }
             is AnimeUpdatesUiModel.Item -> {
                 val updatesItem = item.item
+                // FOX -->
+                // Grouped updates, ported from Komikku: an episode row of a group is drawn only
+                // after the group is expanded.
+                if (!expandedState.contains(updatesItem.groupKey())) return@items
+                // FOX <--
                 AnimeUpdatesUiItem(
                     modifier = Modifier.animateItemFastScroll(),
                     update = updatesItem.update,
@@ -117,20 +195,31 @@ internal fun LazyListScope.animeUpdatesUiItems(
                                 formatProgress(updatesItem.update.totalSeconds),
                             )
                         },
+                    // FOX --> grouped updates, ported from Komikku
                     onLongClick = {
-                        onUpdateSelected(updatesItem, !updatesItem.selected, true, true)
+                        onUpdateSelected(
+                            updatesItem,
+                            AnimeUpdateSelectionOptions(
+                                selected = !updatesItem.selected,
+                                userSelected = true,
+                                fromLongPress = true,
+                            ),
+                        )
                     },
                     onClick = {
                         when {
                             selectionMode -> onUpdateSelected(
                                 updatesItem,
-                                !updatesItem.selected,
-                                true,
-                                false,
+                                AnimeUpdateSelectionOptions(
+                                    selected = !updatesItem.selected,
+                                    userSelected = true,
+                                    fromLongPress = false,
+                                ),
                             )
                             else -> onClickUpdate(updatesItem, false)
                         }
                     },
+                    // FOX <--
                     onClickCover = { onClickCover(updatesItem) }.takeIf { !selectionMode },
                     onDownloadEpisode = { action: EpisodeDownloadAction ->
                         onDownloadEpisode(listOf(updatesItem), action)
@@ -143,11 +232,25 @@ internal fun LazyListScope.animeUpdatesUiItems(
     }
 }
 
+// FOX --> grouped updates, ported from Komikku
+
+/** Key of one anime group on one day. It says if that group is expanded. */
+internal fun AnimeUpdatesItem.groupKey(): String {
+    return "${update.dateFetch.toLocalDate().toEpochDay()}-${update.animeId}"
+}
+// FOX <--
+
 @Composable
 private fun AnimeUpdatesUiItem(
     update: AnimeUpdatesWithRelations,
     selected: Boolean,
     watchProgress: String?,
+    // FOX --> grouped updates, ported from Komikku
+    isLeader: Boolean = true,
+    isExpandable: Boolean = false,
+    expanded: Boolean = false,
+    collapseToggle: () -> Unit = {},
+    // FOX <--
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onClickCover: (() -> Unit)?,
@@ -251,6 +354,25 @@ private fun AnimeUpdatesUiItem(
                 }
             }
         }
+
+        // FOX --> grouped updates, ported from Komikku
+        if (isLeader && isExpandable) {
+            IconButton(
+                onClick = collapseToggle,
+                modifier = Modifier.size(40.dp),
+            ) {
+                val painter = rememberAnimatedVectorPainter(
+                    AnimatedImageVector.animatedVectorResource(R.drawable.anim_caret_down),
+                    !expanded,
+                )
+                Icon(
+                    painter = painter,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+        // FOX <--
 
         EpisodeDownloadIndicator(
             enabled = onDownloadEpisode != null,

@@ -47,8 +47,11 @@ fun AnimeUpdateScreen(
     onMultiFillermarkClicked: (List<AnimeUpdatesItem>, fillermark: Boolean) -> Unit,
     onMultiMarkAsSeenClicked: (List<AnimeUpdatesItem>, seen: Boolean) -> Unit,
     onMultiDeleteClicked: (List<AnimeUpdatesItem>) -> Unit,
-    onUpdateSelected: (AnimeUpdatesItem, Boolean, Boolean, Boolean) -> Unit,
+    onUpdateSelected: (AnimeUpdatesItem, AnimeUpdateSelectionOptions) -> Unit,
     onOpenEpisode: (AnimeUpdatesItem, altPlayer: Boolean) -> Unit,
+    // FOX --> grouped updates, ported from Komikku
+    collapseToggle: (key: String) -> Unit,
+    // FOX <--
 ) {
     BackHandler(enabled = state.selectionMode, onBack = { onSelectAll(false) })
 
@@ -99,6 +102,10 @@ fun AnimeUpdateScreen(
                         animeUpdatesUiItems(
                             uiModels = state.getUiModel(),
                             selectionMode = state.selectionMode,
+                            // FOX --> grouped updates, ported from Komikku
+                            expandedState = state.expandedState,
+                            collapseToggle = collapseToggle,
+                            // FOX <--
                             onUpdateSelected = onUpdateSelected,
                             onClickCover = onClickCover,
                             onClickUpdate = onOpenEpisode,
@@ -161,7 +168,26 @@ private fun AnimeUpdatesBottomBar(
     )
 }
 
+// FOX --> grouped updates, ported from Komikku
+
+/** Bundles the flags of one selection into one type. */
+data class AnimeUpdateSelectionOptions(
+    val selected: Boolean,
+    val userSelected: Boolean = false,
+    val fromLongPress: Boolean = false,
+    val isGroup: Boolean = false,
+    val isExpanded: Boolean = false,
+)
+// FOX <--
+
 sealed interface AnimeUpdatesUiModel {
     data class Header(val date: LocalDate) : AnimeUpdatesUiModel
+
+    // FOX --> grouped updates, ported from Komikku
+
+    /** First row of an anime group. It shows the cover and the collapse button. */
+    data class Leader(val item: AnimeUpdatesItem, val isExpandable: Boolean) : AnimeUpdatesUiModel
+    // FOX <--
+
     data class Item(val item: AnimeUpdatesItem) : AnimeUpdatesUiModel
 }
