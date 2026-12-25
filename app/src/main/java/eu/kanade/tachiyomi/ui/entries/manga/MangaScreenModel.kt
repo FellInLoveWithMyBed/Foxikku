@@ -23,6 +23,7 @@ import eu.kanade.domain.entries.manga.model.toSManga
 import eu.kanade.domain.items.chapter.interactor.GetAvailableScanlators
 import eu.kanade.domain.items.chapter.interactor.SetReadStatus
 import eu.kanade.domain.items.chapter.interactor.SyncChaptersWithSource
+import eu.kanade.domain.items.chapter.model.toSChapter
 import eu.kanade.domain.track.manga.interactor.AddMangaTracks
 import eu.kanade.domain.track.manga.interactor.RefreshMangaTracks
 import eu.kanade.domain.track.manga.interactor.TrackChapter
@@ -74,6 +75,7 @@ import tachiyomi.domain.entries.manga.interactor.GetMangaWithChapters
 import tachiyomi.domain.entries.manga.interactor.SetMangaChapterFlags
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.entries.manga.repository.MangaRepository
+import tachiyomi.domain.items.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.items.chapter.interactor.SetMangaDefaultChapterFlags
 import tachiyomi.domain.items.chapter.interactor.UpdateChapter
 import tachiyomi.domain.items.chapter.model.Chapter
@@ -113,6 +115,7 @@ class MangaScreenModel(
     private val setReadStatus: SetReadStatus = Injekt.get(),
     private val updateChapter: UpdateChapter = Injekt.get(),
     private val updateManga: UpdateManga = Injekt.get(),
+    private val getChaptersByMangaId: GetChaptersByMangaId = Injekt.get(),
     private val syncChaptersWithSource: SyncChaptersWithSource = Injekt.get(),
     private val getCategories: GetMangaCategories = Injekt.get(),
     private val getTracks: GetMangaTracks = Injekt.get(),
@@ -277,9 +280,11 @@ class MangaScreenModel(
         try {
             withIOContext {
                 // FOX --> one combined call, so extensions built for extensions-lib 1.6 work
+                val knownChapters = getChaptersByMangaId.await(state.manga.id)
+                    .map { it.toSChapter() }
                 val update = state.source.getMangaUpdate(
                     manga = state.manga.toSManga(),
-                    chapters = emptyList(),
+                    chapters = knownChapters,
                     fetchDetails = true,
                     fetchChapters = false,
                 )
@@ -578,9 +583,11 @@ class MangaScreenModel(
         try {
             withIOContext {
                 // FOX --> one combined call, so extensions built for extensions-lib 1.6 work
+                val knownChapters = getChaptersByMangaId.await(state.manga.id)
+                    .map { it.toSChapter() }
                 val chapters = state.source.getMangaUpdate(
                     manga = state.manga.toSManga(),
-                    chapters = emptyList(),
+                    chapters = knownChapters,
                     fetchDetails = false,
                     fetchChapters = true,
                 ).chapters

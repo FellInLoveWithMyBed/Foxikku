@@ -21,6 +21,7 @@ import androidx.work.workDataOf
 import eu.kanade.domain.entries.manga.interactor.UpdateManga
 import eu.kanade.domain.entries.manga.model.toSManga
 import eu.kanade.domain.items.chapter.interactor.SyncChaptersWithSource
+import eu.kanade.domain.items.chapter.model.toSChapter
 import eu.kanade.tachiyomi.data.cache.MangaCoverCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.data.library.UpdateError
@@ -51,6 +52,7 @@ import tachiyomi.domain.entries.manga.interactor.GetLibraryManga
 import tachiyomi.domain.entries.manga.interactor.GetManga
 import tachiyomi.domain.entries.manga.interactor.MangaFetchInterval
 import tachiyomi.domain.entries.manga.model.Manga
+import tachiyomi.domain.items.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.items.chapter.model.Chapter
 import tachiyomi.domain.items.chapter.model.NoChaptersException
 import tachiyomi.domain.library.manga.LibraryManga
@@ -84,6 +86,7 @@ class MangaLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
     private val coverCache: MangaCoverCache = Injekt.get()
     private val getLibraryManga: GetLibraryManga = Injekt.get()
     private val getManga: GetManga = Injekt.get()
+    private val getChaptersByMangaId: GetChaptersByMangaId = Injekt.get()
     private val updateManga: UpdateManga = Injekt.get()
     private val syncChaptersWithSource: SyncChaptersWithSource = Injekt.get()
     private val mangaFetchInterval: MangaFetchInterval = Injekt.get()
@@ -362,9 +365,10 @@ class MangaLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
 
         // FOX --> one combined call, so extensions built for extensions-lib 1.6 work
         val fetchDetails = libraryPreferences.autoUpdateMetadata().get()
+        val knownChapters = getChaptersByMangaId.await(manga.id).map { it.toSChapter() }
         val update = source.getMangaUpdate(
             manga = manga.toSManga(),
-            chapters = emptyList(),
+            chapters = knownChapters,
             fetchDetails = fetchDetails,
             fetchChapters = true,
         )
