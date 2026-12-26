@@ -1,70 +1,117 @@
 <div align="center">
 
-<a href="https://aniyomi.org">
-    <img src="./.github/assets/logo.png" alt="Aniyomi logo" title="Aniyomi logo" width="80"/>
+<a href="https://github.com/FellInLoveWithMyBed/Foxikku">
+    <img src="./.github/assets/logo.png" alt="Foxikku logo" title="Foxikku logo" width="80"/>
 </a>
 
-# Aniyomi [App](#)
+# Foxikku
 
-### Full-featured player and reader, based on ~~Tachiyomi~~ Mihon.
-Discover and watch anime, cartoons, series, and more – easier than ever on your Android device.
+### One app to watch anime and read manga.
 
-[![Discord server](https://img.shields.io/discord/841701076242530374.svg?label=&labelColor=6A7EC2&color=7389D8&logo=discord&logoColor=FFFFFF)](https://discord.gg/F32UjdJZrR)
-[![GitHub downloads](https://img.shields.io/github/downloads/aniyomiorg/aniyomi/total?label=downloads&labelColor=27303D&color=0D1117&logo=github&logoColor=FFFFFF&style=flat)](https://github.com/aniyomiorg/aniyomi/releases)
+Built on [Aniyomi](https://github.com/aniyomiorg/aniyomi), with features ported from
+[Anikku](https://github.com/komikku-app/anikku) and [Komikku](https://github.com/komikku-app/komikku).
 
-[![CI](https://img.shields.io/github/actions/workflow/status/aniyomiorg/aniyomi/build_push.yml?labelColor=27303D)](https://github.com/aniyomiorg/aniyomi/actions/workflows/build_push.yml)
-[![License: Apache-2.0](https://img.shields.io/github/license/aniyomiorg/aniyomi?labelColor=27303D&color=818cf8)](/LICENSE)
-[![Translation status](https://img.shields.io/weblate/progress/aniyomi?labelColor=27303D&color=946300)](https://hosted.weblate.org/engage/aniyomi/)
+[![License: Apache-2.0](https://img.shields.io/github/license/FellInLoveWithMyBed/Foxikku?labelColor=27303D&color=818cf8)](/LICENSE)
 
-## Download
+</div>
 
-[![Aniyomi Stable](https://img.shields.io/github/release/aniyomiorg/aniyomi.svg?maxAge=3600&label=Stable&labelColor=06599d&color=043b69)](https://github.com/aniyomiorg/aniyomi/releases)
-[![Aniyomi Preview](https://img.shields.io/github/v/release/aniyomiorg/aniyomi-preview.svg?maxAge=3600&label=Beta&labelColor=2c2c47&color=1c1c39)](https://github.com/aniyomiorg/aniyomi-preview/releases)
+## About
 
-*Requires Android 8.0 or higher.*
+Foxikku keeps anime and manga in one library. You watch anime in the mpv-based player and
+read manga in the reader. Both use the same categories, history, tracking and backups.
+
+The app is a fork of Aniyomi and keeps its extension format, so installed anime and manga
+extensions keep working.
+
+> **Status:** work in progress. The app is based on Aniyomi v0.18.2.1. New features are
+> ported one at a time. See [MERGE_PLAN.md](./MERGE_PLAN.md) for what comes next.
 
 ## Features
 
-<div align="left">
+**Anime**
 
-* Local reading and watching of content.
-* A configurable reader with multiple viewers, reading directions and other settings.
-* A configurable player built on mpv-android with multiple options and settings.
-* Tracker support: [MyAnimeList](https://myanimelist.net/), [AniList](https://anilist.co/), [Kitsu](https://kitsu.app/), [MangaUpdates](https://mangaupdates.com), [Shikimori](https://shikimori.one), [Simkl](https://simkl.com/), and [Bangumi](https://bgm.tv/) support.
+* Configurable player built on mpvKt, with gestures, video filters and subtitle selection.
+* Torrent streaming.
+* Video hosters and external players.
+* Seasons and local playback.
+
+**Manga**
+
+* Configurable reader: multiple viewers, reading directions and other settings.
+* Downloads and offline reading.
+* Local source for files on your device.
+
+**Anime and manga**
+
+* Tracker support: [MyAnimeList](https://myanimelist.net/), [AniList](https://anilist.co/),
+  [Kitsu](https://kitsu.app/), [MangaUpdates](https://mangaupdates.com),
+  [Shikimori](https://shikimori.one), [Simkl](https://simkl.com/) and
+  [Bangumi](https://bgm.tv/).
 * Categories to organize your library.
+* Schedule library updates for new chapters and episodes.
 * Light and dark themes.
-* Schedule updating your library for new chapters/episodes.
-* Create backups locally to read/watch offline or to your desired cloud service.
-* Plus much more...
+* Local and cloud backups that read and write the Aniyomi backup format.
 
-</div>
+## Requirements
+
+* Android 8.0 (API 26) or higher.
+
+## Build
+
+Android Studio with a JDK 17 toolchain is the easiest way to build the app.
+
+```bash
+./gradlew :app:assembleDebug
+```
+
+The full app needs about 8 GB of RAM. On a smaller machine, check a single module instead:
+
+```bash
+./gradlew :source-api:compileDebugKotlinAndroid
+```
 
 ## Contributing
 
 [Code of conduct](./CODE_OF_CONDUCT.md) · [Contributing guide](./CONTRIBUTING.md)
 
-Pull requests are welcome. For major changes, please open an issue first to discuss what you would like to change.
+Pull requests are welcome. For big changes, open an issue first and say what you want to change.
 
-Before reporting a new issue, take a look at the [FAQ](https://aniyomi.org/docs/faq/general), the [changelog](https://aniyomi.org/changelogs/) and the already opened [issues](https://github.com/aniyomiorg/aniyomi/issues); if you got any questions, join our [Discord server](https://discord.gg/F32UjdJZrR).
+Rules for this fork:
 
-### Repositories
+* Port code from `komikku-app/anikku` only. Do not copy from other forks.
+* One feature is one branch and one build check.
+* Mark ported code with `// FOX -->` and `// FOX <--`, and name the source fork.
+* Do not edit the upstream `i18n/` and `i18n-aniyomi/` modules for new strings. Use a new
+  `i18n-fox/` module.
+* Check the licence of a fork before you copy code from it. See [FORKS.md](./FORKS.md).
 
-[![aniyomiorg/aniyomi-website - GitHub](https://github-readme-stats.vercel.app/api/pin/?username=aniyomiorg&repo=aniyomi-website&bg_color=161B22&text_color=c9d1d9&title_color=818cf8&icon_color=818cf8&border_radius=8&hide_border=true&description_lines_count=2)](https://github.com/aniyomiorg/aniyomi-website/)
-[![aniyomiorg/aniyomi-mpv-lib - GitHub](https://github-readme-stats.vercel.app/api/pin/?username=aniyomiorg&repo=aniyomi-mpv-lib&bg_color=161B22&text_color=c9d1d9&title_color=818cf8&icon_color=818cf8&border_radius=8&hide_border=true&description_lines_count=2)](https://github.com/aniyomiorg/aniyomi-mpv-lib/)
+### Project files
 
-### Credits
+| File | What it covers |
+|---|---|
+| [MERGE_PLAN.md](./MERGE_PLAN.md) | Why Aniyomi is the base, and the port order for new features |
+| [FORKS.md](./FORKS.md) | Every active fork in the Aniyomi and Mihon families, with its licence and features |
+| [CHANGELOG.md](./CHANGELOG.md) | Release changes |
 
-Thank you to all the people who have contributed!
+## Credits
 
-<a href="https://github.com/aniyomiorg/aniyomi/graphs/contributors">
-    <img src="https://contrib.rocks/image?repo=aniyomiorg/aniyomi" alt="Aniyomi app contributors" title="Aniyomi app contributors" width="800"/>
-</a>
+Foxikku exists because of these projects:
 
-### Disclaimer
+* [Tachiyomi](https://github.com/tachiyomiorg) — the original app.
+* [Mihon](https://github.com/mihonapp/mihon) — the manga base after Tachiyomi.
+* [Aniyomi](https://github.com/aniyomiorg/aniyomi) — the base of this fork.
+* [Komikku](https://github.com/komikku-app/komikku) and
+  [Anikku](https://github.com/komikku-app/anikku) — source of many ported features.
+* [mpvKt](https://github.com/abdallahmehiz/mpvKt) — the video player.
 
-The developer(s) of this application does not have any affiliation with the content providers available, and this application hosts zero content.
+Thank you also to all the people who contributed to the upstream projects.
 
-### License
+## Disclaimer
+
+Foxikku hosts no content. The developers have no affiliation with any content provider or
+extension that you use with the app.
+
+## License
 
 <pre>
 Copyright © 2015 Javier Tomás
@@ -83,5 +130,3 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 </pre>
-
-</div>
