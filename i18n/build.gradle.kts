@@ -3,13 +3,21 @@ import mihon.buildlogic.tasks.getLocalesConfigTask
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 
 plugins {
-    id("mihon.library")
+    id("com.android.kotlin.multiplatform.library")
     kotlin("multiplatform")
     alias(libs.plugins.moko)
 }
 
 kotlin {
-    androidTarget()
+    android {
+        namespace = "tachiyomi.i18n"
+        compileSdk = 37
+        minSdk = 26
+
+        // FOX --> Android resources are opt-in with the AGP 9 KMP library plugin.
+        androidResources.enable = true
+        // FOX <--
+    }
 
     applyDefaultHierarchyTemplate()
 
@@ -29,21 +37,14 @@ kotlin {
 
 val generatedAndroidResourceDir = generatedBuildDir.resolve("android/res")
 
-android {
-    namespace = "tachiyomi.i18n"
-
-    sourceSets {
-        val main by getting
-        main.res.srcDirs(
-            "src/commonMain/resources",
-            generatedAndroidResourceDir,
-        )
-    }
-
-    lint {
-        disable.addAll(listOf("MissingTranslation", "ExtraTranslation"))
+// FOX --> keep the moko resource folders and the generated locale config in the Android resources.
+androidComponents {
+    onVariants { variant ->
+        variant.sources.res?.addStaticSourceDirectory("src/commonMain/resources")
+        variant.sources.res?.addStaticSourceDirectory(generatedAndroidResourceDir.absolutePath)
     }
 }
+// FOX <--
 
 multiplatformResources {
     resourcesPackage.set("tachiyomi.i18n")
@@ -51,7 +52,7 @@ multiplatformResources {
 
 tasks {
     val localesConfigTask = project.getLocalesConfigTask(generatedAndroidResourceDir)
-    preBuild {
+    matching { it.name == "preBuild" || it.name.contains("Resource") }.configureEach {
         dependsOn(localesConfigTask)
     }
 }

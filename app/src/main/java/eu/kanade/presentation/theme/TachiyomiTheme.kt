@@ -2,17 +2,14 @@ package eu.kanade.presentation.theme
 
 import android.content.Context
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.ripple.RippleAlpha
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.RippleConfiguration
-import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.AppTheme
 import eu.kanade.presentation.theme.colorscheme.BaseColorScheme
@@ -65,29 +62,17 @@ private fun BaseTachiyomiTheme(
     isAmoled: Boolean,
     content: @Composable () -> Unit,
 ) {
-    // FOX --> Komikku look: big rounded corners on cards, dialogs, menus and buttons.
-    // Material 3 1.5 (MaterialExpressiveTheme) needs AGP 9.1, so the shapes are set here.
+    // FOX --> Komikku look: the real Material 3 Expressive theme from material3 1.5.
     val context = LocalContext.current
     val isDark = isSystemInDarkTheme()
-    MaterialTheme(
+    MaterialExpressiveTheme(
         colorScheme = remember(appTheme, isDark, isAmoled) {
             getThemeColorScheme(context, appTheme, isDark, isAmoled)
         },
-        shapes = foxikkuShapes,
         content = content,
     )
     // FOX <--
 }
-
-// FOX -->
-private val foxikkuShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(32.dp),
-)
-// FOX <--
 
 // FOX -->
 private fun getThemeColorScheme(
