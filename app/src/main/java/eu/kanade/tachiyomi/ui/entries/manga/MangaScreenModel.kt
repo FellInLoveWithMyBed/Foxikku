@@ -87,7 +87,17 @@ import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.manga.service.MangaSourceManager
 import tachiyomi.domain.track.manga.interactor.GetMangaTracks
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.action_add
+import tachiyomi.i18n.action_delete
+import tachiyomi.i18n.action_ok
 import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.i18n.aniyomi.snack_add_to_manga_library
+import tachiyomi.i18n.aniyomi.trackers_updated_summary_manga
+import tachiyomi.i18n.chapter_settings_updated
+import tachiyomi.i18n.confirm_tracker_update
+import tachiyomi.i18n.delete_downloads_for_manga
+import tachiyomi.i18n.no_chapters_error
+import tachiyomi.i18n.track_error
 import tachiyomi.source.local.entries.manga.isLocal
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get

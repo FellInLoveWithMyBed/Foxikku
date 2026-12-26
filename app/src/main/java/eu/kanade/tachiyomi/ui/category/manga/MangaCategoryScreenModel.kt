@@ -21,6 +21,7 @@ import tachiyomi.domain.category.manga.interactor.ReorderMangaCategory
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.internal_error
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 

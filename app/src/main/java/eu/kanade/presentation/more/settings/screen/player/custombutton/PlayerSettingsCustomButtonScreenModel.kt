@@ -20,6 +20,7 @@ import tachiyomi.domain.custombuttons.interactor.UpdateCustomButton
 import tachiyomi.domain.custombuttons.model.CustomButton
 import tachiyomi.domain.custombuttons.model.CustomButtonUpdate
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.internal_error
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 

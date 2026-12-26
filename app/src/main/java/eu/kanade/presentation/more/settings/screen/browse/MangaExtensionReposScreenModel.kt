@@ -21,6 +21,8 @@ import mihon.domain.extensionrepo.model.ExtensionRepo
 import tachiyomi.core.common.preference.getAndSet
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.error_repo_exists
+import tachiyomi.i18n.invalid_repo_name
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 

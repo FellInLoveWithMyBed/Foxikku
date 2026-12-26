@@ -23,7 +23,17 @@ import eu.kanade.presentation.components.EntryDownloadDropdownMenu
 import eu.kanade.presentation.entries.DownloadAction
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.action_edit_categories
+import tachiyomi.i18n.action_filter
+import tachiyomi.i18n.action_migrate
+import tachiyomi.i18n.action_select_all
+import tachiyomi.i18n.action_select_inverse
+import tachiyomi.i18n.action_share
+import tachiyomi.i18n.action_webview_refresh
 import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.i18n.aniyomi.action_change_intro_length
+import tachiyomi.i18n.aniyomi.settings
+import tachiyomi.i18n.manga_download
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.theme.active
 

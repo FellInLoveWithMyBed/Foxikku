@@ -33,6 +33,8 @@ import mihon.feature.upcoming.components.calendar.Calendar
 import mihon.feature.upcoming.manga.components.UpcomingItem
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.label_upcoming
+import tachiyomi.i18n.upcoming_guide
 import tachiyomi.presentation.core.components.FastScrollLazyColumn
 import tachiyomi.presentation.core.components.TwoPanelBox
 import tachiyomi.presentation.core.components.material.Scaffold

@@ -27,7 +27,14 @@ import eu.kanade.tachiyomi.util.system.LocaleHelper
 import tachiyomi.domain.source.manga.model.Pin
 import tachiyomi.domain.source.manga.model.Source
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.action_disable
+import tachiyomi.i18n.action_pin
+import tachiyomi.i18n.action_unpin
 import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.i18n.aniyomi.data_saver_exclude
+import tachiyomi.i18n.aniyomi.data_saver_stop_exclude
+import tachiyomi.i18n.latest
+import tachiyomi.i18n.source_empty_screen
 import tachiyomi.presentation.core.components.ScrollbarLazyColumn
 import tachiyomi.presentation.core.components.material.SECONDARY_ALPHA
 import tachiyomi.presentation.core.components.material.padding

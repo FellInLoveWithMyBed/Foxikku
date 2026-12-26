@@ -17,6 +17,9 @@ import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.more.settings.screen.browse.RepoScreenState
 import mihon.domain.extensionrepo.model.ExtensionRepo
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.action_webview_refresh
+import tachiyomi.i18n.information_empty_repos
+import tachiyomi.i18n.label_extension_repos
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.components.material.topSmallPaddingValues

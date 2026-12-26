@@ -14,6 +14,12 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.i18n.aniyomi.anime_num_episodes
+import tachiyomi.i18n.aniyomi.anime_num_seasons
+import tachiyomi.i18n.aniyomi.episodes
+import tachiyomi.i18n.aniyomi.missing_items
+import tachiyomi.i18n.chapters
+import tachiyomi.i18n.manga_num_chapters
 import tachiyomi.presentation.core.components.material.SECONDARY_ALPHA
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.pluralStringResource

@@ -126,7 +126,11 @@ import tachiyomi.domain.entries.anime.interactor.GetAnime
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.release.interactor.GetApplicationRelease
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.action_ok
 import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.i18n.aniyomi.http_server_start_failure
+import tachiyomi.i18n.updated_version
+import tachiyomi.i18n.whats_new
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt

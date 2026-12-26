@@ -34,7 +34,16 @@ import mihon.feature.upcoming.anime.UpcomingAnimeScreen
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.action_select_all
+import tachiyomi.i18n.action_select_inverse
+import tachiyomi.i18n.action_update_library
+import tachiyomi.i18n.action_view_upcoming
 import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.i18n.aniyomi.label_anime_updates
+import tachiyomi.i18n.channel_errors
+import tachiyomi.i18n.internal_error
+import tachiyomi.i18n.update_already_running
+import tachiyomi.i18n.updating_library
 import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.injectLazy
 

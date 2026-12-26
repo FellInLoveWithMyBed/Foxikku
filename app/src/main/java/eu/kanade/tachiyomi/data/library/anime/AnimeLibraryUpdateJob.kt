@@ -65,6 +65,15 @@ import tachiyomi.domain.source.anime.model.AnimeSourceNotInstalledException
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.i18n.aniyomi.no_episodes_error
+import tachiyomi.i18n.library_errors_help
+import tachiyomi.i18n.loader_not_implemented_error
+import tachiyomi.i18n.skipped_reason_completed
+import tachiyomi.i18n.skipped_reason_not_always_update
+import tachiyomi.i18n.skipped_reason_not_caught_up
+import tachiyomi.i18n.skipped_reason_not_in_release_period
+import tachiyomi.i18n.skipped_reason_not_started
+import tachiyomi.i18n.unknown_error
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.io.File

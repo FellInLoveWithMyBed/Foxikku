@@ -46,7 +46,17 @@ import tachiyomi.domain.source.manga.interactor.GetMangaSourcesWithNonLibraryMan
 import tachiyomi.domain.source.manga.model.MangaSourceWithCount
 import tachiyomi.domain.source.manga.model.Source
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.action_cancel
+import tachiyomi.i18n.action_delete
+import tachiyomi.i18n.action_ok
+import tachiyomi.i18n.action_select_all
+import tachiyomi.i18n.action_select_inverse
 import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.i18n.aniyomi.clear_database_confirmation
+import tachiyomi.i18n.aniyomi.pref_clear_manga_database
+import tachiyomi.i18n.clear_database_completed
+import tachiyomi.i18n.clear_database_source_item_count
+import tachiyomi.i18n.database_clean
 import tachiyomi.presentation.core.components.LazyColumnWithAction
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource

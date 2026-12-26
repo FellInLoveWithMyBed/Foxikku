@@ -36,6 +36,11 @@ import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.domain.items.chapter.model.Chapter
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.i18n.aniyomi.label_history
+import tachiyomi.i18n.clear_history_completed
+import tachiyomi.i18n.internal_error
+import tachiyomi.i18n.no_next_chapter
+import tachiyomi.i18n.pref_clear_history
 import tachiyomi.presentation.core.i18n.stringResource
 
 val resumeLastChapterReadEvent = Channel<Unit>()

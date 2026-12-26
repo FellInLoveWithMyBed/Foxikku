@@ -37,6 +37,11 @@ import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.i18n.aniyomi.label_anime_history
+import tachiyomi.i18n.aniyomi.no_next_episode
+import tachiyomi.i18n.clear_history_completed
+import tachiyomi.i18n.internal_error
+import tachiyomi.i18n.pref_clear_history
 import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.injectLazy
 

@@ -94,7 +94,11 @@ import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.anime.model.StubAnimeSource
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.action_resume
+import tachiyomi.i18n.action_start
 import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.i18n.aniyomi.display_mode_episode
+import tachiyomi.i18n.aniyomi.episode_progress
 import tachiyomi.presentation.core.components.FastScrollLazyVerticalGrid
 import tachiyomi.presentation.core.components.TwoPanelBox
 import tachiyomi.presentation.core.components.material.ExtendedFloatingActionButton

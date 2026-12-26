@@ -66,6 +66,7 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.items.chapter.model.Chapter
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.action_share
 import tachiyomi.presentation.core.screens.LoadingScreen
 
 class MangaScreen(

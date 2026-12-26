@@ -19,6 +19,7 @@ import kotlinx.collections.immutable.mutate
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.guava.await
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.pref_debug_info
 
 class DebugInfoScreen : Screen() {
 

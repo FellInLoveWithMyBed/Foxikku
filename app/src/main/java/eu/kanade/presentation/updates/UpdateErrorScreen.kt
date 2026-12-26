@@ -26,6 +26,10 @@ import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.tachiyomi.data.library.UpdateError
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.action_delete
+import tachiyomi.i18n.action_migrate
+import tachiyomi.i18n.channel_errors
+import tachiyomi.i18n.information_no_recent
 import tachiyomi.presentation.core.components.ListGroupHeader
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
