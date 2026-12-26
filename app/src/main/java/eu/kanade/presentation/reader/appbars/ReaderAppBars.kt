@@ -4,13 +4,20 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
@@ -18,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.surfaceColorAtElevation
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.AppBar
@@ -76,11 +84,25 @@ fun ReaderAppBars(
         .surfaceColorAtElevation(3.dp)
         .copy(alpha = if (isSystemInDarkTheme()) 0.9f else 0.95f)
 
-    val modifierWithInsetsPadding = if (fullscreen) {
-        Modifier.systemBarsPadding()
+    // FOX --> Draw the bar color behind the system bars, so the status and navigation bars are not see-through.
+    val topBarModifier = if (fullscreen) {
+        Modifier
+            .background(backgroundColor)
+            .systemBarsPadding()
     } else {
         Modifier
     }
+    val bottomBarsModifier = if (fullscreen) {
+        Modifier
+            .fillMaxWidth()
+            .background(backgroundColor)
+            .windowInsetsPadding(
+                WindowInsets.systemBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+            )
+    } else {
+        Modifier
+    }
+    // FOX <--
 
     Column(
         modifier = Modifier.fillMaxHeight(),
@@ -98,9 +120,11 @@ fun ReaderAppBars(
             ),
         ) {
             AppBar(
-                modifier = modifierWithInsetsPadding
+                // FOX --> Transparent, the color is drawn by topBarModifier.
+                modifier = topBarModifier
                     .clickable(onClick = onClickTopAppBar),
-                backgroundColor = backgroundColor,
+                backgroundColor = if (fullscreen) Color.Transparent else backgroundColor,
+                // FOX <--
                 title = mangaTitle,
                 subtitle = chapterTitle,
                 navigateUp = navigateUp,
@@ -169,8 +193,9 @@ fun ReaderAppBars(
                 animationSpec = animationSpec,
             ),
         ) {
+            // FOX -->
             Column(
-                modifier = modifierWithInsetsPadding,
+                modifier = bottomBarsModifier,
                 verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
             ) {
                 ChapterNavigator(
@@ -184,7 +209,9 @@ fun ReaderAppBars(
                     onPageIndexChange = onPageIndexChange,
                 )
                 BottomReaderBar(
-                    backgroundColor = backgroundColor,
+                    // FOX --> Transparent, the color is drawn by bottomBarsModifier.
+                    backgroundColor = if (fullscreen) Color.Transparent else backgroundColor,
+                    // FOX <--
                     readingMode = readingMode,
                     onClickReadingMode = onClickReadingMode,
                     orientation = orientation,
