@@ -1,41 +1,9 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="108.0"
-    android:viewportHeight="108.0">
-    <!-- FOX --> Rounded squircle plate, like the Komikku icon. -->
-    <path
-        android:fillColor="#17181C"
-        android:pathData="M40,22 L68,22 A18,18 0 0 1 86,40 L86,68 A18,18 0 0 1 68,86 L40,86 A18,18 0 0 1 22,68 L22,40 A18,18 0 0 1 40,22 Z" />
-    <!-- Ears -->
-    <path
-        android:fillColor="#E8853A"
-        android:pathData="M35,36 L53,47 L37,53 Z" />
-    <path
-        android:fillColor="#E8853A"
-        android:pathData="M73,36 L55,47 L71,53 Z" />
-    <!-- Head -->
-    <path
-        android:fillColor="#E8853A"
-        android:pathData="M35,46 Q54,39 73,46 Q78,60 67,69 Q54,76 41,69 Q30,60 35,46 Z" />
-    <!-- Inner cheeks -->
-    <path
-        android:fillColor="#F6C79B"
-        android:pathData="M38,52 Q54,62 70,52 Q66,66 54,70 Q42,66 38,52 Z" />
-    <!-- Muzzle -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M45,61 Q54,57 63,61 Q54,71 45,61 Z" />
-    <!-- Eyes -->
-    <path
-        android:fillColor="#17181C"
-        android:pathData="M48,53 m-2.2,0 a2.2,2.2 0 1,1 4.4,0 a2.2,2.2 0 1,1 -4.4,0" />
-    <path
-        android:fillColor="#17181C"
-        android:pathData="M60,53 m-2.2,0 a2.2,2.2 0 1,1 4.4,0 a2.2,2.2 0 1,1 -4.4,0" />
-    <!-- Nose -->
-    <path
-        android:fillColor="#17181C"
-        android:pathData="M54,63 m-2,0 a2,2 0 1,1 4,0 a2,2 0 1,1 -4,0" />
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- FOX --> White fox head. -->
+    <path android:fillColor="#FFFFFF" android:pathData="M30.86,27.81 L32.62,36.78 L34.99,44.19 L36.75,49.65 L32.97,52.22 L28.83,57.06 L34.73,59.24 L29.45,63.92 L35.43,65.79 L31.47,69.54 L37.19,71.72 L40.89,73.05 L46.87,76.17 L51.45,77.73 L54.09,77.96 L56.73,77.73 L61.30,76.17 L67.29,73.05 L70.98,71.72 L76.70,69.54 L72.74,65.79 L78.73,63.92 L73.45,59.24 L79.34,57.06 L75.03,52.22 L71.42,49.65 L73.54,44.19 L75.91,36.78 L77.32,27.81 L71.51,36.78 L64.65,41.61 L59.72,40.52 L54.26,42.86 L48.81,40.52 L43.88,41.61 L36.66,36.78 Z" />
     <!-- FOX <-->
 </vector>
