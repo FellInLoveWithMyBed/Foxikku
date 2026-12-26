@@ -41,6 +41,10 @@ class SourcePreferences(
 
     fun mangaExtensionRepos() = preferenceStore.getStringSet("extension_repos", emptySet())
 
+    // FOX --> a disabled repo keeps its extensions out of the list, ported from Komikku
+    fun disabledMangaExtensionRepos() = preferenceStore.getStringSet("disabled_manga_extension_repos", emptySet())
+    // FOX <--
+
     fun trustedExtensions() = preferenceStore.getStringSet(
         Preference.appStateKey("trusted_extensions"),
         emptySet(),

@@ -27,6 +27,9 @@ fun BrowseAnimeSourceCompactGrid(
     contentPadding: PaddingValues,
     onAnimeClick: (Anime) -> Unit,
     onAnimeLongClick: (Anime) -> Unit,
+    // FOX --> bulk favourite, ported from Komikku
+    selectionIds: Set<Long> = emptySet(),
+    // FOX <--
 ) {
     LazyVerticalGrid(
         columns = columns,
@@ -46,6 +49,7 @@ fun BrowseAnimeSourceCompactGrid(
                 anime = anime,
                 onClick = { onAnimeClick(anime) },
                 onLongClick = { onAnimeLongClick(anime) },
+                isSelected = anime.id in selectionIds,
             )
         }
 
@@ -62,8 +66,12 @@ private fun BrowseAnimeSourceCompactGridItem(
     anime: Anime,
     onClick: () -> Unit = {},
     onLongClick: () -> Unit = onClick,
+    // FOX --> bulk favourite, ported from Komikku
+    isSelected: Boolean = false,
+    // FOX <--
 ) {
     EntryCompactGridItem(
+        isSelected = isSelected,
         title = anime.title,
         coverData = AnimeCover(
             animeId = anime.id,

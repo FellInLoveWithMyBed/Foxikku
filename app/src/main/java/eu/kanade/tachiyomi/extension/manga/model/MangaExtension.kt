@@ -40,7 +40,9 @@ sealed class MangaExtension {
         override val lang: String,
         override val isNsfw: Boolean,
         val sources: List<MangaSource>,
-        val apkName: String,
+        // FOX --> full apk link, as newer stores use absolute links
+        val apkUrl: String,
+        // FOX <--
         val iconUrl: String,
         val repoUrl: String,
     ) : MangaExtension() {

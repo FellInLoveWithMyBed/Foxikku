@@ -33,6 +33,7 @@ import androidx.compose.ui.util.fastMaxBy
 import dev.icerock.moko.resources.StringResource
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
+import kotlin.math.roundToInt
 
 val DownloadedOnlyBannerBackgroundColor
     @Composable get() = MaterialTheme.colorScheme.tertiary
@@ -63,6 +64,10 @@ fun AppStateBanners(
     downloadedOnlyMode: Boolean,
     incognitoMode: Boolean,
     indexing: Boolean,
+    // FOX --> in-app library update progress, ported from Komikku
+    updating: Boolean = false,
+    progress: Float? = null,
+    // FOX <--
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current
@@ -71,12 +76,21 @@ fun AppStateBanners(
     SubcomposeLayout(modifier = modifier) { constraints ->
         val indexingPlaceable = subcompose(0) {
             AnimatedVisibility(
-                visible = indexing,
+                // FOX --> the same banner also shows the library update progress
+                visible = indexing || updating,
+                // FOX <--
                 enter = expandVertically(),
                 exit = shrinkVertically(),
             ) {
                 IndexingDownloadBanner(
                     modifier = Modifier.windowInsetsPadding(mainInsets),
+                    // FOX --> in-app library update progress, ported from Komikku
+                    text = if (updating) {
+                        stringResource(MR.strings.updating_library) + progressSuffix(progress)
+                    } else {
+                        stringResource(MR.strings.download_notifier_cache_renewal)
+                    },
+                    // FOX <--
                 )
             }
         }.fastMap { it.measure(constraints) }
@@ -154,8 +168,19 @@ private fun IncognitoModeBanner(modifier: Modifier = Modifier) {
     )
 }
 
+// FOX --> in-app library update progress, ported from Komikku
+private fun progressSuffix(progress: Float?): String {
+    return if (progress == null) "" else " (${(progress * 100).roundToInt()}%)"
+}
+// FOX <--
+
 @Composable
-private fun IndexingDownloadBanner(modifier: Modifier = Modifier) {
+private fun IndexingDownloadBanner(
+    // FOX --> the text depends on what the banner shows
+    text: String,
+    // FOX <--
+    modifier: Modifier = Modifier,
+) {
     val density = LocalDensity.current
     Row(
         modifier = Modifier
@@ -173,7 +198,7 @@ private fun IndexingDownloadBanner(modifier: Modifier = Modifier) {
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
-            text = stringResource(MR.strings.download_notifier_cache_renewal),
+            text = text,
             color = MaterialTheme.colorScheme.onSecondary,
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.labelMedium,

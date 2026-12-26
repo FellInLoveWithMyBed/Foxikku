@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.ui.updates.anime
 import android.content.Context
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.FlipToBack
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.SelectAll
@@ -84,6 +85,9 @@ fun Screen.animeUpdatesTab(
                 onMultiMarkAsSeenClicked = screenModel::markUpdatesSeen,
                 onMultiDeleteClicked = screenModel::showConfirmDeleteEpisodes,
                 onUpdateSelected = screenModel::toggleSelection,
+                // FOX --> grouped updates, ported from Komikku
+                collapseToggle = screenModel::toggleExpandedState,
+                // FOX <--
                 onOpenEpisode = { updateItem: AnimeUpdatesItem, altPlayer: Boolean ->
                     scope.launchIO {
                         openEpisode(updateItem, altPlayer)
@@ -180,6 +184,13 @@ fun Screen.animeUpdatesTab(
                     icon = Icons.Outlined.Refresh,
                     onClick = { screenModel.updateLibrary() },
                 ),
+                // FOX --> update error list, ported from Komikku
+                AppBar.Action(
+                    title = stringResource(MR.strings.channel_errors),
+                    icon = Icons.Outlined.ErrorOutline,
+                    onClick = { navigator.push(AnimeUpdateErrorScreen()) },
+                ),
+                // FOX <--
             )
         },
         navigateUp = navigateUp,

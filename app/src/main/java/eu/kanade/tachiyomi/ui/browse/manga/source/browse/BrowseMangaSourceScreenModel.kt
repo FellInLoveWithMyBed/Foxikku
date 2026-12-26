@@ -6,6 +6,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.fastAny
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
 import androidx.paging.cachedIn
@@ -25,8 +26,13 @@ import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.util.removeCovers
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.PersistentList
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -102,6 +108,22 @@ class BrowseMangaSourceScreenModel(
         }
     }
 
+    // FOX --> bulk favourite, ported from Komikku
+
+    /**
+     * Manga that the pager has loaded for the current listing. The pager adds each manga as it
+     * loads, so select all reads observed state and not the list snapshot.
+     */
+    private val _loadedManga = MutableStateFlow<PersistentList<Manga>>(persistentListOf())
+    val loadedManga: StateFlow<PersistentList<Manga>> = _loadedManga.asStateFlow()
+
+    private fun recordLoadedManga(manga: Manga) {
+        _loadedManga.update { loaded ->
+            if (loaded.fastAny { it.id == manga.id }) loaded else loaded.add(manga)
+        }
+    }
+    // FOX <--
+
     /**
      * Flow of Pager flow tied to [State.listing]
      */
@@ -109,12 +131,22 @@ class BrowseMangaSourceScreenModel(
     val mangaPagerFlowFlow = state.map { it.listing }
         .distinctUntilChanged()
         .map { listing ->
+            // FOX --> a new listing starts with no loaded manga
+            _loadedManga.value = persistentListOf()
+            // FOX <--
             Pager(PagingConfig(pageSize = 25)) {
                 getRemoteManga.subscribe(sourceId, listing.query ?: "", listing.filters)
             }.flow.map { pagingData ->
                 pagingData.map {
                     networkToLocalManga.await(it.toDomainManga(sourceId))
-                        .let { localManga -> getManga.subscribe(localManga.url, localManga.source) }
+                        .let { localManga ->
+                            // FOX --> record the loaded manga, for bulk select all
+                            if (!hideInLibraryItems || !localManga.favorite) {
+                                recordLoadedManga(localManga)
+                            }
+                            // FOX <--
+                            getManga.subscribe(localManga.url, localManga.source)
+                        }
                         .filterNotNull()
                         .stateIn(ioCoroutineScope)
                 }

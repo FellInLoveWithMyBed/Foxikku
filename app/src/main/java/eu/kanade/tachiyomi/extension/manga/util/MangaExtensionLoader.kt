@@ -54,7 +54,10 @@ internal object MangaExtensionLoader {
     private const val METADATA_SOURCE_FACTORY = "tachiyomi.extension.factory"
     private const val METADATA_NSFW = "tachiyomi.extension.nsfw"
     const val LIB_VERSION_MIN = 1.4
-    const val LIB_VERSION_MAX = 1.5
+
+    // FOX --> extensions-lib 1.6, the version the current extension repos ship
+    const val LIB_VERSION_MAX = 1.6
+    // FOX <--
 
     @Suppress("DEPRECATION")
     private val PACKAGE_FLAGS = PackageManager.GET_CONFIGURATIONS or

@@ -13,6 +13,7 @@ import androidx.work.WorkerParameters
 import eu.kanade.domain.entries.manga.interactor.UpdateManga
 import eu.kanade.domain.entries.manga.model.copyFrom
 import eu.kanade.domain.entries.manga.model.toSManga
+import eu.kanade.domain.items.chapter.model.toSChapter
 import eu.kanade.tachiyomi.data.cache.MangaCoverCache
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.util.prepUpdateCover
@@ -31,6 +32,7 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.manga.interactor.GetLibraryManga
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.entries.manga.model.toMangaUpdate
+import tachiyomi.domain.items.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.library.manga.LibraryManga
 import tachiyomi.domain.source.manga.service.MangaSourceManager
 import uy.kohesive.injekt.Injekt
@@ -44,6 +46,7 @@ class MangaMetadataUpdateJob(private val context: Context, workerParams: WorkerP
     private val sourceManager: MangaSourceManager = Injekt.get()
     private val coverCache: MangaCoverCache = Injekt.get()
     private val getLibraryManga: GetLibraryManga = Injekt.get()
+    private val getChaptersByMangaId: GetChaptersByMangaId = Injekt.get()
     private val updateManga: UpdateManga = Injekt.get()
 
     private val notifier = MangaLibraryUpdateNotifier(context)
@@ -120,7 +123,16 @@ class MangaMetadataUpdateJob(private val context: Context, workerParams: WorkerP
                                 ) {
                                     val source = sourceManager.get(manga.source) ?: return@withUpdateNotification
                                     try {
-                                        val networkManga = source.getMangaDetails(manga.toSManga())
+                                        // FOX --> one combined call, so extensions built for extensions-lib 1.6 work
+                                        val knownChapters = getChaptersByMangaId.await(manga.id)
+                                            .map { it.toSChapter() }
+                                        val networkManga = source.getMangaUpdate(
+                                            manga = manga.toSManga(),
+                                            chapters = knownChapters,
+                                            fetchDetails = true,
+                                            fetchChapters = false,
+                                        ).manga
+                                        // FOX <--
                                         val updatedManga = manga.prepUpdateCover(coverCache, networkManga, true)
                                             .copyFrom(networkManga)
                                         try {

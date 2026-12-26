@@ -31,6 +31,10 @@ fun MangaExtensionReposScreen(
     onOpenWebsite: (ExtensionRepo) -> Unit,
     onClickDelete: (String) -> Unit,
     onClickRefresh: () -> Unit,
+    // FOX --> enable or disable one repo, ported from Komikku
+    onClickEnable: (String) -> Unit,
+    onClickDisable: (String) -> Unit,
+    // FOX <--
     navigateUp: () -> Unit,
 ) {
     val lazyListState = rememberLazyListState()
@@ -73,6 +77,11 @@ fun MangaExtensionReposScreen(
                 PaddingValues(horizontal = MaterialTheme.padding.medium),
             onOpenWebsite = onOpenWebsite,
             onClickDelete = onClickDelete,
+            // FOX --> enable or disable one repo, ported from Komikku
+            onClickEnable = onClickEnable,
+            onClickDisable = onClickDisable,
+            disabledRepos = state.disabledRepos,
+            // FOX <--
         )
     }
 }

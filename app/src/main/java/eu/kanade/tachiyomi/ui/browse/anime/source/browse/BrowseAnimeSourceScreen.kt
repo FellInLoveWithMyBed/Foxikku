@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.browse.anime.source.browse
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -42,12 +43,15 @@ import eu.kanade.presentation.browse.RemoveEntryDialog
 import eu.kanade.presentation.browse.anime.BrowseAnimeSourceContent
 import eu.kanade.presentation.browse.anime.MissingSourceScreen
 import eu.kanade.presentation.browse.anime.components.BrowseAnimeSourceToolbar
+import eu.kanade.presentation.browse.anime.components.BulkFavoriteAnimeDialogs
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
+import eu.kanade.presentation.components.BulkSelectionToolbar
 import eu.kanade.presentation.entries.anime.DuplicateAnimeDialog
 import eu.kanade.presentation.util.AssistContentScreen
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.core.common.Constants
+import eu.kanade.tachiyomi.ui.browse.anime.BulkFavoriteAnimeScreenModel
 import eu.kanade.tachiyomi.ui.browse.anime.extension.details.AnimeSourcePreferencesScreen
 import eu.kanade.tachiyomi.ui.browse.anime.migration.anime.season.MigrateSeasonSelectScreen
 import eu.kanade.tachiyomi.ui.browse.anime.migration.search.MigrateAnimeDialog
@@ -87,6 +91,10 @@ data class BrowseAnimeSourceScreen(
 
         val screenModel = rememberScreenModel { BrowseAnimeSourceScreenModel(sourceId, listingQuery) }
         val state by screenModel.state.collectAsState()
+        // FOX --> bulk favourite, ported from Komikku
+        val bulkFavoriteScreenModel = rememberScreenModel { BulkFavoriteAnimeScreenModel() }
+        val bulkFavoriteState by bulkFavoriteScreenModel.state.collectAsState()
+        // FOX <--
 
         val navigator = LocalNavigator.currentOrThrow
         val navigateUp: () -> Unit = {
@@ -128,6 +136,11 @@ data class BrowseAnimeSourceScreen(
         }
 
         var topBarHeight by remember { mutableIntStateOf(0) }
+        // FOX --> bulk favourite, ported from Komikku
+        val animeList = screenModel.animePagerFlowFlow.collectAsLazyPagingItems()
+        // The screen model records the loaded anime, so select all does not read the list snapshot.
+        val loadedAnime by screenModel.loadedAnime.collectAsState()
+        // FOX <--
         Scaffold(
             topBar = {
                 Column(
@@ -135,81 +148,105 @@ data class BrowseAnimeSourceScreen(
                         .background(MaterialTheme.colorScheme.surface)
                         .onSizeChanged { topBarHeight = it.height },
                 ) {
-                    BrowseAnimeSourceToolbar(
-                        searchQuery = state.toolbarQuery,
-                        onSearchQueryChange = screenModel::setToolbarQuery,
-                        source = screenModel.source,
-                        displayMode = screenModel.displayMode,
-                        onDisplayModeChange = { screenModel.displayMode = it },
-                        navigateUp = navigateUp,
-                        onWebViewClick = onWebViewClick,
-                        onHelpClick = onHelpClick,
-                        onSettingsClick = { navigator.push(AnimeSourcePreferencesScreen(sourceId)) },
-                        onSearch = screenModel::search,
-                    )
-
-                    Row(
-                        modifier = Modifier
-                            .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = MaterialTheme.padding.small),
-                        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
-                    ) {
-                        FilterChip(
-                            selected = state.listing == Listing.Popular,
-                            onClick = {
-                                screenModel.resetFilters()
-                                screenModel.setListing(Listing.Popular)
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Outlined.Favorite,
-                                    contentDescription = null,
-                                    modifier = Modifier
-                                        .size(FilterChipDefaults.IconSize),
-                                )
-                            },
-                            label = {
-                                Text(text = stringResource(MR.strings.popular))
-                            },
+                    // FOX --> bulk favourite, ported from Komikku
+                    if (bulkFavoriteState.selectionMode) {
+                        BulkSelectionToolbar(
+                            selectedCount = bulkFavoriteState.selection.size,
+                            isRunning = bulkFavoriteState.isRunning,
+                            onClickClearSelection = { bulkFavoriteScreenModel.toggleSelectionMode(false) },
+                            onChangeCategoryClick = { bulkFavoriteScreenModel.addFavorite() },
+                            // FOX --> select all and select inverse, like Komikku
+                            onSelectAll = { bulkFavoriteScreenModel.selectAll(loadedAnime) },
+                            onReverseSelection = { bulkFavoriteScreenModel.reverseSelection(loadedAnime) },
+                            // FOX <--
                         )
-                        if (screenModel.source.supportsLatest) {
+                    } else {
+                        // FOX <--
+                        BrowseAnimeSourceToolbar(
+                            searchQuery = state.toolbarQuery,
+                            onSearchQueryChange = screenModel::setToolbarQuery,
+                            source = screenModel.source,
+                            displayMode = screenModel.displayMode,
+                            onDisplayModeChange = { screenModel.displayMode = it },
+                            navigateUp = navigateUp,
+                            onWebViewClick = onWebViewClick,
+                            onHelpClick = onHelpClick,
+                            onSettingsClick = { navigator.push(AnimeSourcePreferencesScreen(sourceId)) },
+                            onSearch = screenModel::search,
+                            // FOX --> bulk favourite, ported from Komikku
+                            onBulkSelectClick = { bulkFavoriteScreenModel.toggleSelectionMode(true) },
+                            // FOX <--
+                        )
+                    }
+
+                    // FOX --> hide the filter chips while the user picks anime
+                    if (!bulkFavoriteState.selectionMode) {
+                        // FOX <--
+                        Row(
+                            modifier = Modifier
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = MaterialTheme.padding.small),
+                            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
+                        ) {
                             FilterChip(
-                                selected = state.listing == Listing.Latest,
+                                selected = state.listing == Listing.Popular,
                                 onClick = {
                                     screenModel.resetFilters()
-                                    screenModel.setListing(Listing.Latest)
+                                    screenModel.setListing(Listing.Popular)
                                 },
                                 leadingIcon = {
                                     Icon(
-                                        imageVector = Icons.Outlined.NewReleases,
+                                        imageVector = Icons.Outlined.Favorite,
                                         contentDescription = null,
                                         modifier = Modifier
                                             .size(FilterChipDefaults.IconSize),
                                     )
                                 },
                                 label = {
-                                    Text(text = stringResource(MR.strings.latest))
+                                    Text(text = stringResource(MR.strings.popular))
                                 },
                             )
-                        }
-                        if (state.filters.isNotEmpty()) {
-                            FilterChip(
-                                selected = state.listing is Listing.Search,
-                                onClick = screenModel::openFilterSheet,
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Outlined.FilterList,
-                                        contentDescription = null,
-                                        modifier = Modifier
-                                            .size(FilterChipDefaults.IconSize),
-                                    )
-                                },
-                                label = {
-                                    Text(text = stringResource(MR.strings.action_filter))
-                                },
-                            )
+                            if (screenModel.source.supportsLatest) {
+                                FilterChip(
+                                    selected = state.listing == Listing.Latest,
+                                    onClick = {
+                                        screenModel.resetFilters()
+                                        screenModel.setListing(Listing.Latest)
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Outlined.NewReleases,
+                                            contentDescription = null,
+                                            modifier = Modifier
+                                                .size(FilterChipDefaults.IconSize),
+                                        )
+                                    },
+                                    label = {
+                                        Text(text = stringResource(MR.strings.latest))
+                                    },
+                                )
+                            }
+                            if (state.filters.isNotEmpty()) {
+                                FilterChip(
+                                    selected = state.listing is Listing.Search,
+                                    onClick = screenModel::openFilterSheet,
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Outlined.FilterList,
+                                            contentDescription = null,
+                                            modifier = Modifier
+                                                .size(FilterChipDefaults.IconSize),
+                                        )
+                                    },
+                                    label = {
+                                        Text(text = stringResource(MR.strings.action_filter))
+                                    },
+                                )
+                            }
+                            // FOX --> bulk favourite, ported from Komikku
                         }
                     }
+                    // FOX <--
 
                     HorizontalDivider()
                 }
@@ -218,7 +255,7 @@ data class BrowseAnimeSourceScreen(
         ) { paddingValues ->
             BrowseAnimeSourceContent(
                 source = screenModel.source,
-                animeList = screenModel.animePagerFlowFlow.collectAsLazyPagingItems(),
+                animeList = animeList,
                 columns = screenModel.getColumnsPreference(LocalConfiguration.current.orientation),
                 entries = screenModel.getColumnsPreferenceForCurrentOrientation(LocalConfiguration.current.orientation),
                 topBarHeight = topBarHeight,
@@ -228,27 +265,51 @@ data class BrowseAnimeSourceScreen(
                 onWebViewClick = onWebViewClick,
                 onHelpClick = { uriHandler.openUri(Constants.URL_HELP) },
                 onLocalAnimeSourceHelpClick = onHelpClick,
-                onAnimeClick = { navigator.push((AnimeScreen(it.id, true))) },
-                onAnimeLongClick = { anime ->
-                    scope.launchIO {
-                        val duplicateAnime = screenModel.getDuplicateAnimelibAnime(anime)
-                        when {
-                            anime.favorite -> screenModel.setDialog(
-                                BrowseAnimeSourceScreenModel.Dialog.RemoveAnime(anime),
-                            )
-                            duplicateAnime != null -> screenModel.setDialog(
-                                BrowseAnimeSourceScreenModel.Dialog.AddDuplicateAnime(
-                                    anime,
-                                    duplicateAnime,
-                                ),
-                            )
-                            else -> screenModel.addFavorite(anime)
-                        }
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                // FOX --> bulk favourite, ported from Komikku
+                selectionIds = bulkFavoriteState.selection.map { it.id }.toSet(),
+                // FOX <--
+                onAnimeClick = { anime ->
+                    // FOX --> bulk favourite, ported from Komikku
+                    if (bulkFavoriteState.selectionMode) {
+                        bulkFavoriteScreenModel.toggleSelection(anime)
+                    } else {
+                        navigator.push((AnimeScreen(anime.id, true)))
                     }
+                    // FOX <--
+                },
+                onAnimeLongClick = { anime ->
+                    // FOX --> bulk favourite, ported from Komikku
+                    if (bulkFavoriteState.selectionMode) {
+                        bulkFavoriteScreenModel.toggleSelection(anime)
+                    } else {
+                        scope.launchIO {
+                            val duplicateAnime = screenModel.getDuplicateAnimelibAnime(anime)
+                            when {
+                                anime.favorite -> screenModel.setDialog(
+                                    BrowseAnimeSourceScreenModel.Dialog.RemoveAnime(anime),
+                                )
+                                duplicateAnime != null -> screenModel.setDialog(
+                                    BrowseAnimeSourceScreenModel.Dialog.AddDuplicateAnime(
+                                        anime,
+                                        duplicateAnime,
+                                    ),
+                                )
+                                else -> screenModel.addFavorite(anime)
+                            }
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        }
+                    }
+                    // FOX <--
                 },
             )
         }
+
+        // FOX --> bulk favourite, ported from Komikku
+        BackHandler(enabled = bulkFavoriteState.selectionMode) {
+            bulkFavoriteScreenModel.toggleSelectionMode(false)
+        }
+        BulkFavoriteAnimeDialogs(screenModel = bulkFavoriteScreenModel)
+        // FOX <--
 
         val onDismissRequest = { screenModel.setDialog(null) }
         when (val dialog = state.dialog) {

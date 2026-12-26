@@ -49,6 +49,10 @@ class MangaExtensionReposScreen(
             onOpenWebsite = { context.openInBrowser(it.website) },
             onClickDelete = { screenModel.showDialog(RepoDialog.Delete(it)) },
             onClickRefresh = { screenModel.refreshRepos() },
+            // FOX --> enable or disable one repo, ported from Komikku
+            onClickEnable = { screenModel.setRepoEnabled(it, true) },
+            onClickDisable = { screenModel.setRepoEnabled(it, false) },
+            // FOX <--
             navigateUp = navigator::pop,
         )
 

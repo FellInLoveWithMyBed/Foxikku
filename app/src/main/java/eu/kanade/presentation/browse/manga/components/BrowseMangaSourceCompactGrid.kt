@@ -27,6 +27,9 @@ fun BrowseMangaSourceCompactGrid(
     contentPadding: PaddingValues,
     onMangaClick: (Manga) -> Unit,
     onMangaLongClick: (Manga) -> Unit,
+    // FOX --> bulk favourite, ported from Komikku
+    selectionIds: Set<Long> = emptySet(),
+    // FOX <--
 ) {
     LazyVerticalGrid(
         columns = columns,
@@ -46,6 +49,7 @@ fun BrowseMangaSourceCompactGrid(
                 manga = manga,
                 onClick = { onMangaClick(manga) },
                 onLongClick = { onMangaLongClick(manga) },
+                isSelected = manga.id in selectionIds,
             )
         }
 
@@ -62,8 +66,12 @@ private fun BrowseMangaSourceCompactGridItem(
     manga: Manga,
     onClick: () -> Unit = {},
     onLongClick: () -> Unit = onClick,
+    // FOX --> bulk favourite, ported from Komikku
+    isSelected: Boolean = false,
+    // FOX <--
 ) {
     EntryCompactGridItem(
+        isSelected = isSelected,
         title = manga.title,
         coverData = MangaCover(
             mangaId = manga.id,

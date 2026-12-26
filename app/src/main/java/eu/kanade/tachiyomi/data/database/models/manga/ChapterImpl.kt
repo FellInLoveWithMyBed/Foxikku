@@ -2,6 +2,9 @@
 
 package eu.kanade.tachiyomi.data.database.models.manga
 
+import kotlinx.serialization.json.JsonObject
+import mihon.core.common.extensions.EMPTY
+
 class ChapterImpl : Chapter {
 
     override var id: Long? = null
@@ -27,6 +30,11 @@ class ChapterImpl : Chapter {
     override var chapter_number: Float = 0f
 
     override var source_order: Int = 0
+
+    // FOX --> extensions-lib 1.6 / Komikku: hidden per-source metadata.
+    // The database does not store it, so it is always empty here.
+    override var memo: JsonObject = JsonObject.EMPTY
+    // FOX <--
 
     override var last_modified: Long = 0
 

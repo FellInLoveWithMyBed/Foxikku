@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.extension.manga.api
 
 import android.content.Context
+import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.extension.ExtensionUpdateNotifier
 import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
 import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
@@ -9,21 +10,26 @@ import eu.kanade.tachiyomi.extension.manga.util.MangaExtensionLoader
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.awaitSuccess
-import eu.kanade.tachiyomi.network.parseAs
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.decodeFromByteArray
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.protobuf.ProtoBuf
 import logcat.LogPriority
 import mihon.domain.extensionrepo.manga.interactor.GetMangaExtensionRepo
 import mihon.domain.extensionrepo.manga.interactor.UpdateMangaExtensionRepo
 import mihon.domain.extensionrepo.model.ExtensionRepo
+import mihon.domain.extensionrepo.service.NetworkExtensionStoreDto
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.system.logcat
 import uy.kohesive.injekt.injectLazy
 import java.time.Instant
+import java.util.zip.GZIPInputStream
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.days
 
 internal class MangaExtensionApi {
@@ -33,15 +39,26 @@ internal class MangaExtensionApi {
     private val getExtensionRepo: GetMangaExtensionRepo by injectLazy()
     private val updateExtensionRepo: UpdateMangaExtensionRepo by injectLazy()
     private val extensionManager: MangaExtensionManager by injectLazy()
+    private val sourcePreferences: SourcePreferences by injectLazy()
     private val json: Json by injectLazy()
+
+    // FOX --> v2 store index (index.pb) support
+    private val protoBuf: ProtoBuf by injectLazy()
+    // FOX <--
 
     private val lastExtCheck: Preference<Long> by lazy {
         preferenceStore.getLong("last_ext_check", 0)
     }
 
     suspend fun findExtensions(): List<MangaExtension.Available> {
+        // FOX --> skip the repos the user turned off, ported from Komikku
+        val disabledRepos = sourcePreferences.disabledMangaExtensionRepos().get()
+        // FOX <--
         return withIOContext {
             getExtensionRepo.getAll()
+                // FOX -->
+                .filterNot { it.baseUrl in disabledRepos }
+                // FOX <--
                 .map { async { getExtensions(it) } }
                 .awaitAll()
                 .flatten()
@@ -51,20 +68,101 @@ internal class MangaExtensionApi {
     private suspend fun getExtensions(extRepo: ExtensionRepo): List<MangaExtension.Available> {
         val repoBaseUrl = extRepo.baseUrl
         return try {
-            val response = networkService.client
-                .newCall(GET("$repoBaseUrl/index.min.json"))
-                .awaitSuccess()
-
-            with(json) {
-                response
-                    .parseAs<List<ExtensionJsonObject>>()
-                    .toExtensions(repoBaseUrl)
-            }
+            // FOX --> fall back to the newer index.pb store format
+            getLegacyExtensions(repoBaseUrl) ?: getStoreExtensions(repoBaseUrl)
+            // FOX <--
         } catch (e: Throwable) {
             logcat(LogPriority.ERROR, e) { "Failed to get extensions from $repoBaseUrl" }
             emptyList()
         }
     }
+
+    // FOX --> v2 store index (index.pb) support
+
+    /**
+     * Extensions from the older store format, or null when the store has no `index.min.json`.
+     */
+    private suspend fun getLegacyExtensions(repoBaseUrl: String): List<MangaExtension.Available>? {
+        return try {
+            val body = networkService.client.newCall(GET("$repoBaseUrl/index.min.json"))
+                .awaitSuccess()
+                .use { it.body.string() }
+
+            json.decodeFromString<List<ExtensionJsonObject>>(body).toExtensions(repoBaseUrl)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private suspend fun getStoreExtensions(repoBaseUrl: String): List<MangaExtension.Available> {
+        val store = networkService.client.newCall(GET("$repoBaseUrl/index.pb"))
+            .awaitSuccess()
+            .use { it.body.bytes().gunzipIfGzipped().toStore() }
+
+        val extensionList = store.extensionList ?: store.extensionListUrl?.let { url ->
+            networkService.client.newCall(GET(url))
+                .awaitSuccess()
+                .use { it.body.bytes().gunzipIfGzipped().toExtensionList() }
+        } ?: return emptyList()
+
+        return extensionList.toExtensions(repoBaseUrl)
+    }
+
+    private fun ByteArray.toStore(): NetworkExtensionStoreDto = if (isNotEmpty() && this[0] == '{'.code.toByte()) {
+        json.decodeFromString<NetworkExtensionStoreDto>(decodeToString())
+    } else {
+        protoBuf.decodeFromByteArray<NetworkExtensionStoreDto>(this)
+    }
+
+    private fun ByteArray.toExtensionList(): NetworkExtensionStoreDto.ExtensionList =
+        if (isNotEmpty() && this[0] == '{'.code.toByte()) {
+            json.decodeFromString<NetworkExtensionStoreDto.ExtensionList>(decodeToString())
+        } else {
+            protoBuf.decodeFromByteArray<NetworkExtensionStoreDto.ExtensionList>(this)
+        }
+
+    private fun ByteArray.gunzipIfGzipped(): ByteArray =
+        if (size > 1 && this[0] == 0x1f.toByte() && this[1] == 0x8b.toByte()) {
+            GZIPInputStream(inputStream()).use { it.readBytes() }
+        } else {
+            this
+        }
+
+    private fun NetworkExtensionStoreDto.ExtensionList.toExtensions(
+        repoBaseUrl: String,
+    ): List<MangaExtension.Available> {
+        return extensions
+            .filter {
+                val libVersion = it.extensionLib.toDouble()
+                libVersion >= MangaExtensionLoader.LIB_VERSION_MIN && libVersion <= MangaExtensionLoader.LIB_VERSION_MAX
+            }
+            .map {
+                val lang = it.sources.map { source -> source.language }.toSet()
+                MangaExtension.Available(
+                    name = it.name,
+                    pkgName = it.packageName,
+                    versionName = it.versionName,
+                    versionCode = it.versionCode,
+                    libVersion = it.extensionLib.toDouble(),
+                    lang = if (lang.size == 1) lang.first() else "all",
+                    isNsfw = it.contentWarning >= NetworkExtensionStoreDto.ContentWarning.MIXED,
+                    sources = it.sources.map { source ->
+                        MangaExtension.Available.MangaSource(
+                            id = source.id,
+                            lang = source.language,
+                            name = source.name,
+                            baseUrl = source.homeUrl,
+                        )
+                    },
+                    apkUrl = it.resources.apkUrl,
+                    iconUrl = it.resources.iconUrl,
+                    repoUrl = repoBaseUrl,
+                )
+            }
+    }
+    // FOX <--
 
     suspend fun checkForUpdates(
         context: Context,
@@ -125,7 +223,9 @@ internal class MangaExtensionApi {
                     lang = it.lang,
                     isNsfw = it.nsfw == 1,
                     sources = it.sources?.map(extensionSourceMapper).orEmpty(),
-                    apkName = it.apk,
+                    // FOX --> holds the full apk link, as the store format uses absolute links
+                    apkUrl = "$repoUrl/apk/${it.apk}",
+                    // FOX <--
                     iconUrl = "$repoUrl/icon/${it.pkg}.png",
                     repoUrl = repoUrl,
                 )
@@ -133,7 +233,9 @@ internal class MangaExtensionApi {
     }
 
     fun getApkUrl(extension: MangaExtension.Available): String {
-        return "${extension.repoUrl}/apk/${extension.apkName}"
+        // FOX --> holds the full apk link
+        return extension.apkUrl
+        // FOX <--
     }
 
     private fun ExtensionJsonObject.extractLibVersion(): Double {

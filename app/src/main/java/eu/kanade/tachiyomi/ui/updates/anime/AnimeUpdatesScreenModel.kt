@@ -8,10 +8,12 @@ import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import eu.kanade.core.preference.asState
 import eu.kanade.core.util.addOrRemove
-import eu.kanade.core.util.insertSeparators
 import eu.kanade.domain.items.episode.interactor.SetSeenStatus
 import eu.kanade.presentation.entries.anime.components.EpisodeDownloadAction
-import eu.kanade.presentation.updates.anime.AnimeUpdatesUiModel
+import eu.kanade.presentation.updates.UpdateSelectionOptions
+import eu.kanade.presentation.updates.UpdatesUiModel
+import eu.kanade.presentation.updates.groupSelectionIndices
+import eu.kanade.presentation.updates.toGroupedUpdatesUiModel
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadCache
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
@@ -298,10 +300,12 @@ class AnimeUpdatesScreenModel(
 
     fun toggleSelection(
         item: AnimeUpdatesItem,
-        selected: Boolean,
-        userSelected: Boolean = false,
-        fromLongPress: Boolean = false,
+        // FOX --> grouped updates, ported from Komikku
+        options: UpdateSelectionOptions,
+        // FOX <--
     ) {
+        val selected = options.selected
+        val fromLongPress = options.fromLongPress
         mutableState.update { state ->
             val newItems = state.items.toMutableList().apply {
                 val selectedIndex = indexOfFirst { it.update.episodeId == item.update.episodeId }
@@ -314,7 +318,22 @@ class AnimeUpdatesScreenModel(
                 set(selectedIndex, selectedItem.copy(selected = selected))
                 selectedEpisodeIds.addOrRemove(item.update.episodeId, selected)
 
-                if (selected && userSelected && fromLongPress) {
+                // FOX -->
+                // Komikku behavior: a tap on a collapsed group leader selects every episode of that
+                // anime on that day.
+                if (options.isGroup && !options.isExpanded) {
+                    groupSelectionIndices(
+                        selectedIndex,
+                        groupId = { it.update.animeId },
+                        dateFetch = { it.update.dateFetch },
+                    ).forEach { groupIndex ->
+                        val inGroup = get(groupIndex)
+                        set(groupIndex, inGroup.copy(selected = selected))
+                        selectedEpisodeIds.addOrRemove(inGroup.update.episodeId, selected)
+                    }
+                }
+                // FOX <--
+                if (selected && fromLongPress) {
                     if (firstSelection) {
                         selectedPositions[0] = selectedIndex
                         selectedPositions[1] = selectedIndex
@@ -340,7 +359,7 @@ class AnimeUpdatesScreenModel(
                             }
                         }
                     }
-                } else if (userSelected && !fromLongPress) {
+                } else if (!fromLongPress) {
                     if (!selected) {
                         if (selectedIndex == selectedPositions[0]) {
                             selectedPositions[0] = indexOfFirst { it.selected }
@@ -393,27 +412,39 @@ class AnimeUpdatesScreenModel(
         libraryPreferences.newAnimeUpdatesCount().set(0)
     }
 
+    // FOX --> grouped updates, ported from Komikku
+    fun toggleExpandedState(key: String) {
+        mutableState.update {
+            it.copy(
+                expandedState = it.expandedState.toMutableSet().apply {
+                    if (contains(key)) remove(key) else add(key)
+                },
+            )
+        }
+    }
+    // FOX <--
+
     @Immutable
     data class State(
         val isLoading: Boolean = true,
         val items: PersistentList<AnimeUpdatesItem> = persistentListOf(),
+        // FOX --> grouped updates, ported from Komikku
+        val expandedState: Set<String> = emptySet(),
+        // FOX <--
         val dialog: Dialog? = null,
     ) {
         val selected = items.filter { it.selected }
         val selectionMode = selected.isNotEmpty()
 
-        fun getUiModel(): List<AnimeUpdatesUiModel> {
-            return items
-                .map { AnimeUpdatesUiModel.Item(it) }
-                .insertSeparators { before, after ->
-                    val beforeDate = before?.item?.update?.dateFetch?.toLocalDate()
-                    val afterDate = after?.item?.update?.dateFetch?.toLocalDate()
-                    when {
-                        beforeDate != afterDate && afterDate != null -> AnimeUpdatesUiModel.Header(afterDate)
-                        // Return null to avoid adding a separator between two items.
-                        else -> null
-                    }
-                }
+        fun getUiModel(): List<UpdatesUiModel<AnimeUpdatesItem>> {
+            // FOX -->
+            // Grouped updates, ported from Komikku: one row per anime for each day. The first row of
+            // the group is the leader. It holds the cover and the collapse button.
+            return items.toGroupedUpdatesUiModel(
+                date = { it.update.dateFetch.toLocalDate() },
+                groupId = { it.update.animeId },
+            )
+            // FOX <--
         }
     }
 

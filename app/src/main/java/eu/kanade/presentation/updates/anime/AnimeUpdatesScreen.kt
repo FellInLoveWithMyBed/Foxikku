@@ -16,6 +16,7 @@ import androidx.compose.ui.util.fastAll
 import androidx.compose.ui.util.fastAny
 import eu.kanade.presentation.entries.anime.components.EpisodeDownloadAction
 import eu.kanade.presentation.entries.components.EntryBottomActionMenu
+import eu.kanade.presentation.updates.UpdateSelectionOptions
 import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.updates.anime.AnimeUpdatesItem
@@ -30,7 +31,6 @@ import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.screens.LoadingScreen
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-import java.time.LocalDate
 import kotlin.time.Duration.Companion.seconds
 
 @Composable
@@ -47,8 +47,11 @@ fun AnimeUpdateScreen(
     onMultiFillermarkClicked: (List<AnimeUpdatesItem>, fillermark: Boolean) -> Unit,
     onMultiMarkAsSeenClicked: (List<AnimeUpdatesItem>, seen: Boolean) -> Unit,
     onMultiDeleteClicked: (List<AnimeUpdatesItem>) -> Unit,
-    onUpdateSelected: (AnimeUpdatesItem, Boolean, Boolean, Boolean) -> Unit,
+    onUpdateSelected: (AnimeUpdatesItem, UpdateSelectionOptions) -> Unit,
     onOpenEpisode: (AnimeUpdatesItem, altPlayer: Boolean) -> Unit,
+    // FOX --> grouped updates, ported from Komikku
+    collapseToggle: (key: String) -> Unit,
+    // FOX <--
 ) {
     BackHandler(enabled = state.selectionMode, onBack = { onSelectAll(false) })
 
@@ -99,6 +102,10 @@ fun AnimeUpdateScreen(
                         animeUpdatesUiItems(
                             uiModels = state.getUiModel(),
                             selectionMode = state.selectionMode,
+                            // FOX --> grouped updates, ported from Komikku
+                            expandedState = state.expandedState,
+                            collapseToggle = collapseToggle,
+                            // FOX <--
                             onUpdateSelected = onUpdateSelected,
                             onClickCover = onClickCover,
                             onClickUpdate = onOpenEpisode,
@@ -159,9 +166,4 @@ private fun AnimeUpdatesBottomBar(
         }.takeIf { playerPreferences.alwaysUseExternalPlayer().get() && selected.size == 1 },
         isManga = false,
     )
-}
-
-sealed interface AnimeUpdatesUiModel {
-    data class Header(val date: LocalDate) : AnimeUpdatesUiModel
-    data class Item(val item: AnimeUpdatesItem) : AnimeUpdatesUiModel
 }

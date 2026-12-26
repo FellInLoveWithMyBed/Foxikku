@@ -51,6 +51,9 @@ fun BrowseSourceContent(
     onLocalSourceHelpClick: () -> Unit,
     onMangaClick: (Manga) -> Unit,
     onMangaLongClick: (Manga) -> Unit,
+    // FOX --> bulk favourite, ported from Komikku
+    selectionIds: Set<Long> = emptySet(),
+    // FOX <--
 ) {
     val context = LocalContext.current
 
@@ -126,6 +129,7 @@ fun BrowseSourceContent(
                 contentPadding = contentPadding,
                 onMangaClick = onMangaClick,
                 onMangaLongClick = onMangaLongClick,
+                selectionIds = selectionIds,
             )
         }
         LibraryDisplayMode.List -> {
@@ -136,6 +140,7 @@ fun BrowseSourceContent(
                 contentPadding = contentPadding,
                 onMangaClick = onMangaClick,
                 onMangaLongClick = onMangaLongClick,
+                selectionIds = selectionIds,
             )
         }
         LibraryDisplayMode.CompactGrid, LibraryDisplayMode.CoverOnlyGrid -> {
@@ -145,6 +150,7 @@ fun BrowseSourceContent(
                 contentPadding = contentPadding,
                 onMangaClick = onMangaClick,
                 onMangaLongClick = onMangaLongClick,
+                selectionIds = selectionIds,
             )
         }
     }

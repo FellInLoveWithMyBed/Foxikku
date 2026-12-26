@@ -30,6 +30,9 @@ fun GlobalMangaSearchCardRow(
     getManga: @Composable (Manga) -> State<Manga>,
     onClick: (Manga) -> Unit,
     onLongClick: (Manga) -> Unit,
+    // FOX --> bulk favourite, ported from Komikku
+    selectionIds: Set<Long> = emptySet(),
+    // FOX <--
 ) {
     if (titles.isEmpty()) {
         EmptyResultItem()
@@ -48,6 +51,7 @@ fun GlobalMangaSearchCardRow(
                 isFavorite = title.favorite,
                 onClick = { onClick(title) },
                 onLongClick = { onLongClick(title) },
+                isSelected = title.id in selectionIds,
             )
         }
     }
@@ -60,9 +64,13 @@ private fun MangaItem(
     isFavorite: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    // FOX --> bulk favourite, ported from Komikku
+    isSelected: Boolean = false,
+    // FOX <--
 ) {
     Box(modifier = Modifier.width(96.dp)) {
         EntryComfortableGridItem(
+            isSelected = isSelected,
             title = title,
             titleMaxLines = 3,
             coverData = cover,

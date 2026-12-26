@@ -19,6 +19,7 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.core.common.Constants
 import eu.kanade.tachiyomi.core.security.SecurityPreferences
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloader
+import eu.kanade.tachiyomi.data.library.LibraryUpdateStatus
 import eu.kanade.tachiyomi.data.notification.NotificationHandler
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
@@ -101,6 +102,10 @@ class AnimeLibraryUpdateNotifier(
                     percentFormatter.format(current.toFloat() / total),
                 ),
             )
+
+        // FOX --> in-app progress banner, ported from Komikku
+        LibraryUpdateStatus.updateProgress(current.toFloat() / total)
+        // FOX <--
 
         if (!securityPreferences.hideNotificationContent().get()) {
             val updatingText = anime.joinToString("\n") { it.title.chop(40) }
@@ -251,13 +256,24 @@ class AnimeLibraryUpdateNotifier(
 
             val description = getNewEpisodesDescription(episodes)
             setContentText(description)
-            setStyle(NotificationCompat.BigTextStyle().bigText(description))
 
             setSmallIcon(R.drawable.ic_ani)
 
+            // FOX -->
+            // Show the cover as a big picture, like Anikku does.
             if (icon != null) {
                 setLargeIcon(icon)
+                setStyle(
+                    NotificationCompat.BigPictureStyle()
+                        .bigPicture(icon)
+                        .bigLargeIcon(notificationBitmap)
+                        .setBigContentTitle(anime.title)
+                        .setSummaryText(description),
+                )
+            } else {
+                setStyle(NotificationCompat.BigTextStyle().bigText(description))
             }
+            // FOX <--
 
             setGroup(Notifications.GROUP_NEW_EPISODES)
             setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
@@ -312,6 +328,9 @@ class AnimeLibraryUpdateNotifier(
      */
     fun cancelProgressNotification() {
         context.cancelNotification(Notifications.ID_LIBRARY_PROGRESS)
+        // FOX --> in-app progress banner, ported from Komikku
+        LibraryUpdateStatus.stop()
+        // FOX <--
     }
 
     private suspend fun getAnimeIcon(anime: Anime): Bitmap? {

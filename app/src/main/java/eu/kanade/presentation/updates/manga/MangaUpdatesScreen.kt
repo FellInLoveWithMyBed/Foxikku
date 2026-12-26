@@ -16,6 +16,7 @@ import androidx.compose.ui.util.fastAll
 import androidx.compose.ui.util.fastAny
 import eu.kanade.presentation.entries.components.EntryBottomActionMenu
 import eu.kanade.presentation.entries.manga.components.ChapterDownloadAction
+import eu.kanade.presentation.updates.UpdateSelectionOptions
 import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
 import eu.kanade.tachiyomi.ui.updates.manga.MangaUpdatesItem
 import eu.kanade.tachiyomi.ui.updates.manga.MangaUpdatesScreenModel
@@ -27,7 +28,6 @@ import tachiyomi.presentation.core.components.material.PullRefresh
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.screens.LoadingScreen
-import java.time.LocalDate
 import kotlin.time.Duration.Companion.seconds
 
 @Composable
@@ -43,8 +43,11 @@ fun MangaUpdateScreen(
     onMultiBookmarkClicked: (List<MangaUpdatesItem>, bookmark: Boolean) -> Unit,
     onMultiMarkAsReadClicked: (List<MangaUpdatesItem>, read: Boolean) -> Unit,
     onMultiDeleteClicked: (List<MangaUpdatesItem>) -> Unit,
-    onUpdateSelected: (MangaUpdatesItem, Boolean, Boolean, Boolean) -> Unit,
+    onUpdateSelected: (MangaUpdatesItem, UpdateSelectionOptions) -> Unit,
     onOpenChapter: (MangaUpdatesItem) -> Unit,
+    // FOX --> grouped updates, ported from Komikku
+    collapseToggle: (key: String) -> Unit,
+    // FOX <--
 ) {
     BackHandler(enabled = state.selectionMode, onBack = { onSelectAll(false) })
 
@@ -93,6 +96,10 @@ fun MangaUpdateScreen(
                         mangaUpdatesUiItems(
                             uiModels = state.getUiModel(),
                             selectionMode = state.selectionMode,
+                            // FOX --> grouped updates, ported from Komikku
+                            expandedState = state.expandedState,
+                            collapseToggle = collapseToggle,
+                            // FOX <--
                             onUpdateSelected = onUpdateSelected,
                             onClickCover = onClickCover,
                             onClickUpdate = onOpenChapter,
@@ -138,9 +145,4 @@ private fun MangaUpdatesBottomBar(
         }.takeIf { selected.fastAny { it.downloadStateProvider() == MangaDownload.State.DOWNLOADED } },
         isManga = true,
     )
-}
-
-sealed interface MangaUpdatesUiModel {
-    data class Header(val date: LocalDate) : MangaUpdatesUiModel
-    data class Item(val item: MangaUpdatesItem) : MangaUpdatesUiModel
 }

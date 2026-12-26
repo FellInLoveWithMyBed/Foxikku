@@ -8,10 +8,12 @@ import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import eu.kanade.core.preference.asState
 import eu.kanade.core.util.addOrRemove
-import eu.kanade.core.util.insertSeparators
 import eu.kanade.domain.items.chapter.interactor.SetReadStatus
 import eu.kanade.presentation.entries.manga.components.ChapterDownloadAction
-import eu.kanade.presentation.updates.manga.MangaUpdatesUiModel
+import eu.kanade.presentation.updates.UpdateSelectionOptions
+import eu.kanade.presentation.updates.UpdatesUiModel
+import eu.kanade.presentation.updates.groupSelectionIndices
+import eu.kanade.presentation.updates.toGroupedUpdatesUiModel
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
@@ -265,10 +267,12 @@ class MangaUpdatesScreenModel(
 
     fun toggleSelection(
         item: MangaUpdatesItem,
-        selected: Boolean,
-        userSelected: Boolean = false,
-        fromLongPress: Boolean = false,
+        // FOX --> grouped updates, ported from Komikku
+        options: UpdateSelectionOptions,
+        // FOX <--
     ) {
+        val selected = options.selected
+        val fromLongPress = options.fromLongPress
         mutableState.update { state ->
             val newItems = state.items.toMutableList().apply {
                 val selectedIndex = indexOfFirst { it.update.chapterId == item.update.chapterId }
@@ -281,7 +285,22 @@ class MangaUpdatesScreenModel(
                 set(selectedIndex, selectedItem.copy(selected = selected))
                 selectedChapterIds.addOrRemove(item.update.chapterId, selected)
 
-                if (selected && userSelected && fromLongPress) {
+                // FOX -->
+                // Komikku behavior: a tap on a collapsed group leader selects every chapter of that
+                // manga on that day.
+                if (options.isGroup && !options.isExpanded) {
+                    groupSelectionIndices(
+                        selectedIndex,
+                        groupId = { it.update.mangaId },
+                        dateFetch = { it.update.dateFetch },
+                    ).forEach { groupIndex ->
+                        val inGroup = get(groupIndex)
+                        set(groupIndex, inGroup.copy(selected = selected))
+                        selectedChapterIds.addOrRemove(inGroup.update.chapterId, selected)
+                    }
+                }
+                // FOX <--
+                if (selected && fromLongPress) {
                     if (firstSelection) {
                         selectedPositions[0] = selectedIndex
                         selectedPositions[1] = selectedIndex
@@ -307,7 +326,7 @@ class MangaUpdatesScreenModel(
                             }
                         }
                     }
-                } else if (userSelected && !fromLongPress) {
+                } else if (!fromLongPress) {
                     if (!selected) {
                         if (selectedIndex == selectedPositions[0]) {
                             selectedPositions[0] = indexOfFirst { it.selected }
@@ -360,27 +379,39 @@ class MangaUpdatesScreenModel(
         libraryPreferences.newMangaUpdatesCount().set(0)
     }
 
+    // FOX --> grouped updates, ported from Komikku
+    fun toggleExpandedState(key: String) {
+        mutableState.update {
+            it.copy(
+                expandedState = it.expandedState.toMutableSet().apply {
+                    if (contains(key)) remove(key) else add(key)
+                },
+            )
+        }
+    }
+    // FOX <--
+
     @Immutable
     data class State(
         val isLoading: Boolean = true,
         val items: PersistentList<MangaUpdatesItem> = persistentListOf(),
+        // FOX --> grouped updates, ported from Komikku
+        val expandedState: Set<String> = emptySet(),
+        // FOX <--
         val dialog: Dialog? = null,
     ) {
         val selected = items.filter { it.selected }
         val selectionMode = selected.isNotEmpty()
 
-        fun getUiModel(): List<MangaUpdatesUiModel> {
-            return items
-                .map { MangaUpdatesUiModel.Item(it) }
-                .insertSeparators { before, after ->
-                    val beforeDate = before?.item?.update?.dateFetch?.toLocalDate()
-                    val afterDate = after?.item?.update?.dateFetch?.toLocalDate()
-                    when {
-                        beforeDate != afterDate && afterDate != null -> MangaUpdatesUiModel.Header(afterDate)
-                        // Return null to avoid adding a separator between two items.
-                        else -> null
-                    }
-                }
+        fun getUiModel(): List<UpdatesUiModel<MangaUpdatesItem>> {
+            // FOX -->
+            // Grouped updates, ported from Komikku: one row per manga for each day. The first row of
+            // the group is the leader. It holds the cover and the collapse button.
+            return items.toGroupedUpdatesUiModel(
+                date = { it.update.dateFetch.toLocalDate() },
+                groupId = { it.update.mangaId },
+            )
+            // FOX <--
         }
     }
 
