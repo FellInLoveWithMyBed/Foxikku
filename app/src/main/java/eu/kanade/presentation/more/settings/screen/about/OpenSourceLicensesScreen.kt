@@ -2,13 +2,15 @@ package eu.kanade.presentation.more.settings.screen.about
 
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import com.mikepenz.aboutlibraries.ui.compose.android.produceLibraries
 import com.mikepenz.aboutlibraries.ui.compose.m3.LibrariesContainer
-import com.mikepenz.aboutlibraries.ui.compose.m3.util.htmlReadyLicenseContent
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.util.Screen
+import eu.kanade.tachiyomi.R
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.licenses
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -18,6 +20,7 @@ class OpenSourceLicensesScreen : Screen() {
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
+        val libraries by produceLibraries(R.raw.aboutlibraries)
         Scaffold(
             topBar = { scrollBehavior ->
                 AppBar(
@@ -28,6 +31,7 @@ class OpenSourceLicensesScreen : Screen() {
             },
         ) { contentPadding ->
             LibrariesContainer(
+                libraries = libraries,
                 modifier = Modifier
                     .fillMaxSize(),
                 contentPadding = contentPadding,
@@ -36,9 +40,10 @@ class OpenSourceLicensesScreen : Screen() {
                         OpenSourceLibraryLicenseScreen(
                             name = it.name,
                             website = it.website,
-                            license = it.licenses.firstOrNull()?.htmlReadyLicenseContent.orEmpty(),
+                            license = it.licenses.firstOrNull()?.licenseContent.orEmpty(),
                         ),
                     )
+                    true
                 },
             )
         }

@@ -67,6 +67,7 @@ class MangaExtensionsScreenModel(
                             } ||
                                 extension.name.contains(input, ignoreCase = true)
                         }
+
                         is MangaExtension.Installed -> {
                             extension.sources.any {
                                 it.name.contains(input, ignoreCase = true) ||
@@ -82,6 +83,7 @@ class MangaExtensionsScreenModel(
                             } ||
                                 extension.name.contains(input, ignoreCase = true)
                         }
+
                         is MangaExtension.Untrusted -> extension.name.contains(
                             input,
                             ignoreCase = true,

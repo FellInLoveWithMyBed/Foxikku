@@ -333,7 +333,9 @@ internal object MangaExtensionLoader {
                             is MangaSource -> {
                                 listOf(obj)
                             }
+
                             is SourceFactory -> obj.createSources()
+
                             else -> throw Exception("Unknown source class type: ${obj.javaClass}")
                         }
                     } catch (e: Throwable) {

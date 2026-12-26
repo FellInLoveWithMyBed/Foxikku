@@ -185,6 +185,7 @@ data object AnimeLibraryTab : Tab {
         ) { contentPadding ->
             when {
                 state.isLoading -> LoadingScreen(Modifier.padding(contentPadding))
+
                 state.searchQuery.isNullOrEmpty() && !state.hasActiveFilters && state.isLibraryEmpty -> {
                     val handler = LocalUriHandler.current
                     EmptyScreen(
@@ -199,6 +200,7 @@ data object AnimeLibraryTab : Tab {
                         ),
                     )
                 }
+
                 else -> {
                     AnimeLibraryContent(
                         categories = state.categories,
@@ -254,6 +256,7 @@ data object AnimeLibraryTab : Tab {
                     category = category,
                 )
             }
+
             is AnimeLibraryScreenModel.Dialog.ChangeCategory -> {
                 ChangeCategoryDialog(
                     initialSelection = dialog.initialSelection,
@@ -268,6 +271,7 @@ data object AnimeLibraryTab : Tab {
                     },
                 )
             }
+
             is AnimeLibraryScreenModel.Dialog.DeleteAnime -> {
                 DeleteLibraryEntryDialog(
                     containsLocalEntry = dialog.anime.any(Anime::isLocal),
@@ -279,6 +283,7 @@ data object AnimeLibraryTab : Tab {
                     isManga = false,
                 )
             }
+
             null -> {}
         }
 

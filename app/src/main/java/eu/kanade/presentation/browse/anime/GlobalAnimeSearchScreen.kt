@@ -140,6 +140,7 @@ internal fun GlobalSearchContent(
                         AnimeSearchItemResult.Loading -> {
                             GlobalSearchLoadingResultItem()
                         }
+
                         is AnimeSearchItemResult.Success -> {
                             GlobalAnimeSearchCardRow(
                                 titles = result.result,
@@ -149,6 +150,7 @@ internal fun GlobalSearchContent(
                                 selectionIds = selectionIds,
                             )
                         }
+
                         is AnimeSearchItemResult.Error -> {
                             GlobalSearchErrorResultItem(message = result.throwable.message)
                         }

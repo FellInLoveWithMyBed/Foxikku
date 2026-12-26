@@ -4,6 +4,7 @@ import android.app.Service
 import android.content.pm.PackageManager
 import android.os.Process
 import eu.kanade.tachiyomi.extension.InstallStep
+import eu.kanade.tachiyomi.extension.shizukuNewProcess
 import eu.kanade.tachiyomi.util.system.getUriSize
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.CoroutineScope
@@ -90,8 +91,7 @@ class ShizukuInstallerAnime(private val service: Service) : InstallerAnime(servi
     }
 
     private fun exec(command: String, stdin: InputStream? = null): ShellResult {
-        @Suppress("DEPRECATION")
-        val process = Shizuku.newProcess(arrayOf("sh", "-c", command), null, null)
+        val process = shizukuNewProcess(arrayOf("sh", "-c", command))
         if (stdin != null) {
             process.outputStream.use { stdin.copyTo(it) }
         }

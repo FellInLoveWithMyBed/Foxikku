@@ -137,6 +137,7 @@ fun BrowseAnimeSourceContent(
                 selectionIds = selectionIds,
             )
         }
+
         LibraryDisplayMode.List -> {
             BrowseAnimeSourceList(
                 animeList = animeList,
@@ -148,6 +149,7 @@ fun BrowseAnimeSourceContent(
                 selectionIds = selectionIds,
             )
         }
+
         LibraryDisplayMode.CompactGrid, LibraryDisplayMode.CoverOnlyGrid -> {
             BrowseAnimeSourceCompactGrid(
                 animeList = animeList,

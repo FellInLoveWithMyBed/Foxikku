@@ -137,6 +137,7 @@ fun BrowseSourceContent(
                 selectionIds = selectionIds,
             )
         }
+
         LibraryDisplayMode.List -> {
             BrowseMangaSourceList(
                 mangaList = mangaList,
@@ -148,6 +149,7 @@ fun BrowseSourceContent(
                 selectionIds = selectionIds,
             )
         }
+
         LibraryDisplayMode.CompactGrid, LibraryDisplayMode.CoverOnlyGrid -> {
             BrowseMangaSourceCompactGrid(
                 mangaList = mangaList,

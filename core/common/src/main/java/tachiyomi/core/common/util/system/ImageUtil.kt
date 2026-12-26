@@ -75,10 +75,13 @@ object ImageUtil {
             // https://coil-kt.github.io/coil/getting_started/#supported-image-formats
             when (type.format) {
                 Format.Gif -> true
+
                 // Animated WebP on Android 9+
                 Format.Webp -> type.isAnimated && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+
                 // Animated Heif on Android 11+
                 Format.Heif -> type.isAnimated && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+
                 else -> false
             }
         } catch (e: Exception) {
@@ -492,6 +495,7 @@ object ImageUtil {
                     overallWhitePixels = 0
                     break@outer
                 }
+
                 blackStreak -> {
                     darkBG = true
                     if (x == right || x == rightOffsetX) {
@@ -506,6 +510,7 @@ object ImageUtil {
                         break@outer
                     }
                 }
+
                 whiteStreak || whitePixels > 22 -> darkBG = false
             }
         }
@@ -540,12 +545,15 @@ object ImageUtil {
             darkBG && botCornersIsWhite -> {
                 intArrayOf(blackColor, blackColor, whiteColor, whiteColor)
             }
+
             darkBG && topCornersIsWhite -> {
                 intArrayOf(whiteColor, whiteColor, blackColor, blackColor)
             }
+
             darkBG -> {
                 return ColorDrawable(blackColor)
             }
+
             topIsBlackStreak ||
                 (
                     topCornersIsDark &&
@@ -557,6 +565,7 @@ object ImageUtil {
                     ) -> {
                 intArrayOf(blackColor, blackColor, whiteColor, whiteColor)
             }
+
             bottomIsBlackStreak ||
                 (
                     botCornersIsDark &&
@@ -568,6 +577,7 @@ object ImageUtil {
                     ) -> {
                 intArrayOf(whiteColor, whiteColor, blackColor, blackColor)
             }
+
             else -> {
                 return ColorDrawable(whiteColor)
             }

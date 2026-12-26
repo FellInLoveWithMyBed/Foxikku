@@ -122,6 +122,7 @@ internal fun LazyListScope.animeUpdatesUiItems(
                     text = relativeDateText(item.date),
                 )
             }
+
             is UpdatesUiModel.Leader -> {
                 val updatesItem = item.item
                 val expanded = expandedState.contains(updatesItem.groupKey())
@@ -170,6 +171,7 @@ internal fun LazyListScope.animeUpdatesUiItems(
                                 ),
                                 // FOX <--
                             )
+
                             else -> onClickUpdate(updatesItem, false)
                         }
                     },
@@ -181,6 +183,7 @@ internal fun LazyListScope.animeUpdatesUiItems(
                     downloadProgressProvider = updatesItem.downloadProgressProvider,
                 )
             }
+
             is UpdatesUiModel.Item -> {
                 val updatesItem = item.item
                 // FOX -->
@@ -226,6 +229,7 @@ internal fun LazyListScope.animeUpdatesUiItems(
                                     fromLongPress = false,
                                 ),
                             )
+
                             else -> onClickUpdate(updatesItem, false)
                         }
                     },

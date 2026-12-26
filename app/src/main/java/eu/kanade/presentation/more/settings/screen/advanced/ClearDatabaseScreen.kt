@@ -78,6 +78,7 @@ class ClearDatabaseScreen : Screen() {
 
         when (val s = state) {
             is ClearDatabaseScreenModel.State.Loading -> LoadingScreen()
+
             is ClearDatabaseScreenModel.State.Ready -> {
                 if (s.showConfirmation) {
                     AlertDialog(

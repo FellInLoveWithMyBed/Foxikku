@@ -23,6 +23,12 @@ spotless {
         target("**/*.kt", "**/*.kts")
         targetExclude("**/build/**/*.kt")
         ktlint(libs.ktlint.core.get().version)
+            .editorConfigOverride(
+                mapOf(
+                    "ktlint_standard_kdoc" to "disabled",
+                    "ktlint_standard_mixed-condition-operators" to "disabled",
+                ),
+            )
         trimTrailingWhitespace()
         endWithNewline()
     }

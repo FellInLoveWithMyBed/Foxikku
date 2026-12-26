@@ -101,6 +101,7 @@ fun Screen.mangaUpdatesTab(
                         isManga = true,
                     )
                 }
+
                 null -> {}
             }
 
@@ -112,6 +113,7 @@ fun Screen.mangaUpdatesTab(
                                 MR.strings.internal_error,
                             ),
                         )
+
                         is MangaUpdatesScreenModel.Event.LibraryUpdateTriggered -> {
                             val msg = if (event.started) {
                                 MR.strings.updating_library

@@ -1,5 +1,9 @@
 -dontobfuscate
 
+# FOX --> Shizuku 13.1.5 made newProcess private; the extension installers call it by reflection.
+-keepclassmembers class rikka.shizuku.Shizuku { *** newProcess(...); }
+# FOX <--
+
 -keep,allowoptimization class eu.kanade.**
 -keep,allowoptimization class tachiyomi.**
 -keep,allowoptimization class mihon.**

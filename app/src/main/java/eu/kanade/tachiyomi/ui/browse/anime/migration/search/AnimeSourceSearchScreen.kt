@@ -121,6 +121,7 @@ data class AnimeSourceSearchScreen(
                     onUpdate = screenModel::setFilters,
                 )
             }
+
             is BrowseAnimeSourceScreenModel.Dialog.Migrate -> {
                 MigrateAnimeDialog(
                     oldAnime = oldAnime,
@@ -138,6 +139,7 @@ data class AnimeSourceSearchScreen(
                     },
                 )
             }
+
             else -> {}
         }
     }

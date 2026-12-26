@@ -200,6 +200,7 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
                         emptyList()
                     }
                 }
+
                 FetchType.Episodes -> listOf(libAnime)
             }
         }
@@ -245,6 +246,7 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
                         )
                         false
                     }
+
                     else -> true
                 }
             }
@@ -321,10 +323,12 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
                                             is NoEpisodesException -> context.stringResource(
                                                 AYMR.strings.no_episodes_error,
                                             )
+
                                             // failedUpdates will already have the source, don't need to copy it into the message
                                             is AnimeSourceNotInstalledException -> context.stringResource(
                                                 MR.strings.loader_not_implemented_error,
                                             )
+
                                             else -> e.message
                                         }
                                         failedUpdates.add(anime to errorMessage)

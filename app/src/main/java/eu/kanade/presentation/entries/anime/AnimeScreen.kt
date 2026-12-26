@@ -1081,6 +1081,7 @@ private fun LazyGridScope.sharedEpisodeItems(
                     modifier = itemModifier,
                 )
             }
+
             is EpisodeList.Item -> {
                 AnimeEpisodeListItem(
                     title = if (anime.displayMode == Anime.EPISODE_DISPLAY_NUMBER) {

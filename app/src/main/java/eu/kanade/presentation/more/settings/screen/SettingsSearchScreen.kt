@@ -207,6 +207,7 @@ private fun SearchResult(
                                     emptySequence()
                                 }
                             }
+
                             is Preference.PreferenceItem<*> -> sequenceOf(null to p)
                         }
                     }
@@ -247,9 +248,11 @@ private fun SearchResult(
     ) {
         when {
             it == null -> {}
+
             it.isEmpty() -> {
                 EmptyScreen(stringResource(MR.strings.no_results_found))
             }
+
             else -> {
                 LazyColumn(
                     modifier = modifier.fillMaxSize(),
