@@ -112,6 +112,8 @@ class EpisodeLoader {
                 val video = downloadManager.buildVideo(source, anime, episode)
                 listOf(video).toHosterList()
             } catch (e: Throwable) {
+                // A cancelled load must not look like an episode without hosters.
+                if (e is CancellationException) throw e
                 emptyList()
             }
         }

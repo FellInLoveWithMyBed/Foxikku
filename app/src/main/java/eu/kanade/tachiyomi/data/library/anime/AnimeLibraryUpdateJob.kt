@@ -110,6 +110,12 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
                     return Result.retry()
                 }
             }
+
+            // FOX --> do not run while a manual anime update runs, like the manga job
+            if (context.workManager.isRunning(WORK_NAME_MANUAL)) {
+                return Result.retry()
+            }
+            // FOX <--
         }
 
         try {
