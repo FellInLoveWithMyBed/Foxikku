@@ -1,21 +1,37 @@
 <div align="center">
 
+<img src="./.github/assets/banner.png" alt="Foxikku" width="100%" />
+
+<br />
+
 <a href="https://github.com/FellInLoveWithMyBed/Foxikku">
-    <img src="./.github/assets/logo.png" alt="Foxikku logo" title="Foxikku logo" width="80"/>
+    <img src="./.github/assets/logo.png" alt="Foxikku logo" title="Foxikku logo" width="104" />
 </a>
 
-# Foxikku
+# 🦊 Foxikku
 
-### One app to watch anime and read manga.
+**One app to watch anime and read manga.**
 
 Built on [Aniyomi](https://github.com/aniyomiorg/aniyomi), with features ported from
 [Anikku](https://github.com/komikku-app/anikku) and [Komikku](https://github.com/komikku-app/komikku).
 
-[![License: Apache-2.0](https://img.shields.io/github/license/FellInLoveWithMyBed/Foxikku?labelColor=27303D&color=818cf8)](/LICENSE)
+[![Status](https://img.shields.io/badge/status-work%20in%20progress-f59e0b?style=for-the-badge&labelColor=1b1b2f)](./MERGE_PLAN.md)
+[![License](https://img.shields.io/github/license/FellInLoveWithMyBed/Foxikku?style=for-the-badge&labelColor=1b1b2f&color=818cf8)](/LICENSE)
+[![Android](https://img.shields.io/badge/android-8.0%2B-3ddc84?style=for-the-badge&labelColor=1b1b2f&logo=android&logoColor=3ddc84)](#-requirements)
+[![Kotlin](https://img.shields.io/badge/kotlin-%237F52FF?style=for-the-badge&labelColor=1b1b2f&logo=kotlin&logoColor=white)](https://kotlinlang.org)
+
+[![Stars](https://img.shields.io/github/stars/FellInLoveWithMyBed/Foxikku?style=for-the-badge&labelColor=1b1b2f&color=818cf8)](https://github.com/FellInLoveWithMyBed/Foxikku/stargazers)
+[![Forks](https://img.shields.io/github/forks/FellInLoveWithMyBed/Foxikku?style=for-the-badge&labelColor=1b1b2f&color=818cf8)](https://github.com/FellInLoveWithMyBed/Foxikku/forks)
+[![Issues](https://img.shields.io/github/issues/FellInLoveWithMyBed/Foxikku?style=for-the-badge&labelColor=1b1b2f&color=818cf8)](https://github.com/FellInLoveWithMyBed/Foxikku/issues)
+[![Last commit](https://img.shields.io/github/last-commit/FellInLoveWithMyBed/Foxikku?style=for-the-badge&labelColor=1b1b2f&color=818cf8)](https://github.com/FellInLoveWithMyBed/Foxikku/commits/main)
+
+**[Features](#-features)** · **[Requirements](#-requirements)** · **[Build](#-build)** · **[Contributing](#-contributing)** · **[Credits](#-credits)**
 
 </div>
 
-## About
+---
+
+## 🎯 About
 
 Foxikku keeps anime and manga in one library. You watch anime in the mpv-based player and
 read manga in the reader. Both use the same categories, history, tracking and backups.
@@ -26,37 +42,36 @@ extensions keep working.
 > **Status:** work in progress. The app is based on Aniyomi v0.18.2.1. New features are
 > ported one at a time. See [MERGE_PLAN.md](./MERGE_PLAN.md) for what comes next.
 
-## Features
+---
 
-**Anime**
+## ✨ Features
 
-* Configurable player built on mpvKt, with gestures, video filters and subtitle selection.
-* Torrent streaming.
-* Video hosters and external players.
-* Seasons and local playback.
+| <h3>🎬 Anime</h3> | <h3>📖 Manga</h3> |
+| :--- | :--- |
+| 🎞️ Configurable player built on mpvKt, with gestures, video filters and subtitle selection | 📖 Configurable reader: multiple viewers, reading directions and other settings |
+| 📺 Video hosters and external players | ⬇️ Downloads and offline reading |
+| 🧲 Torrent streaming | 📂 Local source for files on your device |
+| 🗂️ Seasons and local playback | 🕘 Reading history with saved progress |
 
-**Manga**
+| <h3>🔗 Anime and manga</h3> | |
+| :--- | :--- |
+| 🔄 Trackers: [MyAnimeList](https://myanimelist.net/), [AniList](https://anilist.co/), [Kitsu](https://kitsu.app/), [MangaUpdates](https://mangaupdates.com), [Shikimori](https://shikimori.one), [Simkl](https://simkl.com/), [Bangumi](https://bgm.tv/) | 🗃️ Categories to organize your library |
+| ⏰ Schedule library updates for new chapters and episodes | 🌗 Light and dark themes |
+| ☁️ Local and cloud backups that read and write the Aniyomi backup format | 🔌 Extension format from Aniyomi, unchanged |
 
-* Configurable reader: multiple viewers, reading directions and other settings.
-* Downloads and offline reading.
-* Local source for files on your device.
+---
 
-**Anime and manga**
+## 📱 Requirements
 
-* Tracker support: [MyAnimeList](https://myanimelist.net/), [AniList](https://anilist.co/),
-  [Kitsu](https://kitsu.app/), [MangaUpdates](https://mangaupdates.com),
-  [Shikimori](https://shikimori.one), [Simkl](https://simkl.com/) and
-  [Bangumi](https://bgm.tv/).
-* Categories to organize your library.
-* Schedule library updates for new chapters and episodes.
-* Light and dark themes.
-* Local and cloud backups that read and write the Aniyomi backup format.
+| | |
+| :--- | :--- |
+| **Android** | 8.0 (API 26) or higher |
+| **Build** | Android Studio with a JDK 17 toolchain |
+| **Memory** | About 8 GB of RAM for a full app build |
 
-## Requirements
+---
 
-* Android 8.0 (API 26) or higher.
-
-## Build
+## 🛠️ Build
 
 Android Studio with a JDK 17 toolchain is the easiest way to build the app.
 
@@ -70,48 +85,58 @@ The full app needs about 8 GB of RAM. On a smaller machine, check a single modul
 ./gradlew :source-api:compileDebugKotlinAndroid
 ```
 
-## Contributing
+---
+
+## 🤝 Contributing
 
 [Code of conduct](./CODE_OF_CONDUCT.md) · [Contributing guide](./CONTRIBUTING.md)
 
 Pull requests are welcome. For big changes, open an issue first and say what you want to change.
 
-Rules for this fork:
+### Rules for this fork
 
-* Port code from `komikku-app/anikku` only. Do not copy from other forks.
-* One feature is one branch and one build check.
-* Mark ported code with `// FOX -->` and `// FOX <--`, and name the source fork.
-* Do not edit the upstream `i18n/` and `i18n-aniyomi/` modules for new strings. Use a new
-  `i18n-fox/` module.
-* Check the licence of a fork before you copy code from it. See [FORKS.md](./FORKS.md).
+1. 🍴 Port code from `komikku-app/anikku` only. Do not copy from other forks.
+2. 🌿 One feature is one branch and one build check.
+3. 🏷️ Mark ported code with `// FOX -->` and `// FOX <--`, and name the source fork.
+4. 🌐 Do not edit the upstream `i18n/` and `i18n-aniyomi/` modules for new strings. Use a new
+   `i18n-fox/` module.
+5. ⚖️ Check the licence of a fork before you copy code from it. See [FORKS.md](./FORKS.md).
 
 ### Project files
 
 | File | What it covers |
-|---|---|
+| :--- | :--- |
 | [MERGE_PLAN.md](./MERGE_PLAN.md) | Why Aniyomi is the base, and the port order for new features |
 | [FORKS.md](./FORKS.md) | Every active fork in the Aniyomi and Mihon families, with its licence and features |
+| [CONTRIBUTING.md](./CONTRIBUTING.md) | How to build, test and send a change |
 | [CHANGELOG.md](./CHANGELOG.md) | Release changes |
 
-## Credits
+---
+
+## 🙏 Credits
 
 Foxikku exists because of these projects:
 
-* [Tachiyomi](https://github.com/tachiyomiorg) — the original app.
-* [Mihon](https://github.com/mihonapp/mihon) — the manga base after Tachiyomi.
-* [Aniyomi](https://github.com/aniyomiorg/aniyomi) — the base of this fork.
-* [Komikku](https://github.com/komikku-app/komikku) and
-  [Anikku](https://github.com/komikku-app/anikku) — source of many ported features.
-* [mpvKt](https://github.com/abdallahmehiz/mpvKt) — the video player.
+| Project | Role |
+| :--- | :--- |
+| [Tachiyomi](https://github.com/tachiyomiorg) | The original app |
+| [Mihon](https://github.com/mihonapp/mihon) | The manga base after Tachiyomi |
+| [Aniyomi](https://github.com/aniyomiorg/aniyomi) | The base of this fork |
+| [Komikku](https://github.com/komikku-app/komikku) · [Anikku](https://github.com/komikku-app/anikku) | Source of many ported features |
+| [mpvKt](https://github.com/abdallahmehiz/mpvKt) | The video player |
 
 Thank you also to all the people who contributed to the upstream projects.
 
-## Disclaimer
+---
+
+## ⚠️ Disclaimer
 
 Foxikku hosts no content. The developers have no affiliation with any content provider or
 extension that you use with the app.
 
-## License
+---
+
+## 📄 License
 
 <pre>
 Copyright © 2015 Javier Tomás
@@ -130,3 +155,11 @@ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 See the License for the specific language governing permissions and
 limitations under the License.
 </pre>
+
+<div align="center">
+
+<img src="./.github/assets/logo.png" alt="" width="40" />
+
+**[⬆ Back to top](#-foxikku)**
+
+</div>
