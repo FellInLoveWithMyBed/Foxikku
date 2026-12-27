@@ -94,5 +94,10 @@
     <string name="custom_theme_palette_springfield">Springfield</string>
     <string name="custom_theme_palette_lcd">LCD</string>
     <string name="custom_theme_palette_pico">PICO-8</string>
+    <string name="mass_migration_chapters">Chapters and read state</string>
+    <string name="mass_migration_extra_manga">Chapter sort and reader settings</string>
+    <string name="mass_migration_prioritize_chapters_title">Prefer more chapters</string>
+    <string name="mass_migration_prioritize_chapters_summary">Searches all sources and uses the match with the newest chapter.</string>
+    <string name="mass_migration_latest_chapter">Latest chapter: %s</string>
     <!-- FOX <-->
 </resources>

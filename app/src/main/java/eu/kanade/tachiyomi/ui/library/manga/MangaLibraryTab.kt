@@ -46,6 +46,7 @@ import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.reader.ReaderActivity
+import mihon.feature.migration.config.MangaMigrationConfigScreen
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collectLatest
@@ -176,6 +177,17 @@ data object MangaLibraryTab : Tab {
                     onSearchQueryChange = screenModel::search,
                     scrollBehavior = scrollBehavior.takeIf { !tabVisible }, // For scroll overlay when no tab
                     navigateUp = navigateUp,
+                    // FOX --> manga mass migration, ported from komikku-app/anikku
+                    onClickMigrateSelected = if (state.selection.isNotEmpty()) {
+                        {
+                            navigator.push(
+                                MangaMigrationConfigScreen(state.selection.map { it.manga.id }),
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                    // FOX <--
                 )
             },
             bottomBar = {
