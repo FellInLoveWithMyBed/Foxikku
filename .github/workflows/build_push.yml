@@ -6,7 +6,9 @@ permissions:
 on:
   push:
     branches:
-      - '*'
+      # FOX --> '**' also matches branch names with a slash, such as feat/x
+      - '**'
+      - '!gh/**'
     tags:
       - v*
   # FOX --> test signing without publishing anything
