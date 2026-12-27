@@ -317,6 +317,7 @@ private fun MangaScreenSmallImpl(
     // FOX --> related manga suggestions, ported from Komikku/Anikku
     val relatedMangasEnabled by remember { Injekt.get<SourcePreferences>().relatedMangas() }.collectAsState()
     val expandRelatedMangas by remember { Injekt.get<UiPreferences>().expandRelatedMangas }.collectAsState()
+    val relatedMangasInOverflow by remember { Injekt.get<UiPreferences>().relatedMangasInOverflow }.collectAsState()
     // FOX <--
     val chapterListState = rememberLazyListState()
 
@@ -374,6 +375,14 @@ private fun MangaScreenSmallImpl(
                 titleAlphaProvider = { titleAlpha },
                 backgroundAlphaProvider = { backgroundAlpha },
                 isManga = true,
+                // FOX --> related manga suggestions, ported from Komikku/Anikku
+                onClickRelatedMangas = onRelatedMangasScreenClick.takeIf {
+                    relatedMangasEnabled &&
+                        relatedMangasInOverflow &&
+                        state.source is CatalogueSource &&
+                        !state.source.isLocalOrStub()
+                },
+                // FOX <--
             )
         },
         bottomBar = {
@@ -490,17 +499,18 @@ private fun MangaScreenSmallImpl(
 
                     // FOX --> related manga suggestions, ported from Komikku/Anikku
                     if (relatedMangasEnabled &&
-                        expandRelatedMangas &&
+                        !relatedMangasInOverflow &&
                         state.source is CatalogueSource &&
                         !state.source.isLocalOrStub() &&
-                        state.relatedMangasSorted?.isNotEmpty() != false
+                        (!expandRelatedMangas || state.relatedMangasSorted?.isNotEmpty() != false)
                     ) {
                         item(
                             key = EntryScreenItem.RELATED_MANGAS,
                             contentType = EntryScreenItem.RELATED_MANGAS,
                         ) {
                             RelatedMangasSection(
-                                relatedMangas = state.relatedMangasSorted,
+                                relatedMangas = if (expandRelatedMangas) state.relatedMangasSorted else emptyList(),
+                                showRow = expandRelatedMangas,
                                 getMangaState = getMangaState,
                                 onMangaClick = onRelatedMangaClick,
                                 onMangasMoreClick = onRelatedMangasScreenClick,
@@ -602,6 +612,7 @@ fun MangaScreenLargeImpl(
     // FOX --> related manga suggestions, ported from Komikku/Anikku
     val relatedMangasEnabled by remember { Injekt.get<SourcePreferences>().relatedMangas() }.collectAsState()
     val expandRelatedMangas by remember { Injekt.get<UiPreferences>().expandRelatedMangas }.collectAsState()
+    val relatedMangasInOverflow by remember { Injekt.get<UiPreferences>().relatedMangasInOverflow }.collectAsState()
     // FOX <--
     val layoutDirection = LocalLayoutDirection.current
     val density = LocalDensity.current
@@ -652,6 +663,14 @@ fun MangaScreenLargeImpl(
                 titleAlphaProvider = { 1f },
                 backgroundAlphaProvider = { 1f },
                 isManga = true,
+                // FOX --> related manga suggestions, ported from Komikku/Anikku
+                onClickRelatedMangas = onRelatedMangasScreenClick.takeIf {
+                    relatedMangasEnabled &&
+                        relatedMangasInOverflow &&
+                        state.source is CatalogueSource &&
+                        !state.source.isLocalOrStub()
+                },
+                // FOX <--
             )
         },
         bottomBar = {
@@ -755,13 +774,14 @@ fun MangaScreenLargeImpl(
                         )
                         // FOX --> related manga suggestions, ported from Komikku/Anikku
                         if (relatedMangasEnabled &&
-                            expandRelatedMangas &&
+                            !relatedMangasInOverflow &&
                             state.source is CatalogueSource &&
                             !state.source.isLocalOrStub() &&
-                            state.relatedMangasSorted?.isNotEmpty() != false
+                            (!expandRelatedMangas || state.relatedMangasSorted?.isNotEmpty() != false)
                         ) {
                             RelatedMangasSection(
-                                relatedMangas = state.relatedMangasSorted,
+                                relatedMangas = if (expandRelatedMangas) state.relatedMangasSorted else emptyList(),
+                                showRow = expandRelatedMangas,
                                 getMangaState = getMangaState,
                                 onMangaClick = onRelatedMangaClick,
                                 onMangasMoreClick = onRelatedMangasScreenClick,

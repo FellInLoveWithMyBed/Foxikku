@@ -10,6 +10,7 @@ import androidx.fragment.app.FragmentActivity
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.screen.browse.AnimeExtensionStoresScreen
 import eu.kanade.presentation.more.settings.screen.browse.MangaExtensionReposScreen
@@ -25,6 +26,15 @@ import tachiyomi.i18n.aniyomi.label_manga_extension_repos
 import tachiyomi.i18n.aniyomi.pref_hide_in_anime_library_items
 import tachiyomi.i18n.aniyomi.pref_hide_in_manga_library_items
 import tachiyomi.i18n.browse
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.pref_expand_related_mangas
+import tachiyomi.i18n.fox.pref_expand_related_mangas_summary
+import tachiyomi.i18n.fox.pref_show_home_on_related_mangas
+import tachiyomi.i18n.fox.pref_show_home_on_related_mangas_summary
+import tachiyomi.i18n.fox.pref_source_related_mangas
+import tachiyomi.i18n.fox.pref_source_related_mangas_summary
+import tachiyomi.i18n.fox.put_related_mangas_in_overflow
+import tachiyomi.i18n.fox.put_related_mangas_in_overflow_summary
 import tachiyomi.i18n.label_sources
 import tachiyomi.i18n.num_repos
 import tachiyomi.i18n.parental_controls_info
@@ -33,6 +43,7 @@ import tachiyomi.i18n.pref_show_nsfw_source
 import tachiyomi.i18n.requires_app_restart
 import tachiyomi.presentation.core.i18n.pluralStringResource
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -48,6 +59,10 @@ object SettingsBrowseScreen : SearchableSettings {
         val navigator = LocalNavigator.currentOrThrow
 
         val sourcePreferences = remember { Injekt.get<SourcePreferences>() }
+        // FOX --> related manga suggestions, ported from Komikku/Anikku
+        val uiPreferences = remember { Injekt.get<UiPreferences>() }
+        val relatedMangasInOverflow by uiPreferences.relatedMangasInOverflow.collectAsState()
+        // FOX <--
         val getMangaExtensionRepoCount = remember { Injekt.get<GetMangaExtensionRepoCount>() }
         val getExtensionStoreCountAsFlow = remember { Injekt.get<GetAnimeExtensionStoreCountAsFlow>() }
 
@@ -90,6 +105,36 @@ object SettingsBrowseScreen : SearchableSettings {
                     ),
                 ),
             ),
+            // FOX --> related manga suggestions, ported from Komikku/Anikku
+            Preference.PreferenceGroup(
+                title = stringResource(FXMR.strings.pref_source_related_mangas),
+                preferenceItems = persistentListOf(
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = sourcePreferences.relatedMangas(),
+                        title = stringResource(FXMR.strings.pref_source_related_mangas),
+                        subtitle = stringResource(FXMR.strings.pref_source_related_mangas_summary),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = uiPreferences.expandRelatedMangas,
+                        title = stringResource(FXMR.strings.pref_expand_related_mangas),
+                        subtitle = stringResource(FXMR.strings.pref_expand_related_mangas_summary),
+                        enabled = sourcePreferences.relatedMangas().get(),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = uiPreferences.relatedMangasInOverflow,
+                        enabled = !relatedMangasInOverflow,
+                        title = stringResource(FXMR.strings.put_related_mangas_in_overflow),
+                        subtitle = stringResource(FXMR.strings.put_related_mangas_in_overflow_summary),
+                    ),
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = uiPreferences.showHomeOnRelatedMangas,
+                        title = stringResource(FXMR.strings.pref_show_home_on_related_mangas),
+                        subtitle = stringResource(FXMR.strings.pref_show_home_on_related_mangas_summary),
+                        enabled = sourcePreferences.relatedMangas().get(),
+                    ),
+                ),
+            ),
+            // FOX <--
             Preference.PreferenceGroup(
                 title = stringResource(MR.strings.pref_category_nsfw_content),
                 preferenceItems = persistentListOf(

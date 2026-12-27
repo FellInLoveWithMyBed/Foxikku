@@ -51,6 +51,7 @@ fun RelatedMangasSection(
     onMangaClick: (Manga) -> Unit,
     onMangasMoreClick: () -> Unit,
     modifier: Modifier = Modifier,
+    showRow: Boolean = true,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         RelatedMangaTitle(
@@ -59,12 +60,14 @@ fun RelatedMangasSection(
             onClick = onMangasMoreClick,
             onLongClick = null,
         )
-        RelatedMangasRow(
-            relatedMangas = relatedMangas,
-            getMangaState = getMangaState,
-            onMangaClick = onMangaClick,
-            onMangaLongClick = onMangaClick,
-        )
+        if (showRow) {
+            RelatedMangasRow(
+                relatedMangas = relatedMangas,
+                getMangaState = getMangaState,
+                onMangaClick = onMangaClick,
+                onMangaLongClick = onMangaClick,
+            )
+        }
     }
 }
 
