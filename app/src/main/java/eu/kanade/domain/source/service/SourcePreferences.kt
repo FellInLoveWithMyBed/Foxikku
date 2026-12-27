@@ -52,6 +52,22 @@ class SourcePreferences(
     fun migrationHideWithoutUpdates() = preferenceStore.getBoolean("migration_anime_hide_without_updates", false)
     // FOX <--
 
+    // FOX --> manga mass migration, ported from komikku-app/komikku. Kept apart from the anime side.
+    fun mangaMigrationSources() = preferenceStore.getString("migration_manga_sources", "")
+
+    fun mangaMigrationFlags() = preferenceStore.getInt("migration_manga_flags", MigrationFlag.all())
+
+    fun mangaMigrationDeepSearchMode() = preferenceStore.getBoolean("migration_manga_deep_search", false)
+
+    fun mangaMigrationPrioritizeByChapters() =
+        preferenceStore.getBoolean("migration_manga_prioritize_by_chapters", false)
+
+    fun mangaMigrationHideUnmatched() = preferenceStore.getBoolean("migration_manga_hide_unmatched", false)
+
+    fun mangaMigrationHideWithoutUpdates() =
+        preferenceStore.getBoolean("migration_manga_hide_without_updates", false)
+    // FOX <--
+
     fun animeExtensionRepos() = preferenceStore.getStringSet("anime_extension_repos", emptySet())
 
     fun mangaExtensionRepos() = preferenceStore.getStringSet("extension_repos", emptySet())
@@ -141,4 +157,8 @@ class SourcePreferences(
         RESMUSH_IT,
     }
     // SY <--
+
+    // FOX --> related manga suggestions, ported from Komikku/Anikku
+    fun relatedMangas() = preferenceStore.getBoolean("related_mangas", true)
+    // FOX <--
 }

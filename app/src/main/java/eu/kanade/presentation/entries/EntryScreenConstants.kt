@@ -20,4 +20,7 @@ enum class EntryScreenItem {
     ITEM_HEADER,
     ITEM,
     AIRING_TIME,
+    // FOX --> related manga suggestions, ported from Komikku/Anikku
+    RELATED_MANGAS,
+    // FOX <--
 }

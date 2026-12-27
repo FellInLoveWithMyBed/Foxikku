@@ -173,6 +173,11 @@ class MangaScreen(
             onChapterSelected = screenModel::toggleSelection,
             onAllChapterSelected = screenModel::toggleAllSelection,
             onInvertSelection = screenModel::invertSelection,
+            // FOX --> related manga suggestions, ported from Komikku/Anikku
+            getMangaState = { screenModel.getManga(it) },
+            onRelatedMangaClick = { navigator.push(MangaScreen(it.id)) },
+            onRelatedMangasScreenClick = { navigator.push(RelatedMangasScreen(successState.manga.id)) },
+            // FOX <--
         )
 
         var showScanlatorsDialog by remember { mutableStateOf(false) }
