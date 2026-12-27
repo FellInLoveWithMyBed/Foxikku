@@ -2,6 +2,8 @@ package eu.kanade.tachiyomi.util
 
 import android.content.Context
 import android.os.Build
+import androidx.core.net.toUri
+import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
 import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
@@ -12,8 +14,10 @@ import eu.kanade.tachiyomi.util.system.toShareIntent
 import eu.kanade.tachiyomi.util.system.toast
 import tachiyomi.core.common.util.lang.withNonCancellableContext
 import tachiyomi.core.common.util.lang.withUIContext
+import tachiyomi.domain.storage.service.StoragePreferences
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.io.File
 import java.time.OffsetDateTime
 import java.time.ZoneId
 
@@ -21,16 +25,21 @@ class CrashLogUtil(
     private val context: Context,
     private val mangaExtensionManager: MangaExtensionManager = Injekt.get(),
     private val animeExtensionManager: AnimeExtensionManager = Injekt.get(),
+    private val storagePreferences: StoragePreferences = Injekt.get(),
 ) {
 
+    // FOX --> one report holds what a fix needs: build, device, storage state, last crash and logcat.
     suspend fun dumpLogs(exception: Throwable? = null) = withNonCancellableContext {
         try {
-            val file = context.createFileInCacheDir("aniyomi_crash_logs.txt")
+            val file = context.createFileInCacheDir("foxikku_report.txt")
 
             file.appendText(getDebugInfo() + "\n\n")
+            file.appendText(getStorageInfo() + "\n\n")
             getMangaExtensionsInfo()?.let { file.appendText("$it\n\n") }
             getAnimeExtensionsInfo()?.let { file.appendText("$it\n\n") }
-            exception?.let { file.appendText("$it\n\n") }
+
+            val crash = exception?.stackTraceToString() ?: getLastCrash()
+            crash?.let { file.appendText("=== Crash ===\n$it\n\n") }
 
             Runtime.getRuntime().exec("logcat *:E -d -v year -v zone -f ${file.absolutePath}").waitFor()
 
@@ -62,6 +71,31 @@ class CrashLogUtil(
         //    MPV version: ${Utils.VERSIONS.mpv}
         //    Libplacebo version: ${Utils.VERSIONS.libPlacebo}
         //    FFmpeg version: ${Utils.VERSIONS.ffmpeg}
+    }
+
+    // FOX --> tells if the saved folder opens, which is the first thing to check on a pick failure.
+    fun getStorageInfo(): String {
+        val lines = mutableListOf("=== Storage ===")
+        val saved = storagePreferences.baseStorageDirectory().get()
+        lines += "Saved folder: $saved"
+
+        val dir = try {
+            UniFile.fromUri(context, saved.toUri())
+        } catch (e: Throwable) {
+            lines += "Open folder failed: ${e.javaClass.name}: ${e.message}"
+            null
+        }
+
+        lines += "Resolved folder: ${dir?.uri ?: "none"}"
+        lines += "Folder exists: ${dir?.exists()}"
+        lines += "Folder readable: ${dir?.canRead()}"
+        lines += "Folder writable: ${dir?.canWrite()}"
+        return lines.joinToString("\n")
+    }
+
+    private fun getLastCrash(): String? {
+        val file = lastCrashFile(context)
+        return if (file.exists() && file.length() > 0L) file.readText() else null
     }
 
     private fun getMangaExtensionsInfo(): String? {
@@ -114,5 +148,12 @@ class CrashLogUtil(
         } else {
             null
         }
+    }
+
+    companion object {
+        private const val LAST_CRASH_FILE = "last_crash.txt"
+
+        // FOX --> the handler saves the crash here, so a report made after the restart still has it.
+        fun lastCrashFile(context: Context): File = File(context.cacheDir, LAST_CRASH_FILE)
     }
 }

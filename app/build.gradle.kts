@@ -14,6 +14,19 @@ val keystoreProperties = Properties().apply {
 fun signingValue(property: String, env: String): String? =
     keystoreProperties.getProperty(property) ?: System.getenv(env)
 
+// FOX --> the tag sets the version name, so a release can never ship a name that
+// does not match its tag. The commit count sets the version code, so it always grows.
+val foxikkuVersionName = System.getenv("FOXIKKU_VERSION")
+    ?.trim()
+    ?.removePrefix("v")
+    ?.takeIf { it.isNotEmpty() }
+    ?: "0.4.4"
+val foxikkuVersionCode = getCommitCount().toIntOrNull() ?: 13
+
+// FOX --> -Prequire-signing stops the build when the release key is missing,
+// instead of quietly making an APK that Android refuses to install.
+val requireReleaseSigning = project.hasProperty("require-signing")
+
 plugins {
     id("mihon.android.application")
     id("mihon.android.application.compose")
@@ -28,8 +41,8 @@ android {
     defaultConfig {
         applicationId = "app.foxikku"
 
-        versionCode = 13
-        versionName = "0.4.4"
+        versionCode = foxikkuVersionCode
+        versionName = foxikkuVersionName
 
         buildConfigField("String", "COMMIT_COUNT", "\"${getCommitCount()}\"")
         buildConfigField("String", "COMMIT_SHA", "\"${getGitSha()}\"")
@@ -51,6 +64,19 @@ android {
         }
     }
 
+    // FOX --> fail here, at configuration time, and not after a long build.
+    val releaseSigning = signingConfigs.findByName("release")?.takeIf { it.storeFile != null }
+    if (requireReleaseSigning && releaseSigning == null) {
+        throw GradleException(
+            "Release signing is not set, but -Prequire-signing is on. " +
+                "Add keystore/keystore.properties, or set KEYSTORE_FILE, KEYSTORE_PASSWORD, " +
+                "KEY_ALIAS and KEY_PASSWORD.",
+        )
+    }
+    if (requireReleaseSigning && releaseSigning?.storeFile?.exists() != true) {
+        throw GradleException("The release keystore file does not exist: ${releaseSigning?.storeFile}")
+    }
+
     buildTypes {
         val debug by getting {
             applicationIdSuffix = ".dev"
@@ -58,7 +84,7 @@ android {
             isPseudoLocalesEnabled = true
         }
         val release by getting {
-            signingConfigs.findByName("release")?.takeIf { it.storeFile != null }?.let {
+            releaseSigning?.let {
                 signingConfig = it
             }
 

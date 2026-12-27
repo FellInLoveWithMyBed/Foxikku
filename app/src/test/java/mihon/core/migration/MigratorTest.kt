@@ -43,9 +43,11 @@ class MigratorTest {
 
         execute.await()
 
+        // The listener runs in its own coroutine on the main dispatcher.
+        // Wait for it so this test does not race with the test thread.
+        verify(timeout = LISTENER_TIMEOUT_MS) { migrationCompletedListener() }
         verify { migrationJobFactory.create(capture(migrations)) }
         assertEquals(1, migrations.captured.size)
-        verify { migrationCompletedListener() }
     }
 
     @Test
@@ -84,9 +86,11 @@ class MigratorTest {
 
         execute.await()
 
+        // The listener runs in its own coroutine on the main dispatcher.
+        // Wait for it so this test does not race with the test thread.
+        verify(timeout = LISTENER_TIMEOUT_MS) { migrationCompletedListener() }
         verify { migrationJobFactory.create(capture(migrations)) }
         assertEquals(2, migrations.captured.size)
-        verify { migrationCompletedListener() }
     }
 
     @Test
@@ -112,9 +116,11 @@ class MigratorTest {
 
         execute.await()
 
+        // The listener runs in its own coroutine on the main dispatcher.
+        // Wait for it so this test does not race with the test thread.
+        verify(timeout = LISTENER_TIMEOUT_MS) { migrationCompletedListener() }
         verify { migrationJobFactory.create(capture(migrations)) }
         assertEquals(10, migrations.captured.size)
-        verify { migrationCompletedListener() }
     }
 
     @Test
@@ -133,12 +139,17 @@ class MigratorTest {
 
         execute.await()
 
+        // The listener runs in its own coroutine on the main dispatcher.
+        // Wait for it so this test does not race with the test thread.
+        verify(timeout = LISTENER_TIMEOUT_MS) { migrationCompletedListener() }
         verify { migrationJobFactory.create(capture(migrations)) }
         assertEquals(2, migrations.captured.size)
-        verify { migrationCompletedListener() }
     }
 
     companion object {
+
+        // Upper bound for the listener coroutine. It normally runs at once.
+        private const val LISTENER_TIMEOUT_MS = 5_000L
 
         val mainThreadSurrogate = newSingleThreadContext("UI thread")
 

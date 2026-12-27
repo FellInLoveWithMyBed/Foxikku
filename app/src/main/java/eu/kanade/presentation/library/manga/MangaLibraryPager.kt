@@ -107,7 +107,8 @@ fun MangaLibraryPager(
                     )
                 }
 
-                LibraryDisplayMode.ComfortableGrid -> {
+                // FOX --> panorama cover, ported from Komikku/Anikku
+                LibraryDisplayMode.ComfortableGrid, LibraryDisplayMode.ComfortableGridPanorama -> {
                     MangaLibraryComfortableGrid(
                         items = library,
                         columns = columns,
@@ -118,8 +119,10 @@ fun MangaLibraryPager(
                         onClickContinueReading = onClickContinueReading,
                         searchQuery = searchQuery,
                         onGlobalSearchClicked = onGlobalSearchClicked,
+                        usePanoramaCover = displayMode == LibraryDisplayMode.ComfortableGridPanorama,
                     )
                 }
+                // FOX <--
             }
         }
     }

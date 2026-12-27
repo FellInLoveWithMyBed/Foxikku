@@ -112,6 +112,9 @@ import tachiyomi.i18n.ext_installer_pref
 import tachiyomi.i18n.ext_installer_shizuku
 import tachiyomi.i18n.ext_installer_shizuku_unavailable_dialog
 import tachiyomi.i18n.ext_revoke_trust
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.pref_fix_report
+import tachiyomi.i18n.fox.pref_fix_report_summary
 import tachiyomi.i18n.label_background_activity
 import tachiyomi.i18n.label_data
 import tachiyomi.i18n.label_extensions
@@ -128,8 +131,6 @@ import tachiyomi.i18n.pref_disable_battery_optimization
 import tachiyomi.i18n.pref_disable_battery_optimization_summary
 import tachiyomi.i18n.pref_display_profile
 import tachiyomi.i18n.pref_dns_over_https
-import tachiyomi.i18n.pref_dump_crash_logs
-import tachiyomi.i18n.pref_dump_crash_logs_summary
 import tachiyomi.i18n.pref_hardware_bitmap_threshold
 import tachiyomi.i18n.pref_hardware_bitmap_threshold_default
 import tachiyomi.i18n.pref_hardware_bitmap_threshold_summary
@@ -170,8 +171,8 @@ object SettingsAdvancedScreen : SearchableSettings {
 
         return listOf(
             Preference.PreferenceItem.TextPreference(
-                title = stringResource(MR.strings.pref_dump_crash_logs),
-                subtitle = stringResource(MR.strings.pref_dump_crash_logs_summary),
+                title = stringResource(FXMR.strings.pref_fix_report),
+                subtitle = stringResource(FXMR.strings.pref_fix_report_summary),
                 onClick = {
                     scope.launch {
                         CrashLogUtil(context).dumpLogs()

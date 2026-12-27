@@ -184,9 +184,13 @@ object SettingsDataScreen : SearchableSettings {
                     context.toast(MR.strings.file_picker_uri_permission_unsupported)
                 }
 
-                UniFile.fromUri(context, uri)?.let {
-                    storageDirPref.set(it.uri.toString())
+                // FOX --> do not drop the pick silently when UniFile cannot wrap the tree URI.
+                val file = runCatching { UniFile.fromUri(context, uri) }.getOrNull()
+                if (file == null) {
+                    logcat(LogPriority.ERROR) { "Unreadable storage location: $uri" }
                 }
+                storageDirPref.set((file?.uri ?: uri).toString())
+                // FOX <--
             }
         }
     }

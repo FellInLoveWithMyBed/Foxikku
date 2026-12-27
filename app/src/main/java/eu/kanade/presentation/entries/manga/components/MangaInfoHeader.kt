@@ -51,7 +51,9 @@ import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -80,6 +82,8 @@ import coil3.request.crossfade
 import eu.kanade.presentation.components.DropdownMenu
 import eu.kanade.presentation.entries.components.DotSeparatorText
 import eu.kanade.presentation.entries.components.ItemCover
+import eu.kanade.presentation.entries.components.PanoramaAwareCover
+import eu.kanade.presentation.entries.components.RATIO_SWITCH_TO_PANORAMA
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.util.system.copyToClipboard
@@ -131,7 +135,13 @@ fun MangaInfoBox(
     onCoverClick: () -> Unit,
     doSearch: (query: String, global: Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    // FOX --> panorama cover, ported from Komikku/Anikku
+    usePanoramaCover: Boolean = false,
+    // FOX <--
 ) {
+    // FOX --> panorama cover, ported from Komikku/Anikku
+    val coverRatio = remember { mutableFloatStateOf(1f) }
+    // FOX <--
     Box(modifier = modifier) {
         // Backdrop
         val backdropGradientColors = listOf(
@@ -167,6 +177,10 @@ fun MangaInfoBox(
                     isStubSource = isStubSource,
                     onCoverClick = onCoverClick,
                     doSearch = doSearch,
+                    // FOX --> panorama cover, ported from Komikku/Anikku
+                    usePanoramaCover = usePanoramaCover,
+                    coverRatio = coverRatio,
+                    // FOX <--
                 )
             } else {
                 MangaAndSourceTitlesLarge(
@@ -176,6 +190,10 @@ fun MangaInfoBox(
                     isStubSource = isStubSource,
                     onCoverClick = onCoverClick,
                     doSearch = doSearch,
+                    // FOX --> panorama cover, ported from Komikku/Anikku
+                    usePanoramaCover = usePanoramaCover,
+                    coverRatio = coverRatio,
+                    // FOX <--
                 )
             }
         }
@@ -365,6 +383,10 @@ private fun MangaAndSourceTitlesLarge(
     isStubSource: Boolean,
     onCoverClick: () -> Unit,
     doSearch: (query: String, global: Boolean) -> Unit,
+    // FOX --> panorama cover, ported from Komikku/Anikku
+    usePanoramaCover: Boolean,
+    coverRatio: MutableFloatState,
+    // FOX <--
 ) {
     Column(
         modifier = Modifier
@@ -372,8 +394,14 @@ private fun MangaAndSourceTitlesLarge(
             .padding(start = 16.dp, top = appBarPadding + 16.dp, end = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        ItemCover.Book(
-            modifier = Modifier.fillMaxWidth(0.65f),
+        // FOX --> panorama cover, ported from Komikku/Anikku
+        PanoramaAwareCover(
+            modifier = Modifier.fillMaxWidth(
+                if (usePanoramaCover && coverRatio.floatValue <= RATIO_SWITCH_TO_PANORAMA) 1f else 0.65f,
+            ),
+            usePanoramaCover = usePanoramaCover,
+            coverRatio = coverRatio,
+            // FOX <--
             data = ImageRequest.Builder(LocalContext.current)
                 .data(manga)
                 .crossfade(true)
@@ -403,6 +431,10 @@ private fun MangaAndSourceTitlesSmall(
     isStubSource: Boolean,
     onCoverClick: () -> Unit,
     doSearch: (query: String, global: Boolean) -> Unit,
+    // FOX --> panorama cover, ported from Komikku/Anikku
+    usePanoramaCover: Boolean,
+    coverRatio: MutableFloatState,
+    // FOX <--
 ) {
     Row(
         modifier = Modifier
@@ -411,10 +443,22 @@ private fun MangaAndSourceTitlesSmall(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ItemCover.Book(
+        // FOX --> panorama cover, ported from Komikku/Anikku
+        PanoramaAwareCover(
             modifier = Modifier
-                .sizeIn(maxWidth = 100.dp)
+                .sizeIn(
+                    maxWidth = if (usePanoramaCover &&
+                        coverRatio.floatValue <= RATIO_SWITCH_TO_PANORAMA
+                    ) {
+                        160.dp
+                    } else {
+                        100.dp
+                    },
+                )
                 .align(Alignment.Top),
+            usePanoramaCover = usePanoramaCover,
+            coverRatio = coverRatio,
+            // FOX <--
             data = ImageRequest.Builder(LocalContext.current)
                 .data(manga)
                 .crossfade(true)

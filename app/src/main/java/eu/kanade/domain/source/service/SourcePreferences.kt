@@ -2,6 +2,7 @@ package eu.kanade.domain.source.service
 
 import eu.kanade.domain.source.interactor.SetMigrateSorting
 import eu.kanade.tachiyomi.util.system.LocaleHelper
+import mihon.domain.migration.model.MigrationFlag
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.preference.getEnum
@@ -36,6 +37,20 @@ class SourcePreferences(
         "pref_migration_direction",
         SetMigrateSorting.Direction.ASCENDING,
     )
+
+    // FOX --> mass migration, ported from komikku-app/anikku. Source ids are kept in order.
+    fun migrationSources() = preferenceStore.getString("migration_anime_sources", "")
+
+    fun migrationFlags() = preferenceStore.getInt("migration_anime_flags", MigrationFlag.all())
+
+    fun migrationDeepSearchMode() = preferenceStore.getBoolean("migration_anime_deep_search", false)
+
+    fun migrationPrioritizeByEpisodes() = preferenceStore.getBoolean("migration_anime_prioritize_by_episodes", false)
+
+    fun migrationHideUnmatched() = preferenceStore.getBoolean("migration_anime_hide_unmatched", false)
+
+    fun migrationHideWithoutUpdates() = preferenceStore.getBoolean("migration_anime_hide_without_updates", false)
+    // FOX <--
 
     fun animeExtensionRepos() = preferenceStore.getStringSet("anime_extension_repos", emptySet())
 

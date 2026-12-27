@@ -27,6 +27,9 @@ internal fun MangaLibraryComfortableGrid(
     onClickContinueReading: ((LibraryManga) -> Unit)?,
     searchQuery: String?,
     onGlobalSearchClicked: () -> Unit,
+    // FOX --> panorama cover, ported from Komikku/Anikku
+    usePanoramaCover: Boolean = false,
+    // FOX <--
 ) {
     LazyLibraryGrid(
         modifier = Modifier.fillMaxSize(),
@@ -60,6 +63,9 @@ internal fun MangaLibraryComfortableGrid(
                         sourceLanguage = libraryItem.sourceLanguage,
                     )
                 },
+                // FOX --> panorama cover, ported from Komikku/Anikku
+                usePanoramaCover = usePanoramaCover,
+                // FOX <--
                 onLongClick = { onLongClick(libraryItem.libraryManga) },
                 onClick = { onClick(libraryItem.libraryManga) },
                 onClickContinueViewing = if (onClickContinueReading != null && libraryItem.unreadCount > 0) {

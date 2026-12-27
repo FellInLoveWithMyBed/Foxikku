@@ -13,7 +13,8 @@ class LibraryFlagsTest {
 
     @Test
     fun `Check the amount of flags`() {
-        LibraryDisplayMode.values.size shouldBe 4
+        // 5 modes: the 4 original ones and the panorama grid.
+        LibraryDisplayMode.values.size shouldBe 5
         MangaLibrarySort.types.size shouldBe 10
         MangaLibrarySort.directions.size shouldBe 2
         AnimeLibrarySort.types.size shouldBe 11

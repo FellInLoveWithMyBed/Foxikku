@@ -127,7 +127,8 @@ fun BrowseSourceContent(
     }
 
     when (displayMode) {
-        LibraryDisplayMode.ComfortableGrid -> {
+        // FOX --> panorama cover, ported from Komikku/Anikku
+        LibraryDisplayMode.ComfortableGrid, LibraryDisplayMode.ComfortableGridPanorama -> {
             BrowseMangaSourceComfortableGrid(
                 mangaList = mangaList,
                 columns = columns,
@@ -135,8 +136,11 @@ fun BrowseSourceContent(
                 onMangaClick = onMangaClick,
                 onMangaLongClick = onMangaLongClick,
                 selectionIds = selectionIds,
+                usePanoramaCover = displayMode == LibraryDisplayMode.ComfortableGridPanorama,
             )
         }
+
+        // FOX <--
 
         LibraryDisplayMode.List -> {
             BrowseMangaSourceList(

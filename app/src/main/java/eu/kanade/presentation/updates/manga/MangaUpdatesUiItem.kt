@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -40,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.components.relativeDateText
 import eu.kanade.presentation.entries.components.DotSeparatorText
 import eu.kanade.presentation.entries.components.ItemCover
+import eu.kanade.presentation.entries.components.PanoramaAwareCover
 import eu.kanade.presentation.entries.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.entries.manga.components.ChapterDownloadIndicator
 import eu.kanade.presentation.updates.UpdateSelectionOptions
@@ -86,6 +88,9 @@ internal fun LazyListScope.mangaUpdatesUiItems(
     expandedState: Set<String>,
     collapseToggle: (key: String) -> Unit,
     // FOX <--
+    // FOX --> panorama cover, ported from Komikku/Anikku
+    usePanoramaCover: Boolean = false,
+    // FOX <--
     onUpdateSelected: (MangaUpdatesItem, UpdateSelectionOptions) -> Unit,
     onClickCover: (MangaUpdatesItem) -> Unit,
     onClickUpdate: (MangaUpdatesItem) -> Unit,
@@ -128,6 +133,9 @@ internal fun LazyListScope.mangaUpdatesUiItems(
                     isExpandable = item.isExpandable,
                     expanded = expanded,
                     collapseToggle = { collapseToggle(updatesItem.groupKey()) },
+                    // FOX <--
+                    // FOX --> panorama cover, ported from Komikku/Anikku
+                    usePanoramaCover = usePanoramaCover,
                     // FOX <--
                     readProgress = updatesItem.update.lastPageRead
                         .takeIf { !updatesItem.update.read && it > 0L }
@@ -193,6 +201,9 @@ internal fun LazyListScope.mangaUpdatesUiItems(
                     expanded = false,
                     collapseToggle = {},
                     // FOX <--
+                    // FOX --> panorama cover, ported from Komikku/Anikku
+                    usePanoramaCover = usePanoramaCover,
+                    // FOX <--
                     readProgress = updatesItem.update.lastPageRead
                         .takeIf { !updatesItem.update.read && it > 0L }
                         ?.let {
@@ -256,6 +267,9 @@ private fun MangaUpdatesUiItem(
     expanded: Boolean,
     collapseToggle: () -> Unit,
     // FOX <--
+    // FOX --> panorama cover, ported from Komikku/Anikku
+    usePanoramaCover: Boolean = false,
+    // FOX <--
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onClickCover: (() -> Unit)?,
@@ -267,6 +281,9 @@ private fun MangaUpdatesUiItem(
 ) {
     val haptic = LocalHapticFeedback.current
     val textAlpha = if (update.read) DISABLED_ALPHA else 1f
+    // FOX --> panorama cover, ported from Komikku/Anikku
+    val coverRatio = remember { mutableFloatStateOf(1f) }
+    // FOX <--
 
     Row(
         modifier = modifier
@@ -282,13 +299,17 @@ private fun MangaUpdatesUiItem(
             .padding(horizontal = MaterialTheme.padding.medium),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ItemCover.Square(
+        // FOX --> panorama cover, ported from Komikku/Anikku
+        PanoramaAwareCover(
             modifier = Modifier
                 .padding(vertical = 6.dp)
                 .fillMaxHeight(),
             data = update.coverData,
+            usePanoramaCover = usePanoramaCover,
+            coverRatio = coverRatio,
             onClick = onClickCover,
         )
+        // FOX <--
         Column(
             modifier = Modifier
                 .padding(horizontal = MaterialTheme.padding.medium)
