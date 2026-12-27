@@ -454,6 +454,40 @@ abstract class HttpSource : CatalogueSource {
      */
     open fun prepareNewChapter(chapter: SChapter, manga: SManga) {}
 
+    // FOX -->
+    // Related manga hooks, from Komikku HttpSource.kt (komikku/extensions-lib 1.6).
+
+    override val supportsRelatedMangas: Boolean get() = true
+
+    override suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> {
+        if (relatedMangaListUnsupported) return emptyList()
+
+        return try {
+            client.newCall(relatedMangaListRequest(manga))
+                .awaitSuccess()
+                .use { response ->
+                    relatedMangaListParse(response)
+                }
+        } catch (_: UnsupportedOperationException) {
+            relatedMangaListUnsupported = true
+            emptyList()
+        }
+    }
+
+    /**
+     * Set once the source turns out to have no related manga parse: the default ends in the
+     * [UnsupportedOperationException] of [popularMangaParse]. Found out by asking once.
+     */
+    @Volatile
+    private var relatedMangaListUnsupported = false
+
+    protected open fun relatedMangaListRequest(manga: SManga): Request {
+        return mangaDetailsRequest(manga)
+    }
+
+    protected open fun relatedMangaListParse(response: Response): List<SManga> = popularMangaParse(response).mangas
+    // FOX <--
+
     /**
      * Returns the list of filters for the source.
      */

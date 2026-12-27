@@ -167,6 +167,19 @@ abstract class ParsedHttpSource : HttpSource() {
      */
     protected abstract fun chapterFromElement(element: Element): SChapter
 
+    // FOX -->
+    // Related manga hooks, from Komikku ParsedHttpSource.kt (komikku/extensions-lib 1.6).
+
+    override fun relatedMangaListParse(response: Response): List<SManga> {
+        return response.asJsoup()
+            .select(relatedMangaListSelector()).map { relatedMangaFromElement(it) }
+    }
+
+    protected open fun relatedMangaListSelector(): String = popularMangaSelector()
+
+    protected open fun relatedMangaFromElement(element: Element): SManga = popularMangaFromElement(element)
+    // FOX <--
+
     /**
      * Parses the response from the site and returns the page list.
      *

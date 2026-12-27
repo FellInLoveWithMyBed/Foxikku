@@ -2,8 +2,15 @@ package eu.kanade.tachiyomi.source
 
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.source.model.MangasPage
+import eu.kanade.tachiyomi.source.model.SManga
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.supervisorScope
+import logcat.LogPriority
 import rx.Observable
 import tachiyomi.core.common.util.lang.awaitSingle
+import tachiyomi.core.common.util.system.logcat
 
 interface CatalogueSource : MangaSource {
 
@@ -77,4 +84,126 @@ interface CatalogueSource : MangaSource {
     )
     fun fetchLatestUpdates(page: Int): Observable<MangasPage> =
         throw IllegalStateException("Not used")
+
+    // FOX -->
+    // Related manga suggestions, from Komikku Source.kt (komikku/extensions-lib 1.6).
+
+    /**
+     * Whether parsing related mangas in manga page or extension provide custom related mangas request.
+     * @default false
+     */
+    val supportsRelatedMangas: Boolean get() = false
+
+    /**
+     * Extensions doesn't want to use App's [getRelatedMangaListBySearch].
+     * @default false
+     */
+    val disableRelatedMangasBySearch: Boolean get() = false
+
+    /**
+     * Disable showing any related mangas.
+     * @default false
+     */
+    val disableRelatedMangas: Boolean get() = false
+
+    /**
+     * Get all the available related mangas for a manga.
+     * Normally it's not needed to override this method.
+     *
+     * @param manga the current manga to get related mangas.
+     * @return a list of <keyword, related mangas>
+     */
+    suspend fun getRelatedMangaList(
+        manga: SManga,
+        exceptionHandler: (Throwable) -> Unit,
+        pushResults: suspend (relatedManga: Pair<String, List<SManga>>, completed: Boolean) -> Unit,
+    ) {
+        val handler = CoroutineExceptionHandler { _, e -> exceptionHandler(e) }
+        if (!disableRelatedMangas) {
+            supervisorScope {
+                if (supportsRelatedMangas) launch(handler) { getRelatedMangaListByExtension(manga, pushResults) }
+                if (!disableRelatedMangasBySearch) launch(handler) { getRelatedMangaListBySearch(manga, pushResults) }
+            }
+        }
+    }
+
+    /**
+     * Get related mangas provided by extension.
+     *
+     * @return a list of <keyword, related mangas>
+     */
+    suspend fun getRelatedMangaListByExtension(
+        manga: SManga,
+        pushResults: suspend (relatedManga: Pair<String, List<SManga>>, completed: Boolean) -> Unit,
+    ) {
+        runCatching { fetchRelatedMangaList(manga) }
+            .onSuccess { if (it.isNotEmpty()) pushResults(Pair("", it), false) }
+            .onFailure { e ->
+                logcat(LogPriority.ERROR, e) { "## getRelatedMangaListByExtension: $e" }
+            }
+    }
+
+    /**
+     * Fetch related mangas for a manga from source/site.
+     *
+     * @param manga the current manga to get related mangas.
+     * @return the related mangas for the current manga.
+     */
+    suspend fun fetchRelatedMangaList(manga: SManga): List<SManga> = throw UnsupportedOperationException("Unsupported!")
+
+    /**
+     * Split & strip manga's title into separate searchable keywords.
+     * Used for searching related mangas.
+     *
+     * @return List of keywords.
+     */
+    fun String.stripKeywordForRelatedMangas(): List<String> {
+        val regexWhitespace = Regex("\\s+")
+        val regexSpecialCharacters =
+            Regex("([!~#$%^&*+_|/\\\\,?:;'“”‘’\"<>(){}\\[\\]。・～：—！？、―«»《》〘〙【】「」｜]|\\s-|-\\s|\\s\\.|\\.\\s)")
+        val regexNumberOnly = Regex("^\\d+$")
+
+        return replace(regexSpecialCharacters, " ")
+            .split(regexWhitespace)
+            .map {
+                // remove number only
+                it.replace(regexNumberOnly, "")
+                    .lowercase()
+            }
+            // exclude single character
+            .filter { it.length > 1 }
+    }
+
+    /**
+     * Get related mangas by searching for each keyword from manga's title.
+     *
+     * @return a list of <keyword, related mangas>
+     */
+    suspend fun getRelatedMangaListBySearch(
+        manga: SManga,
+        pushResults: suspend (relatedManga: Pair<String, List<SManga>>, completed: Boolean) -> Unit,
+    ) {
+        val words = HashSet<String>()
+        words.add(manga.title)
+        manga.title.stripKeywordForRelatedMangas()
+            .filterNot { word -> words.any { it.lowercase() == word } }
+            .onEach { words.add(it) }
+        if (words.isEmpty()) return
+
+        coroutineScope {
+            val filterList = getFilterList()
+            words.map { keyword ->
+                launch {
+                    runCatching {
+                        getSearchManga(1, keyword.trim(), filterList).mangas
+                    }
+                        .onSuccess { if (it.isNotEmpty()) pushResults(Pair(keyword, it), false) }
+                        .onFailure { e ->
+                            logcat(LogPriority.ERROR, e) { "## getRelatedMangaListBySearch: $e" }
+                        }
+                }
+            }
+        }
+    }
+    // FOX <--
 }
