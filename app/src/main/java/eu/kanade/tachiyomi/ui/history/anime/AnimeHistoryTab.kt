@@ -37,6 +37,11 @@ import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.i18n.aniyomi.label_anime_history
+import tachiyomi.i18n.aniyomi.no_next_episode
+import tachiyomi.i18n.clear_history_completed
+import tachiyomi.i18n.internal_error
+import tachiyomi.i18n.pref_clear_history
 import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.injectLazy
 
@@ -106,12 +111,14 @@ fun Screen.animeHistoryTab(
                         isManga = false,
                     )
                 }
+
                 is AnimeHistoryScreenModel.Dialog.DeleteAll -> {
                     HistoryDeleteAllDialog(
                         onDismissRequest = onDismissRequest,
                         onDelete = screenModel::removeAllHistory,
                     )
                 }
+
                 is AnimeHistoryScreenModel.Dialog.DuplicateAnime -> {
                     DuplicateAnimeDialog(
                         onDismissRequest = onDismissRequest,
@@ -124,6 +131,7 @@ fun Screen.animeHistoryTab(
                         },
                     )
                 }
+
                 is AnimeHistoryScreenModel.Dialog.ChangeCategory -> {
                     ChangeCategoryDialog(
                         initialSelection = dialog.initialSelection,
@@ -134,6 +142,7 @@ fun Screen.animeHistoryTab(
                         },
                     )
                 }
+
                 is AnimeHistoryScreenModel.Dialog.Migrate -> {
                     MigrateAnimeDialog(
                         oldAnime = dialog.oldAnime,
@@ -147,6 +156,7 @@ fun Screen.animeHistoryTab(
                         onPopScreen = { navigator.replace(AnimeScreen(dialog.oldAnime.id)) },
                     )
                 }
+
                 null -> {}
             }
 
@@ -161,8 +171,10 @@ fun Screen.animeHistoryTab(
                     when (e) {
                         AnimeHistoryScreenModel.Event.InternalError ->
                             snackbarHostState.showSnackbar(context.stringResource(MR.strings.internal_error))
+
                         AnimeHistoryScreenModel.Event.HistoryCleared ->
                             snackbarHostState.showSnackbar(context.stringResource(MR.strings.clear_history_completed))
+
                         is AnimeHistoryScreenModel.Event.OpenEpisode -> openEpisode(context, e.episode)
                     }
                 }

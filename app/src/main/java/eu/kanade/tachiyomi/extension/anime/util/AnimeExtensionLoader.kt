@@ -332,7 +332,9 @@ internal object AnimeExtensionLoader {
                             is AnimeSource -> {
                                 listOf(obj)
                             }
+
                             is AnimeSourceFactory -> obj.createSources()
+
                             else -> throw Exception("Unknown source class type: ${obj.javaClass}")
                         }
                     } catch (e: Throwable) {

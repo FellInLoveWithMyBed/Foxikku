@@ -25,6 +25,8 @@ import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.i18n.aniyomi.torrentserver_is_running
+import tachiyomi.i18n.app_name
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import xyz.secozzi.torrserver.TorrServer
@@ -50,6 +52,7 @@ class TorrentServerService : Service() {
                         notification(applicationContext)
                         return START_STICKY
                     }
+
                     ACTION_STOP -> {
                         stopServer()
                         return START_NOT_STICKY
@@ -112,7 +115,7 @@ class TorrentServerService : Service() {
             )
 
         val builder = context.notificationBuilder(Notifications.CHANNEL_TORRENT_SERVER) {
-            setSmallIcon(R.drawable.ic_ani)
+            setSmallIcon(R.drawable.ic_foxikku_status)
             setContentText(stringResource(AYMR.strings.torrentserver_is_running))
             setContentTitle(stringResource(MR.strings.app_name))
             setAutoCancel(false)

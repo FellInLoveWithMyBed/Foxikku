@@ -167,6 +167,7 @@ internal class MangaExtensionInstaller(private val context: Context) {
 
                 context.startActivity(intent)
             }
+
             BasePreferences.ExtensionInstaller.PRIVATE -> {
                 val extensionManager = Injekt.get<MangaExtensionManager>()
                 val tempFile = File(context.cacheDir, "temp_$downloadId")
@@ -196,6 +197,7 @@ internal class MangaExtensionInstaller(private val context: Context) {
 
                 tempFile.delete()
             }
+
             else -> {
                 val intent =
                     MangaExtensionInstallService.getIntent(context, downloadId, uri, installer)

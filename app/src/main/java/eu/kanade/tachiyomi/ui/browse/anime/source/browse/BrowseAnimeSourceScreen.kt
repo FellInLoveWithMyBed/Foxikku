@@ -67,6 +67,9 @@ import mihon.presentation.core.util.collectAsLazyPagingItems
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.domain.source.anime.model.StubAnimeSource
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.action_filter
+import tachiyomi.i18n.latest
+import tachiyomi.i18n.popular
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
@@ -102,6 +105,7 @@ data class BrowseAnimeSourceScreen(
                 !state.isUserQuery && state.toolbarQuery != null -> screenModel.setToolbarQuery(
                     null,
                 )
+
                 else -> navigator.pop()
             }
         }
@@ -288,12 +292,14 @@ data class BrowseAnimeSourceScreen(
                                 anime.favorite -> screenModel.setDialog(
                                     BrowseAnimeSourceScreenModel.Dialog.RemoveAnime(anime),
                                 )
+
                                 duplicateAnime != null -> screenModel.setDialog(
                                     BrowseAnimeSourceScreenModel.Dialog.AddDuplicateAnime(
                                         anime,
                                         duplicateAnime,
                                     ),
                                 )
+
                                 else -> screenModel.addFavorite(anime)
                             }
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -322,6 +328,7 @@ data class BrowseAnimeSourceScreen(
                     onUpdate = screenModel::setFilters,
                 )
             }
+
             is BrowseAnimeSourceScreenModel.Dialog.AddDuplicateAnime -> {
                 DuplicateAnimeDialog(
                     onDismissRequest = onDismissRequest,
@@ -348,6 +355,7 @@ data class BrowseAnimeSourceScreen(
                     },
                 )
             }
+
             is BrowseAnimeSourceScreenModel.Dialog.RemoveAnime -> {
                 RemoveEntryDialog(
                     onDismissRequest = onDismissRequest,
@@ -357,6 +365,7 @@ data class BrowseAnimeSourceScreen(
                     entryToRemove = dialog.anime.title,
                 )
             }
+
             is BrowseAnimeSourceScreenModel.Dialog.ChangeAnimeCategory -> {
                 ChangeCategoryDialog(
                     initialSelection = dialog.initialSelection,
@@ -368,6 +377,7 @@ data class BrowseAnimeSourceScreen(
                     },
                 )
             }
+
             else -> {}
         }
 

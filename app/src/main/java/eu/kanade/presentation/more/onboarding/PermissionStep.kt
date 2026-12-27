@@ -36,6 +36,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import eu.kanade.presentation.util.rememberRequestPackageInstallsPermissionState
 import eu.kanade.tachiyomi.util.system.launchRequestPackageInstallsPermission
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.onboarding_permission_action_grant
+import tachiyomi.i18n.onboarding_permission_ignore_battery_opts
+import tachiyomi.i18n.onboarding_permission_ignore_battery_opts_description
+import tachiyomi.i18n.onboarding_permission_install_apps
+import tachiyomi.i18n.onboarding_permission_install_apps_description
+import tachiyomi.i18n.onboarding_permission_notifications
+import tachiyomi.i18n.onboarding_permission_notifications_description
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.secondaryItemAlpha
 

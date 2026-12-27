@@ -58,6 +58,28 @@ import eu.kanade.tachiyomi.util.system.LocaleHelper
 import eu.kanade.tachiyomi.util.system.launchRequestPackageInstallsPermission
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.action_cancel
+import tachiyomi.i18n.action_open_in_web_view
+import tachiyomi.i18n.action_retry
+import tachiyomi.i18n.action_settings
+import tachiyomi.i18n.empty_screen
+import tachiyomi.i18n.ext_downloading
+import tachiyomi.i18n.ext_install
+import tachiyomi.i18n.ext_installing
+import tachiyomi.i18n.ext_nsfw_short
+import tachiyomi.i18n.ext_obsolete
+import tachiyomi.i18n.ext_pending
+import tachiyomi.i18n.ext_permission_install_apps_warning
+import tachiyomi.i18n.ext_trust
+import tachiyomi.i18n.ext_uninstall
+import tachiyomi.i18n.ext_untrusted
+import tachiyomi.i18n.ext_update
+import tachiyomi.i18n.ext_update_all
+import tachiyomi.i18n.ext_updates_pending
+import tachiyomi.i18n.label_extension_repos
+import tachiyomi.i18n.no_results_found
+import tachiyomi.i18n.untrusted_extension
+import tachiyomi.i18n.untrusted_extension_message
 import tachiyomi.presentation.core.components.FastScrollLazyColumn
 import tachiyomi.presentation.core.components.material.PullRefresh
 import tachiyomi.presentation.core.components.material.padding
@@ -95,6 +117,7 @@ fun MangaExtensionScreen(
     ) {
         when {
             state.isLoading -> LoadingScreen(Modifier.padding(contentPadding))
+
             state.isEmpty -> {
                 val msg = if (!searchQuery.isNullOrEmpty()) {
                     MR.strings.no_results_found
@@ -113,6 +136,7 @@ fun MangaExtensionScreen(
                     ),
                 )
             }
+
             else -> {
                 ExtensionContent(
                     state = state,
@@ -192,6 +216,7 @@ private fun ExtensionContent(
                             action = action,
                         )
                     }
+
                     is MangaExtensionUiModel.Header.Text -> {
                         ExtensionHeader(
                             text = header.text,
@@ -218,7 +243,9 @@ private fun ExtensionContent(
                     onClickItem = {
                         when (it) {
                             is MangaExtension.Available -> onInstallExtension(it)
+
                             is MangaExtension.Installed -> onOpenExtension(it)
+
                             is MangaExtension.Untrusted -> {
                                 trustState = it
                             }
@@ -236,6 +263,7 @@ private fun ExtensionContent(
                     onClickItemAction = {
                         when (it) {
                             is MangaExtension.Available -> onInstallExtension(it)
+
                             is MangaExtension.Installed -> {
                                 if (it.hasUpdate) {
                                     onUpdateExtension(it)
@@ -424,6 +452,7 @@ private fun ExtensionItemActions(
                     )
                 }
             }
+
             installStep == InstallStep.Error -> {
                 IconButton(onClick = { onClickItemAction(extension) }) {
                     Icon(
@@ -432,6 +461,7 @@ private fun ExtensionItemActions(
                     )
                 }
             }
+
             installStep == InstallStep.Idle -> {
                 when (extension) {
                     is MangaExtension.Installed -> {
@@ -451,6 +481,7 @@ private fun ExtensionItemActions(
                             }
                         }
                     }
+
                     is MangaExtension.Untrusted -> {
                         IconButton(onClick = { onClickItemAction(extension) }) {
                             Icon(
@@ -459,6 +490,7 @@ private fun ExtensionItemActions(
                             )
                         }
                     }
+
                     is MangaExtension.Available -> {
                         if (extension.sources.isNotEmpty()) {
                             IconButton(

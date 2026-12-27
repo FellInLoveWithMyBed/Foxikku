@@ -30,6 +30,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.ext_installed
+import tachiyomi.i18n.ext_updates_pending
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import kotlin.time.Duration.Companion.seconds
@@ -65,6 +67,7 @@ class AnimeExtensionsScreenModel(
                             } ||
                                 extension.name.contains(input, ignoreCase = true)
                         }
+
                         is AnimeExtension.Installed -> {
                             extension.sources.any {
                                 it.name.contains(input, ignoreCase = true) ||
@@ -80,6 +83,7 @@ class AnimeExtensionsScreenModel(
                             } ||
                                 extension.name.contains(input, ignoreCase = true)
                         }
+
                         is AnimeExtension.Untrusted -> extension.name.contains(
                             input,
                             ignoreCase = true,

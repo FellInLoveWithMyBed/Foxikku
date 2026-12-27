@@ -52,6 +52,10 @@ import eu.kanade.tachiyomi.ui.updates.manga.MangaUpdatesItem
 import eu.kanade.tachiyomi.util.lang.toLocalDate
 import tachiyomi.domain.updates.manga.model.MangaUpdatesWithRelations
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.action_filter_bookmarked
+import tachiyomi.i18n.chapter_progress
+import tachiyomi.i18n.unread
+import tachiyomi.i18n.updates_last_update_info
 import tachiyomi.presentation.core.components.ListGroupHeader
 import tachiyomi.presentation.core.components.material.DISABLED_ALPHA
 import tachiyomi.presentation.core.components.material.padding
@@ -111,6 +115,7 @@ internal fun LazyListScope.mangaUpdatesUiItems(
                     text = relativeDateText(item.date),
                 )
             }
+
             is UpdatesUiModel.Leader -> {
                 val updatesItem = item.item
                 val expanded = expandedState.contains(updatesItem.groupKey())
@@ -158,6 +163,7 @@ internal fun LazyListScope.mangaUpdatesUiItems(
                                 ),
                                 // FOX <--
                             )
+
                             else -> onClickUpdate(updatesItem)
                         }
                     },
@@ -169,6 +175,7 @@ internal fun LazyListScope.mangaUpdatesUiItems(
                     downloadProgressProvider = updatesItem.downloadProgressProvider,
                 )
             }
+
             is UpdatesUiModel.Item -> {
                 val updatesItem = item.item
                 // FOX -->
@@ -213,6 +220,7 @@ internal fun LazyListScope.mangaUpdatesUiItems(
                                     fromLongPress = false,
                                 ),
                             )
+
                             else -> onClickUpdate(updatesItem)
                         }
                     },

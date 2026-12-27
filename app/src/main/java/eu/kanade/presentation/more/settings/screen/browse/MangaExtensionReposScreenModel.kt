@@ -21,6 +21,8 @@ import mihon.domain.extensionrepo.model.ExtensionRepo
 import tachiyomi.core.common.preference.getAndSet
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.error_repo_exists
+import tachiyomi.i18n.invalid_repo_name
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -64,10 +66,13 @@ class MangaExtensionReposScreenModel(
         screenModelScope.launchIO {
             when (val result = createExtensionRepo.await(baseUrl)) {
                 CreateMangaExtensionRepo.Result.InvalidUrl -> _events.send(RepoEvent.InvalidUrl)
+
                 CreateMangaExtensionRepo.Result.RepoAlreadyExists -> _events.send(RepoEvent.RepoAlreadyExists)
+
                 is CreateMangaExtensionRepo.Result.DuplicateFingerprint -> {
                     showDialog(RepoDialog.Conflict(result.oldRepo, result.newRepo))
                 }
+
                 else -> {}
             }
         }

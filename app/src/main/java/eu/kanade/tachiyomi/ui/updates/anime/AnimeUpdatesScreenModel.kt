@@ -170,17 +170,21 @@ class AnimeUpdatesScreenModel(
                         downloadManager.startDownloads()
                     }
                 }
+
                 EpisodeDownloadAction.START_NOW -> {
                     val episodeId = items.singleOrNull()?.update?.episodeId ?: return@launch
                     startDownloadingNow(episodeId)
                 }
+
                 EpisodeDownloadAction.CANCEL -> {
                     val episodeId = items.singleOrNull()?.update?.episodeId ?: return@launch
                     cancelDownload(episodeId)
                 }
+
                 EpisodeDownloadAction.DELETE -> {
                     deleteEpisodes(items)
                 }
+
                 EpisodeDownloadAction.SHOW_QUALITIES -> {
                     val update = items.singleOrNull()?.update ?: return@launch
                     showQualitiesDialog(update)

@@ -1,17 +1,11 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="108.0"
-    android:viewportHeight="108.0">
-    <!-- FOX --> Fox silhouette for themed icons. -->
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- FOX --> White fox head from the Foxikku badge artwork. -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M35,36 L53,47 L37,53 Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M73,36 L55,47 L71,53 Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M35,46 Q54,39 73,46 Q78,60 67,69 Q54,76 41,69 Q30,60 35,46 Z" />
+        android:pathData="M 54.00,44.48 C 55.79,44.48 57.42,44.63 58.76,44.93 C 62.93,39.42 67.69,34.51 73.04,31.39 C 74.53,37.64 72.74,45.97 69.77,52.81 C 71.11,55.49 72.15,57.27 74.23,58.46 C 73.04,59.21 71.85,59.21 70.81,58.91 C 72.45,60.69 73.64,62.48 73.93,64.41 C 72.45,63.82 71.11,63.52 70.07,63.82 C 67.69,66.05 65.16,66.79 62.93,68.88 C 60.55,71.26 58.76,74.23 56.53,75.87 C 55.79,76.46 54.89,76.76 54.00,76.76 C 53.11,76.76 52.21,76.46 51.47,75.87 C 49.24,74.23 47.45,71.26 45.07,68.88 C 42.84,66.79 40.31,66.05 37.93,63.82 C 36.89,63.52 35.55,63.82 34.07,64.41 C 34.36,62.48 35.55,60.69 37.19,58.91 C 36.15,59.21 34.96,59.21 33.77,58.46 C 35.85,57.27 36.89,55.49 38.23,52.81 C 35.26,45.97 33.47,37.64 34.96,31.39 C 40.31,34.51 45.07,39.42 49.24,44.93 C 50.58,44.63 52.21,44.48 54.00,44.48 Z" />
     <!-- FOX <-->
 </vector>

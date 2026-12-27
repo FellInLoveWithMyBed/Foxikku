@@ -37,6 +37,20 @@ import tachiyomi.domain.items.chapter.model.Chapter
 import tachiyomi.domain.library.manga.LibraryManga
 import tachiyomi.domain.source.manga.service.MangaSourceManager
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.action_cancel
+import tachiyomi.i18n.action_download
+import tachiyomi.i18n.action_mark_as_read
+import tachiyomi.i18n.action_show_errors
+import tachiyomi.i18n.action_view_chapters
+import tachiyomi.i18n.app_name
+import tachiyomi.i18n.label_warning
+import tachiyomi.i18n.notification_chapters_multiple
+import tachiyomi.i18n.notification_chapters_single
+import tachiyomi.i18n.notification_chapters_single_and_more
+import tachiyomi.i18n.notification_new_chapters
+import tachiyomi.i18n.notification_size_warning
+import tachiyomi.i18n.notification_update_error
+import tachiyomi.i18n.notification_updating_progress
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.math.RoundingMode
@@ -164,7 +178,7 @@ class MangaLibraryUpdateNotifier(
         ) {
             setContentTitle(context.stringResource(MR.strings.notification_update_error, failed))
             setContentText(context.stringResource(MR.strings.action_show_errors))
-            setSmallIcon(R.drawable.ic_ani)
+            setSmallIcon(R.drawable.ic_foxikku_status)
 
             setContentIntent(NotificationReceiver.openErrorLogPendingActivity(context, uri))
         }
@@ -204,7 +218,7 @@ class MangaLibraryUpdateNotifier(
                 }
             }
 
-            setSmallIcon(R.drawable.ic_ani)
+            setSmallIcon(R.drawable.ic_foxikku_status)
             setLargeIcon(notificationBitmap)
 
             setGroup(Notifications.GROUP_NEW_CHAPTERS)
@@ -239,7 +253,7 @@ class MangaLibraryUpdateNotifier(
             val description = getNewChaptersDescription(chapters)
             setContentText(description)
 
-            setSmallIcon(R.drawable.ic_ani)
+            setSmallIcon(R.drawable.ic_foxikku_status)
 
             // FOX -->
             // Show the cover as a big picture, like Anikku does.
@@ -346,6 +360,7 @@ class MangaLibraryUpdateNotifier(
                     chapters.size,
                 )
             }
+
             // Only 1 chapter has a parsed chapter number
             1 -> {
                 val remaining = chapters.size - displayableChapterNumbers.size
@@ -364,6 +379,7 @@ class MangaLibraryUpdateNotifier(
                     )
                 }
             }
+
             // Everything else (i.e. multiple parsed chapter numbers)
             else -> {
                 val shouldTruncate = displayableChapterNumbers.size > NOTIF_MAX_CHAPTERS

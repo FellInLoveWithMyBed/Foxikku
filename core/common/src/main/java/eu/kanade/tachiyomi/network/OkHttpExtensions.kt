@@ -131,11 +131,13 @@ fun OkHttpClient.newCachelessCallWithProgress(request: Request, listener: Progre
     return progressClient.newCall(request)
 }
 
-context(json: Json) inline fun <reified T> Response.parseAs(): T {
+context(json: Json)
+inline fun <reified T> Response.parseAs(): T {
     return decodeFromJsonResponse(serializer(), this)
 }
 
-context(json: Json) fun <T> decodeFromJsonResponse(
+context(json: Json)
+fun <T> decodeFromJsonResponse(
     deserializer: DeserializationStrategy<T>,
     response: Response,
 ): T {

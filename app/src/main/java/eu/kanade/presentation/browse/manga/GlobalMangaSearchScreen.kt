@@ -140,6 +140,7 @@ internal fun GlobalSearchContent(
                         MangaSearchItemResult.Loading -> {
                             GlobalSearchLoadingResultItem()
                         }
+
                         is MangaSearchItemResult.Success -> {
                             GlobalMangaSearchCardRow(
                                 titles = result.result,
@@ -149,6 +150,7 @@ internal fun GlobalSearchContent(
                                 selectionIds = selectionIds,
                             )
                         }
+
                         is MangaSearchItemResult.Error -> {
                             GlobalSearchErrorResultItem(message = result.throwable.message)
                         }

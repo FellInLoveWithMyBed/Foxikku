@@ -20,7 +20,21 @@ import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.coroutines.delay
 import mihon.domain.extensionrepo.model.ExtensionRepo
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.action_add
+import tachiyomi.i18n.action_add_repo
+import tachiyomi.i18n.action_cancel
+import tachiyomi.i18n.action_delete_repo
+import tachiyomi.i18n.action_ok
+import tachiyomi.i18n.action_replace_repo
+import tachiyomi.i18n.action_replace_repo_message
+import tachiyomi.i18n.action_replace_repo_title
+import tachiyomi.i18n.add_repo_confirmation
 import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.i18n.aniyomi.action_add_repo_message
+import tachiyomi.i18n.delete_repo_confirmation
+import tachiyomi.i18n.error_repo_exists
+import tachiyomi.i18n.information_required_plain
+import tachiyomi.i18n.label_add_repo_input
 import tachiyomi.presentation.core.i18n.stringResource
 import kotlin.time.Duration.Companion.seconds
 

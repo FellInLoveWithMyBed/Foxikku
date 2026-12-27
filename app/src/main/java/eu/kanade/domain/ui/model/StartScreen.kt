@@ -9,6 +9,11 @@ import eu.kanade.tachiyomi.ui.library.manga.MangaLibraryTab
 import eu.kanade.tachiyomi.ui.updates.UpdatesTab
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.i18n.aniyomi.label_anime
+import tachiyomi.i18n.aniyomi.manga
+import tachiyomi.i18n.browse
+import tachiyomi.i18n.label_recent_manga
+import tachiyomi.i18n.label_recent_updates
 
 enum class StartScreen(val titleRes: StringResource, val tab: Tab) {
     ANIME(AYMR.strings.label_anime, AnimeLibraryTab),

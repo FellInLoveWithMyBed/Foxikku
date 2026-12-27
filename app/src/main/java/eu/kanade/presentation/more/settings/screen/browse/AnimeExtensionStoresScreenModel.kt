@@ -43,6 +43,7 @@ class AnimeExtensionStoresScreenModel(
                             AnimeExtensionStoreScreenState.Loading -> AnimeExtensionStoreScreenState.Success(
                                 stores = stores,
                             )
+
                             is AnimeExtensionStoreScreenState.Success -> it.copy(stores = stores)
                         }
                     }
@@ -79,10 +80,12 @@ class AnimeExtensionStoresScreenModel(
                                     processing = false,
                                     errorMessage = throwable.message ?: "unknown error",
                                 )
+
                                 is AnimeExtensionStoreDialog.Confirm -> it.dialog.copy(
                                     processing = false,
                                     errorMessage = throwable.message ?: "unknown error",
                                 )
+
                                 else -> it.dialog
                             },
                         )

@@ -15,6 +15,18 @@ import eu.kanade.tachiyomi.util.system.notify
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.storage.displayablePath
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.action_cancel
+import tachiyomi.i18n.action_share
+import tachiyomi.i18n.action_show_errors
+import tachiyomi.i18n.backup_created
+import tachiyomi.i18n.creating_backup
+import tachiyomi.i18n.creating_backup_error
+import tachiyomi.i18n.library_sync_complete
+import tachiyomi.i18n.restore_completed
+import tachiyomi.i18n.restore_duration
+import tachiyomi.i18n.restoring_backup
+import tachiyomi.i18n.restoring_backup_error
+import tachiyomi.i18n.syncing_library
 import uy.kohesive.injekt.injectLazy
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -27,7 +39,7 @@ class BackupNotifier(private val context: Context) {
         Notifications.CHANNEL_BACKUP_RESTORE_PROGRESS,
     ) {
         setLargeIcon(BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher))
-        setSmallIcon(R.drawable.ic_ani)
+        setSmallIcon(R.drawable.ic_foxikku_status)
         setAutoCancel(false)
         setOngoing(true)
         setOnlyAlertOnce(true)
@@ -37,7 +49,7 @@ class BackupNotifier(private val context: Context) {
         Notifications.CHANNEL_BACKUP_RESTORE_COMPLETE,
     ) {
         setLargeIcon(BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher))
-        setSmallIcon(R.drawable.ic_ani)
+        setSmallIcon(R.drawable.ic_foxikku_status)
         setAutoCancel(false)
     }
 

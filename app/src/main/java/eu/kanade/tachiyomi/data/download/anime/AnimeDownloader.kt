@@ -65,6 +65,9 @@ import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.i18n.aniyomi.download_insufficient_space
+import tachiyomi.i18n.aniyomi.download_queue_size_warning
+import tachiyomi.i18n.aniyomi.video_list_empty_error
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
@@ -432,6 +435,7 @@ class AnimeDownloader(
             // If the video is already downloaded, do nothing. Otherwise download from network
             val file = when {
                 videoFile != null -> videoFile
+
                 else -> {
                     notifier.onProgressChange(download)
 
@@ -750,6 +754,7 @@ class AnimeDownloader(
                             putExtra("extra_headers", bundle)
                         }
                     }
+
                     // ADM
                     pkgName.startsWith("com.dv.adm") -> {
                         val headers = (video.headers ?: source.headers).toList()

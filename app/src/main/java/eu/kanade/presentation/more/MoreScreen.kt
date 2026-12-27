@@ -25,6 +25,20 @@ import eu.kanade.tachiyomi.core.common.Constants
 import eu.kanade.tachiyomi.ui.more.DownloadQueueState
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.i18n.aniyomi.general_categories
+import tachiyomi.i18n.aniyomi.label_player_settings
+import tachiyomi.i18n.aniyomi.pref_incognito_mode_summary
+import tachiyomi.i18n.download_queue_summary
+import tachiyomi.i18n.downloaded_only_summary
+import tachiyomi.i18n.label_data_storage
+import tachiyomi.i18n.label_download_queue
+import tachiyomi.i18n.label_downloaded_only
+import tachiyomi.i18n.label_help
+import tachiyomi.i18n.label_settings
+import tachiyomi.i18n.label_stats
+import tachiyomi.i18n.paused
+import tachiyomi.i18n.pref_category_about
+import tachiyomi.i18n.pref_incognito_mode
 import tachiyomi.presentation.core.components.ScrollbarLazyColumn
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.pluralStringResource
@@ -92,6 +106,7 @@ fun MoreScreen(
                     title = stringResource(MR.strings.label_download_queue),
                     subtitle = when (downloadQueueState) {
                         DownloadQueueState.Stopped -> null
+
                         is DownloadQueueState.Paused -> {
                             val pending = downloadQueueState.pending
                             if (pending == 0) {

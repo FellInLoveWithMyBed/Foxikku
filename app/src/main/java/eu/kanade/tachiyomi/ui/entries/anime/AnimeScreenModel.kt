@@ -105,7 +105,19 @@ import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import tachiyomi.domain.track.anime.interactor.GetAnimeTracks
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.action_add
+import tachiyomi.i18n.action_delete
+import tachiyomi.i18n.action_ok
 import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.i18n.aniyomi.confirm_tracker_update_anime
+import tachiyomi.i18n.aniyomi.delete_downloads_for_anime
+import tachiyomi.i18n.aniyomi.episode_settings_updated
+import tachiyomi.i18n.aniyomi.no_episodes_error
+import tachiyomi.i18n.aniyomi.no_seasons_error
+import tachiyomi.i18n.aniyomi.season_settings_updated
+import tachiyomi.i18n.aniyomi.snack_add_to_anime_library
+import tachiyomi.i18n.aniyomi.trackers_updated_summary_anime
+import tachiyomi.i18n.track_error
 import tachiyomi.source.local.entries.anime.isLocal
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -327,6 +339,7 @@ class AnimeScreenModel(
                             downloadNewEpisodes(update.newEpisodes)
                         }
                     }
+
                     FetchType.Seasons -> {
                         val update = updateAnimeFromRemote.awaitSeasonsUpdate(
                             source = state.source,
@@ -350,9 +363,11 @@ class AnimeScreenModel(
                 is NoEpisodesException -> {
                     context.stringResource(AYMR.strings.no_episodes_error)
                 }
+
                 is NoSeasonsException -> {
                     context.stringResource(AYMR.strings.no_seasons_error)
                 }
+
                 else -> {
                     logcat(LogPriority.ERROR, e)
                     with(context) { e.formattedMessage }
@@ -722,20 +737,25 @@ class AnimeScreenModel(
             LibraryPreferences.EpisodeSwipeAction.ToggleSeen -> {
                 markEpisodesSeen(listOf(episode), !episode.seen)
             }
+
             LibraryPreferences.EpisodeSwipeAction.ToggleBookmark -> {
                 bookmarkEpisodes(listOf(episode), !episode.bookmark)
             }
+
             LibraryPreferences.EpisodeSwipeAction.ToggleFillermark -> {
                 fillermarkEpisodes(listOf(episode), !episode.fillermark)
             }
+
             LibraryPreferences.EpisodeSwipeAction.Download -> {
                 val downloadAction: EpisodeDownloadAction = when (episodeItem.downloadState) {
                     AnimeDownload.State.ERROR,
                     AnimeDownload.State.NOT_DOWNLOADED,
                     -> EpisodeDownloadAction.START_NOW
+
                     AnimeDownload.State.QUEUE,
                     AnimeDownload.State.DOWNLOADING,
                     -> EpisodeDownloadAction.CANCEL
+
                     AnimeDownload.State.DOWNLOADED -> EpisodeDownloadAction.DELETE
                 }
                 runEpisodeDownloadActions(
@@ -743,6 +763,7 @@ class AnimeScreenModel(
                     action = downloadAction,
                 )
             }
+
             LibraryPreferences.EpisodeSwipeAction.Disabled -> throw IllegalStateException()
         }
     }
@@ -814,17 +835,21 @@ class AnimeScreenModel(
                     downloadManager.startDownloads()
                 }
             }
+
             EpisodeDownloadAction.START_NOW -> {
                 val episode = items.singleOrNull()?.episode ?: return
                 startDownload(listOf(episode), true)
             }
+
             EpisodeDownloadAction.CANCEL -> {
                 val episodeId = items.singleOrNull()?.id ?: return
                 cancelDownload(episodeId)
             }
+
             EpisodeDownloadAction.DELETE -> {
                 deleteEpisodes(items.map { it.episode })
             }
+
             EpisodeDownloadAction.SHOW_QUALITIES -> {
                 val episode = items.singleOrNull()?.episode ?: return
                 showQualitiesDialog(episode)
@@ -838,7 +863,6 @@ class AnimeScreenModel(
             DownloadAction.NEXT_5_ITEMS -> getUnseenEpisodesSorted().take(5)
             DownloadAction.NEXT_10_ITEMS -> getUnseenEpisodesSorted().take(10)
             DownloadAction.NEXT_25_ITEMS -> getUnseenEpisodesSorted().take(25)
-
             DownloadAction.UNVIEWED_ITEMS -> getUnseenEpisodes()
         }
         if (episodesToDownload.isNotEmpty()) {

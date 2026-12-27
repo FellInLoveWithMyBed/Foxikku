@@ -21,6 +21,8 @@ import eu.kanade.tachiyomi.animesource.model.AnimeFilter
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.action_filter
+import tachiyomi.i18n.action_reset
 import tachiyomi.presentation.core.components.CheckboxItem
 import tachiyomi.presentation.core.components.CollapsibleBox
 import tachiyomi.presentation.core.components.HeadingItem
@@ -82,9 +84,11 @@ private fun FilterItem(filter: AnimeFilter<*>, onUpdate: () -> Unit) {
         is AnimeFilter.Header -> {
             HeadingItem(filter.name)
         }
+
         is AnimeFilter.Separator -> {
             HorizontalDivider()
         }
+
         is AnimeFilter.CheckBox -> {
             CheckboxItem(
                 label = filter.name,
@@ -94,6 +98,7 @@ private fun FilterItem(filter: AnimeFilter<*>, onUpdate: () -> Unit) {
                 onUpdate()
             }
         }
+
         is AnimeFilter.TriState -> {
             TriStateItem(
                 label = filter.name,
@@ -103,6 +108,7 @@ private fun FilterItem(filter: AnimeFilter<*>, onUpdate: () -> Unit) {
                 onUpdate()
             }
         }
+
         is AnimeFilter.Text -> {
             TextItem(
                 label = filter.name,
@@ -112,6 +118,7 @@ private fun FilterItem(filter: AnimeFilter<*>, onUpdate: () -> Unit) {
                 onUpdate()
             }
         }
+
         is AnimeFilter.Select<*> -> {
             SelectItem(
                 label = filter.name,
@@ -123,6 +130,7 @@ private fun FilterItem(filter: AnimeFilter<*>, onUpdate: () -> Unit) {
                 },
             )
         }
+
         is AnimeFilter.Sort -> {
             CollapsibleBox(
                 heading = filter.name,
@@ -149,6 +157,7 @@ private fun FilterItem(filter: AnimeFilter<*>, onUpdate: () -> Unit) {
                 }
             }
         }
+
         is AnimeFilter.Group<*> -> {
             CollapsibleBox(
                 heading = filter.name,

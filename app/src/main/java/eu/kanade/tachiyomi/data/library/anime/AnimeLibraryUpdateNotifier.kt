@@ -37,7 +37,21 @@ import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.domain.library.anime.LibraryAnime
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.action_cancel
+import tachiyomi.i18n.action_download
+import tachiyomi.i18n.action_show_errors
 import tachiyomi.i18n.aniyomi.AYMR
+import tachiyomi.i18n.aniyomi.action_mark_as_seen
+import tachiyomi.i18n.aniyomi.action_view_episodes
+import tachiyomi.i18n.aniyomi.notification_episodes_multiple
+import tachiyomi.i18n.aniyomi.notification_episodes_single
+import tachiyomi.i18n.aniyomi.notification_episodes_single_and_more
+import tachiyomi.i18n.aniyomi.notification_new_episodes
+import tachiyomi.i18n.app_name
+import tachiyomi.i18n.label_warning
+import tachiyomi.i18n.notification_size_warning
+import tachiyomi.i18n.notification_update_error
+import tachiyomi.i18n.notification_updating_progress
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.math.RoundingMode
@@ -182,7 +196,7 @@ class AnimeLibraryUpdateNotifier(
         ) {
             setContentTitle(context.stringResource(MR.strings.notification_update_error, failed))
             setContentText(context.stringResource(MR.strings.action_show_errors))
-            setSmallIcon(R.drawable.ic_ani)
+            setSmallIcon(R.drawable.ic_foxikku_status)
 
             setContentIntent(NotificationReceiver.openErrorLogPendingActivity(context, uri))
         }
@@ -222,7 +236,7 @@ class AnimeLibraryUpdateNotifier(
                 }
             }
 
-            setSmallIcon(R.drawable.ic_ani)
+            setSmallIcon(R.drawable.ic_foxikku_status)
             setLargeIcon(notificationBitmap)
 
             setGroup(Notifications.GROUP_NEW_EPISODES)
@@ -257,7 +271,7 @@ class AnimeLibraryUpdateNotifier(
             val description = getNewEpisodesDescription(episodes)
             setContentText(description)
 
-            setSmallIcon(R.drawable.ic_ani)
+            setSmallIcon(R.drawable.ic_foxikku_status)
 
             // FOX -->
             // Show the cover as a big picture, like Anikku does.
@@ -360,6 +374,7 @@ class AnimeLibraryUpdateNotifier(
                     episodes.size,
                 )
             }
+
             // Only 1 episode has a parsed episode number
             1 -> {
                 val remaining = episodes.size - displayableEpisodeNumbers.size
@@ -378,6 +393,7 @@ class AnimeLibraryUpdateNotifier(
                     )
                 }
             }
+
             // Everything else (i.e. multiple parsed episode numbers)
             else -> {
                 val shouldTruncate = displayableEpisodeNumbers.size > NOTIF_MAX_EPISODES

@@ -1,5 +1,9 @@
 -dontobfuscate
 
+# FOX --> Shizuku 13.1.5 made newProcess private; the extension installers call it by reflection.
+-keepclassmembers class rikka.shizuku.Shizuku { *** newProcess(...); }
+# FOX <--
+
 -keep,allowoptimization class eu.kanade.**
 -keep,allowoptimization class tachiyomi.**
 -keep,allowoptimization class mihon.**
@@ -81,3 +85,13 @@
 
 # XmlUtil
 -keep public enum nl.adaptivity.xmlutil.EventType { *; }
+
+# FOX --> moved from source-api/consumer-proguard.pro (the AGP 9 KMP library plugin has no consumerProguardFiles)
+-keep class eu.kanade.tachiyomi.source.model.** { public protected *; }
+-keep class eu.kanade.tachiyomi.source.online.** { public protected *; }
+-keep class eu.kanade.tachiyomi.source.** extends eu.kanade.tachiyomi.source.MangaSource { public protected *; }
+-keep class eu.kanade.tachiyomi.animesource.model.** { public protected *; }
+-keep class eu.kanade.tachiyomi.animesource.online.** { public protected *; }
+-keep class eu.kanade.tachiyomi.animesource.** extends eu.kanade.tachiyomi.animesource.AnimeSource { public protected *; }
+-keep,allowoptimization class eu.kanade.tachiyomi.util.JsoupExtensionsKt { public protected *; }
+# FOX <--

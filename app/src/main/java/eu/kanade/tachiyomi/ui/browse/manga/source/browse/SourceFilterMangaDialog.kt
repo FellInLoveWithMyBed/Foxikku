@@ -20,6 +20,8 @@ import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.action_filter
+import tachiyomi.i18n.action_reset
 import tachiyomi.presentation.core.components.CheckboxItem
 import tachiyomi.presentation.core.components.CollapsibleBox
 import tachiyomi.presentation.core.components.HeadingItem
@@ -82,9 +84,11 @@ private fun FilterItem(filter: Filter<*>, onUpdate: () -> Unit) {
         is Filter.Header -> {
             HeadingItem(filter.name)
         }
+
         is Filter.Separator -> {
             HorizontalDivider()
         }
+
         is Filter.CheckBox -> {
             CheckboxItem(
                 label = filter.name,
@@ -94,6 +98,7 @@ private fun FilterItem(filter: Filter<*>, onUpdate: () -> Unit) {
                 onUpdate()
             }
         }
+
         is Filter.TriState -> {
             TriStateItem(
                 label = filter.name,
@@ -103,6 +108,7 @@ private fun FilterItem(filter: Filter<*>, onUpdate: () -> Unit) {
                 onUpdate()
             }
         }
+
         is Filter.Text -> {
             TextItem(
                 label = filter.name,
@@ -112,6 +118,7 @@ private fun FilterItem(filter: Filter<*>, onUpdate: () -> Unit) {
                 onUpdate()
             }
         }
+
         is Filter.Select<*> -> {
             SelectItem(
                 label = filter.name,
@@ -123,6 +130,7 @@ private fun FilterItem(filter: Filter<*>, onUpdate: () -> Unit) {
                 },
             )
         }
+
         is Filter.Sort -> {
             CollapsibleBox(
                 heading = filter.name,
@@ -149,6 +157,7 @@ private fun FilterItem(filter: Filter<*>, onUpdate: () -> Unit) {
                 }
             }
         }
+
         is Filter.Group<*> -> {
             CollapsibleBox(
                 heading = filter.name,

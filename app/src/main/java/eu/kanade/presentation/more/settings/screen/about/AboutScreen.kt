@@ -45,6 +45,16 @@ import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.release.interactor.GetApplicationRelease
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.check_for_updates
+import tachiyomi.i18n.help_translate
+import tachiyomi.i18n.licenses
+import tachiyomi.i18n.pref_category_about
+import tachiyomi.i18n.privacy_policy
+import tachiyomi.i18n.update_check_eol
+import tachiyomi.i18n.update_check_no_new_updates
+import tachiyomi.i18n.version
+import tachiyomi.i18n.website
+import tachiyomi.i18n.whats_new
 import tachiyomi.presentation.core.components.LinkIcon
 import tachiyomi.presentation.core.components.ScrollbarLazyColumn
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -219,12 +229,15 @@ object AboutScreen : Screen() {
                     is GetApplicationRelease.Result.NewUpdate -> {
                         onAvailableUpdate(result)
                     }
+
                     is GetApplicationRelease.Result.NoNewUpdate -> {
                         context.toast(MR.strings.update_check_no_new_updates)
                     }
+
                     is GetApplicationRelease.Result.OsTooOld -> {
                         context.toast(MR.strings.update_check_eol)
                     }
+
                     else -> {}
                 }
             } catch (e: Exception) {
@@ -247,6 +260,7 @@ object AboutScreen : Screen() {
                     }
                 }
             }
+
             isPreviewBuildType -> {
                 "Preview r${BuildConfig.COMMIT_COUNT}".let {
                     if (withBuildDate) {
@@ -256,6 +270,7 @@ object AboutScreen : Screen() {
                     }
                 }
             }
+
             else -> {
                 "Stable ${BuildConfig.VERSION_NAME}".let {
                     if (withBuildDate) {

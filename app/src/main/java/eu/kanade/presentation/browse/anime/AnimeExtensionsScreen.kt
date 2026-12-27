@@ -62,6 +62,25 @@ import eu.kanade.tachiyomi.util.system.LocaleHelper
 import eu.kanade.tachiyomi.util.system.launchRequestPackageInstallsPermission
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.action_cancel
+import tachiyomi.i18n.action_open_in_web_view
+import tachiyomi.i18n.action_retry
+import tachiyomi.i18n.action_settings
+import tachiyomi.i18n.empty_screen
+import tachiyomi.i18n.ext_downloading
+import tachiyomi.i18n.ext_install
+import tachiyomi.i18n.ext_installing
+import tachiyomi.i18n.ext_nsfw_short
+import tachiyomi.i18n.ext_obsolete
+import tachiyomi.i18n.ext_pending
+import tachiyomi.i18n.ext_permission_install_apps_warning
+import tachiyomi.i18n.ext_trust
+import tachiyomi.i18n.ext_untrusted
+import tachiyomi.i18n.ext_update
+import tachiyomi.i18n.ext_update_all
+import tachiyomi.i18n.ext_updates_pending
+import tachiyomi.i18n.extensionStores
+import tachiyomi.i18n.no_results_found
 import tachiyomi.presentation.core.components.FastScrollLazyColumn
 import tachiyomi.presentation.core.components.material.PullRefresh
 import tachiyomi.presentation.core.components.material.padding
@@ -100,6 +119,7 @@ fun AnimeExtensionScreen(
     ) {
         when {
             state.isLoading -> LoadingScreen(Modifier.padding(contentPadding))
+
             state.isEmpty -> {
                 val msg = if (!searchQuery.isNullOrEmpty()) {
                     MR.strings.no_results_found
@@ -118,6 +138,7 @@ fun AnimeExtensionScreen(
                     ),
                 )
             }
+
             else -> {
                 AnimeExtensionContent(
                     state = state,
@@ -197,6 +218,7 @@ private fun AnimeExtensionContent(
                             action = action,
                         )
                     }
+
                     is AnimeExtensionUiModel.Header.Text -> {
                         ExtensionHeader(
                             text = header.text,
@@ -223,7 +245,9 @@ private fun AnimeExtensionContent(
                     onClickItem = {
                         when (it) {
                             is AnimeExtension.Available -> onInstallExtension(it)
+
                             is AnimeExtension.Installed -> onOpenExtension(it)
+
                             is AnimeExtension.Untrusted -> {
                                 trustState = it
                             }
@@ -241,6 +265,7 @@ private fun AnimeExtensionContent(
                     onClickItemAction = {
                         when (it) {
                             is AnimeExtension.Available -> onInstallExtension(it)
+
                             is AnimeExtension.Installed -> {
                                 if (it.hasUpdate) {
                                     onUpdateExtension(it)
@@ -453,6 +478,7 @@ private fun AnimeExtensionItemActions(
                     )
                 }
             }
+
             installStep == InstallStep.Error -> {
                 IconButton(onClick = { onClickItemAction(extension) }) {
                     Icon(
@@ -461,6 +487,7 @@ private fun AnimeExtensionItemActions(
                     )
                 }
             }
+
             installStep == InstallStep.Idle -> {
                 when (extension) {
                     is AnimeExtension.Installed -> {
@@ -480,6 +507,7 @@ private fun AnimeExtensionItemActions(
                             }
                         }
                     }
+
                     is AnimeExtension.Untrusted -> {
                         IconButton(onClick = { onClickItemAction(extension) }) {
                             Icon(
@@ -488,6 +516,7 @@ private fun AnimeExtensionItemActions(
                             )
                         }
                     }
+
                     is AnimeExtension.Available -> {
                         if (extension.sources.isNotEmpty()) {
                             IconButton(

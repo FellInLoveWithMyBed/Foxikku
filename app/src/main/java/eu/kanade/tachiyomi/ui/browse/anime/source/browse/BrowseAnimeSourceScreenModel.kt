@@ -289,6 +289,7 @@ class BrowseAnimeSourceScreenModel(
 
                     changeAnimeFavorite(anime)
                 }
+
                 // Automatic 'Default' or no categories
                 defaultCategoryId == 0 || categories.isEmpty() -> {
                     moveAnimeToCategories(anime)

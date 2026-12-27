@@ -18,6 +18,7 @@ import logcat.LogPriority
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.ext_install_service_notif
 
 class MangaExtensionInstallService : Service() {
 
@@ -25,7 +26,7 @@ class MangaExtensionInstallService : Service() {
 
     override fun onCreate() {
         val notification = notificationBuilder(Notifications.CHANNEL_EXTENSIONS_UPDATE) {
-            setSmallIcon(R.drawable.ic_ani)
+            setSmallIcon(R.drawable.ic_foxikku_status)
             setAutoCancel(false)
             setOngoing(true)
             setShowWhen(false)
@@ -51,7 +52,9 @@ class MangaExtensionInstallService : Service() {
                 BasePreferences.ExtensionInstaller.PACKAGEINSTALLER -> PackageInstallerInstallerManga(
                     this,
                 )
+
                 BasePreferences.ExtensionInstaller.SHIZUKU -> ShizukuInstallerManga(this)
+
                 else -> {
                     logcat(LogPriority.ERROR) { "Not implemented for installer $installerUsed" }
                     stopSelf()
