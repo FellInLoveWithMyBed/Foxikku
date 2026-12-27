@@ -1,0 +1,6 @@
+import kotlinx.serialization.json.JsonObject;
+
+-- FOX --> store the hidden per-source chapter metadata (Komikku 46.sqm).
+-- Extensions built for extensions-lib 1.6 keep the chapter id here and fail without it.
+ALTER TABLE chapters ADD COLUMN memo BLOB AS JsonObject NOT NULL DEFAULT (CAST('{}' AS BLOB));
+-- FOX <--

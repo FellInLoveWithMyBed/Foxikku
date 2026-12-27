@@ -1,5 +1,10 @@
 package tachiyomi.domain.items.chapter.model
 
+// FOX -->
+import kotlinx.serialization.json.JsonObject
+import mihon.core.common.extensions.EMPTY
+// FOX <--
+
 data class Chapter(
     val id: Long,
     val mangaId: Long,
@@ -15,6 +20,9 @@ data class Chapter(
     val scanlator: String?,
     val lastModifiedAt: Long,
     val version: Long,
+    // FOX -->
+    val memo: JsonObject,
+    // FOX <--
 ) {
     val isRecognizedNumber: Boolean
         get() = chapterNumber >= 0f
@@ -45,6 +53,9 @@ data class Chapter(
             scanlator = null,
             lastModifiedAt = 0,
             version = 1,
+            // FOX -->
+            memo = JsonObject.EMPTY,
+            // FOX <--
         )
     }
 }

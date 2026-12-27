@@ -30,6 +30,9 @@ class ChapterRepositoryImpl(
                         chapter.dateFetch,
                         chapter.dateUpload,
                         chapter.version,
+                        // FOX -->
+                        chapter.memo,
+                        // FOX <--
                     )
                     val lastInsertId = chaptersQueries.selectLastInsertedRowId().executeAsOne()
                     chapter.copy(id = lastInsertId)
@@ -67,6 +70,9 @@ class ChapterRepositoryImpl(
                     chapterId = chapterUpdate.id,
                     version = chapterUpdate.version,
                     isSyncing = 0,
+                    // FOX -->
+                    memo = chapterUpdate.memo,
+                    // FOX <--
                 )
             }
         }
@@ -144,6 +150,9 @@ class ChapterRepositoryImpl(
         version: Long,
         @Suppress("UNUSED_PARAMETER")
         isSyncing: Long,
+        // FOX -->
+        memo: kotlinx.serialization.json.JsonObject,
+        // FOX <--
     ): Chapter = Chapter(
         id = id,
         mangaId = mangaId,
@@ -159,5 +168,8 @@ class ChapterRepositoryImpl(
         scanlator = scanlator,
         lastModifiedAt = lastModifiedAt,
         version = version,
+        // FOX -->
+        memo = memo,
+        // FOX <--
     )
 }

@@ -47,5 +47,8 @@ fun Chapter.toDomainChapter(): DomainChapter? {
         scanlator = scanlator,
         lastModifiedAt = last_modified,
         version = version,
+        // FOX -->
+        memo = memo,
+        // FOX <--
     )
 }

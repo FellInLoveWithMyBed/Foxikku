@@ -204,6 +204,9 @@ class MangaRestorer(
                     chapter.dateFetch,
                     chapter.dateUpload,
                     chapter.version,
+                    // FOX -->
+                    chapter.memo,
+                    // FOX <--
                 )
             }
         }
@@ -227,6 +230,9 @@ class MangaRestorer(
                     chapterId = chapter.id,
                     version = chapter.version,
                     isSyncing = 0,
+                    // FOX -->
+                    memo = null,
+                    // FOX <--
                 )
             }
         }

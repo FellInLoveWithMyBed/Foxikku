@@ -133,6 +133,9 @@ class SyncChaptersWithSource(
                         chapterNumber = chapter.chapterNumber,
                         scanlator = chapter.scanlator,
                         sourceOrder = chapter.sourceOrder,
+                        // FOX --> keep the fresh source metadata, extensions need it for pages.
+                        memo = chapter.memo,
+                        // FOX <--
                     )
                     if (chapter.dateUpload != 0L) {
                         toChangeChapter = toChangeChapter.copy(dateUpload = chapter.dateUpload)

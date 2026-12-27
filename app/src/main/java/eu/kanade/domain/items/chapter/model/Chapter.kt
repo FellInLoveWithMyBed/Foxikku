@@ -13,6 +13,9 @@ fun Chapter.toSChapter(): SChapter {
         it.date_upload = dateUpload
         it.chapter_number = chapterNumber.toFloat()
         it.scanlator = scanlator
+        // FOX -->
+        it.memo = memo
+        // FOX <--
     }
 }
 
@@ -23,6 +26,9 @@ fun Chapter.copyFromSChapter(sChapter: SChapter): Chapter {
         dateUpload = sChapter.date_upload,
         chapterNumber = sChapter.chapter_number.toDouble(),
         scanlator = sChapter.scanlator?.ifBlank { null }?.trim(),
+        // FOX -->
+        memo = sChapter.memo,
+        // FOX <--
     )
 }
 
@@ -39,4 +45,7 @@ fun Chapter.toDbChapter(): DbChapter = ChapterImpl().also {
     it.date_upload = dateUpload
     it.chapter_number = chapterNumber.toFloat()
     it.source_order = sourceOrder.toInt()
+    // FOX -->
+    it.memo = memo
+    // FOX <--
 }

@@ -57,6 +57,9 @@ val backupChapterMapper = {
         lastModifiedAt: Long,
         version: Long,
         _: Long,
+        // FOX --> chapters.memo
+        _: kotlinx.serialization.json.JsonObject,
+        // FOX <--
     ->
     BackupChapter(
         url = url,

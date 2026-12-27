@@ -9,6 +9,9 @@ class ShouldUpdateDbChapter {
             dbChapter.name != sourceChapter.name ||
             dbChapter.dateUpload != sourceChapter.dateUpload ||
             dbChapter.chapterNumber != sourceChapter.chapterNumber ||
-            dbChapter.sourceOrder != sourceChapter.sourceOrder
+            dbChapter.sourceOrder != sourceChapter.sourceOrder ||
+            // FOX --> a changed memo means the source needs the chapter row updated.
+            dbChapter.memo != sourceChapter.memo
+            // FOX <--
     }
 }

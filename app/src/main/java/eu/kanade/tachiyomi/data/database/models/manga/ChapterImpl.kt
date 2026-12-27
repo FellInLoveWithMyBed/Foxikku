@@ -32,7 +32,7 @@ class ChapterImpl : Chapter {
     override var source_order: Int = 0
 
     // FOX --> extensions-lib 1.6 / Komikku: hidden per-source metadata.
-    // The database does not store it, so it is always empty here.
+    // The chapters table stores it (memo column).
     override var memo: JsonObject = JsonObject.EMPTY
     // FOX <--
 
