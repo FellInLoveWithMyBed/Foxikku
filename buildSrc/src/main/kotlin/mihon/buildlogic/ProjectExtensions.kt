@@ -89,6 +89,11 @@ internal fun Project.configureCompose(commonExtension: CommonExtension) {
 }
 
 internal fun Project.configureTest() {
+    // FOX --> Gradle 9 needs the JUnit Platform launcher on the test runtime classpath.
+    dependencies {
+        "testRuntimeOnly"(libs.junit.platform.launcher)
+    }
+
     tasks.withType<Test> {
         useJUnitPlatform()
         testLogging {
