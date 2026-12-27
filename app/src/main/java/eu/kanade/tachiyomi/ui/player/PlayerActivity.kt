@@ -57,7 +57,6 @@ import androidx.lifecycle.viewModelScope
 import androidx.media.AudioAttributesCompat
 import androidx.media.AudioFocusRequestCompat
 import androidx.media.AudioManagerCompat
-import aniyomi.core.common.torrent.TorrentPreferences
 import aniyomi.core.common.torrent.TorrentServerApi
 import aniyomi.core.common.torrent.TorrentServerUtils
 import com.hippo.unifile.UniFile
@@ -142,7 +141,6 @@ class PlayerActivity : BaseActivity() {
     private val storageManager: StorageManager = Injekt.get()
     private val torrentServerApi: TorrentServerApi = Injekt.get()
     private val torrentServerUtils: TorrentServerUtils = Injekt.get()
-    private val torrentPreferences: TorrentPreferences = Injekt.get()
 
     private var audioFocusRequest: AudioFocusRequestCompat? = null
     private var restoreAudioFocus: () -> Unit = {}
@@ -1141,18 +1139,23 @@ class PlayerActivity : BaseActivity() {
             "$option=\"$value\""
         }
 
-        if (torrentPreferences.torrServerEnable().get() &&
-            (
-                video.videoUrl.startsWith(torrentServerApi.hostUrl) ||
-                    video.videoUrl.startsWith("magnet") ||
-                    video.videoUrl.endsWith("torrent")
-                )
-        ) {
+        // FOX --> torrent links always go through the bundled torrent server, like Anikku
+        val isTorrentVideo = video.videoUrl.startsWith(torrentServerApi.hostUrl) ||
+            video.videoUrl.startsWith("magnet") ||
+            video.videoUrl.endsWith("torrent")
+        if (isTorrentVideo) {
             launchIO {
                 TorrentServerService.start()
-                torrentLinkHandler(video.videoUrl, video.videoTitle, videoOptions)
+                try {
+                    torrentLinkHandler(video.videoUrl, video.videoTitle, videoOptions)
+                } catch (e: Exception) {
+                    // Without a message the episode would keep loading forever
+                    logcat(LogPriority.ERROR, e) { "Failed to load torrent" }
+                    launchUI { toast(e.message ?: e.toString()) }
+                }
             }
         } else {
+            // FOX <--
             launchIO {
                 val httpSource = viewModel.currentSource.value as? AnimeHttpSource
                 var videoUrl: String = video.videoUrl

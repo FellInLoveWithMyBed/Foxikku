@@ -137,9 +137,11 @@ class AnimeScreen(
             navigateUp = navigator::pop,
             onEpisodeClicked = { episode, alt ->
                 scope.launchIO {
-                    if (screenModel.isTorrentEnabled() && successState.source.isSourceForTorrents()) {
+                    // FOX --> no enable check: the bundled torrent server always handles torrent sources
+                    if (successState.source.isSourceForTorrents()) {
                         TorrentServerService.start()
                     }
+                    // FOX <--
                     val extPlayer = screenModel.alwaysUseExternalPlayer != alt
                     openEpisode(context, episode, extPlayer)
                 }

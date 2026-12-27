@@ -36,7 +36,10 @@ fun AnimeSource.isLocalOrStub(): Boolean = isLocal() || this is StubAnimeSource
 
 fun AnimeSource?.isSourceForTorrents(): Boolean {
     if (this == null || this.isLocalOrStub()) return false
+    // FOX --> a missing extension is not a crash: treat it as a normal source, like Anikku
     val sourceUsed = Injekt.get<AnimeExtensionManager>().installedExtensionsFlow.value
-        .find { ext -> ext.sources.any { it.id == this.id } }!!
+        .find { ext -> ext.sources.any { it.id == this.id } }
+        ?: return false
+    // FOX <--
     return sourceUsed.isTorrent
 }

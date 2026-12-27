@@ -20,6 +20,8 @@ import eu.kanade.tachiyomi.util.system.notificationBuilder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import logcat.LogPriority
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
@@ -65,30 +67,41 @@ class TorrentServerService : Service() {
 
     private fun startServer() {
         serviceScope.launch {
-            if (api.echo() == "") {
-                if (networkPreferences.verboseLogging().get()) {
-                    TorrServer.registerLogCallback()
-                }
+            // FOX --> the native library exits the app when it is started while already running,
+            // so a start that comes during another one waits, then starts the server only once
+            serverMutex.withLock {
+                if (!isServerStarted && api.echo() == "") {
+                    if (networkPreferences.verboseLogging().get()) {
+                        TorrServer.registerLogCallback()
+                    }
 
-                val proxyMode = torrentPreferences.torrServerProxyMode().get()
-                val port = TorrServer.startServer(
-                    port = torrentPreferences.torrServerPort().get(),
-                    path = filesDir.absolutePath,
-                    proxyMode = proxyMode.value,
-                    proxyUrl = if (proxyMode == ProxyMode.None) "" else torrentPreferences.torrServerProxyUrl().get(),
-                )
-                if (port != -1) {
-                    api.setPort(port)
-                    wait(10)
-                    torrentServerUtils.setTrackersList()
+                    val proxyMode = torrentPreferences.torrServerProxyMode().get()
+                    val port = TorrServer.startServer(
+                        port = torrentPreferences.torrServerPort().get(),
+                        path = filesDir.absolutePath,
+                        proxyMode = proxyMode.value,
+                        proxyUrl = if (proxyMode == ProxyMode.None) "" else torrentPreferences.torrServerProxyUrl().get(),
+                    )
+                    if (port != -1) {
+                        api.setPort(port)
+                        isServerStarted = true
+                        wait(10)
+                        torrentServerUtils.setTrackersList()
+                    }
                 }
             }
+            // FOX <--
         }
     }
 
     private fun stopServer() {
         serviceScope.launch {
-            TorrServer.stopServer()
+            // FOX --> stop and start must not overlap
+            serverMutex.withLock {
+                TorrServer.stopServer()
+                isServerStarted = false
+            }
+            // FOX <--
             applicationContext.cancelNotification(Notifications.ID_TORRENT_SERVER)
             stopSelf()
         }
@@ -145,6 +158,11 @@ class TorrentServerService : Service() {
         const val ACTION_STOP = "stop_torrent_server"
         val applicationContext = Injekt.get<Application>()
         val api = Injekt.get<TorrentServerApi>()
+
+        // FOX --> process-wide, like the native server, which survives this service
+        private val serverMutex = Mutex()
+        private var isServerStarted = false
+        // FOX <--
 
         suspend fun start() {
             try {

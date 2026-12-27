@@ -1,35 +1,19 @@
 package eu.kanade.presentation.more.settings.screen.player
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.core.net.toUri
 import aniyomi.core.common.torrent.ProxyMode
 import aniyomi.core.common.torrent.TorrentPreferences
 import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.screen.SearchableSettings
-import eu.kanade.tachiyomi.data.torrent.service.TorrentServerService
 import kotlinx.collections.immutable.toPersistentMap
-import tachiyomi.i18n.MR
-import tachiyomi.i18n.action_ok
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.i18n.aniyomi.pref_player_torrents
-import tachiyomi.i18n.aniyomi.pref_player_torrents_enable
-import tachiyomi.i18n.aniyomi.pref_player_torrents_notice
-import tachiyomi.i18n.aniyomi.pref_player_torrents_notice_footer
-import tachiyomi.i18n.aniyomi.pref_player_torrents_notice_text
 import tachiyomi.i18n.aniyomi.pref_player_torrents_port
 import tachiyomi.i18n.aniyomi.pref_player_torrents_port_error
 import tachiyomi.i18n.aniyomi.pref_player_torrents_port_summary
@@ -44,7 +28,6 @@ import tachiyomi.i18n.aniyomi.pref_player_torrents_proxy_url_invalid_protocol
 import tachiyomi.i18n.aniyomi.pref_player_torrents_proxy_url_invalid_uri
 import tachiyomi.i18n.aniyomi.pref_player_torrents_trackers
 import tachiyomi.i18n.aniyomi.pref_player_torrents_trackers_reset
-import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
@@ -58,55 +41,18 @@ object PlayerSettingsTorrentScreen : SearchableSettings {
 
     @Composable
     override fun getPreferences(): List<Preference> {
-        var isDialogShown by rememberSaveable { mutableStateOf(false) }
-
         val torrentPreferences = remember { Injekt.get<TorrentPreferences>() }
 
-        val torrentEnablePref = torrentPreferences.torrServerEnable()
-        val torrentEnable by torrentEnablePref.collectAsState()
-        val shownNoticePref = torrentPreferences.torrServerShownNotice()
-        val shownNotice by shownNoticePref.collectAsState()
-
+        // FOX --> the bundled torrent server is always used, like Anikku, so the old on/off switch is gone
         val portPref = torrentPreferences.torrServerPort()
         val trackersPref = torrentPreferences.torrServerTrackers()
         val trackers by trackersPref.collectAsState()
         val proxyModePref = torrentPreferences.torrServerProxyMode()
         val proxyMode by proxyModePref.collectAsState()
         val proxyUrlPref = torrentPreferences.torrServerProxyUrl()
-
-        if (isDialogShown) {
-            AlertDialog(
-                onDismissRequest = { isDialogShown = false },
-                title = { Text(stringResource(AYMR.strings.pref_player_torrents_notice)) },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.medium)) {
-                        Text(stringResource(AYMR.strings.pref_player_torrents_notice_text))
-                        Text(stringResource(AYMR.strings.pref_player_torrents_notice_footer))
-                    }
-                },
-                confirmButton = {
-                    TextButton(onClick = { isDialogShown = false }) {
-                        Text(text = stringResource(MR.strings.action_ok))
-                    }
-                },
-            )
-        }
+        // FOX <--
 
         return listOf(
-            Preference.PreferenceItem.SwitchPreference(
-                preference = torrentEnablePref,
-                title = stringResource(AYMR.strings.pref_player_torrents_enable),
-                onValueChanged = {
-                    if (it && !shownNotice) {
-                        isDialogShown = true
-                        shownNoticePref.set(true)
-                    }
-                    if (!it) {
-                        TorrentServerService.stop()
-                    }
-                    true
-                },
-            ),
             Preference.PreferenceItem.EditTextInfoPreference(
                 preference = portPref,
                 dialogSubtitle = stringResource(AYMR.strings.pref_player_torrents_port_summary),
@@ -125,7 +71,6 @@ object PlayerSettingsTorrentScreen : SearchableSettings {
                     stringResource(AYMR.strings.pref_player_torrents_port_error)
                 },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                enabled = torrentEnable,
             ),
             Preference.PreferenceItem.MultiLineEditTextPreference(
                 preference = trackersPref,
@@ -137,16 +82,11 @@ object PlayerSettingsTorrentScreen : SearchableSettings {
                             postfix = if (trackers.lines().size > 2) "\n..." else "",
                         )
                 },
-                onValueChanged = {
-                    TorrentServerService.stop()
-                    true
-                },
-                enabled = torrentEnable,
             ),
             Preference.PreferenceItem.TextPreference(
                 title = stringResource(AYMR.strings.pref_player_torrents_trackers_reset),
-                enabled = remember(torrentEnable, trackersPref) {
-                    torrentEnable && trackersPref.get() != trackersPref.defaultValue()
+                enabled = remember(trackersPref) {
+                    trackersPref.get() != trackersPref.defaultValue()
                 },
                 onClick = {
                     trackersPref.delete()
@@ -164,7 +104,6 @@ object PlayerSettingsTorrentScreen : SearchableSettings {
                     stringResource(titleRes)
                 }.toPersistentMap(),
                 title = stringResource(AYMR.strings.pref_player_torrents_proxy_mode),
-                enabled = torrentEnable,
             ),
             Preference.PreferenceItem.EditTextInfoPreference(
                 preference = proxyUrlPref,
@@ -201,7 +140,7 @@ object PlayerSettingsTorrentScreen : SearchableSettings {
 
                     ""
                 },
-                enabled = torrentEnable && proxyMode != ProxyMode.None,
+                enabled = proxyMode != ProxyMode.None,
             ),
         )
     }
