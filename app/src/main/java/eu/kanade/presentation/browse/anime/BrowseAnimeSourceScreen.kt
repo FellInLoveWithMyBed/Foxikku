@@ -127,7 +127,9 @@ fun BrowseAnimeSourceContent(
     }
 
     when (displayMode) {
-        LibraryDisplayMode.ComfortableGrid -> {
+        // FOX --> panorama cover, ported from Komikku/Anikku
+        LibraryDisplayMode.ComfortableGrid, LibraryDisplayMode.ComfortableGridPanorama -> {
+        // FOX <--
             BrowseAnimeSourceComfortableGrid(
                 animeList = animeList,
                 columns = columns,

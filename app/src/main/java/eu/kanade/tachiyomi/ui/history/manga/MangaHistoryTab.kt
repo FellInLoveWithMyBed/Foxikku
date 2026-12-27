@@ -8,11 +8,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+// FOX --> panorama cover, ported from Komikku/Anikku
+import androidx.compose.runtime.remember
+// FOX <--
 import androidx.compose.runtime.rememberCoroutineScope
 import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+// FOX --> panorama cover, ported from Komikku/Anikku
+import eu.kanade.domain.ui.UiPreferences
+// FOX <--
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.TabContent
@@ -42,6 +48,11 @@ import tachiyomi.i18n.internal_error
 import tachiyomi.i18n.no_next_chapter
 import tachiyomi.i18n.pref_clear_history
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.collectAsState
+// FOX --> panorama cover, ported from Komikku/Anikku
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
+// FOX <--
 
 val resumeLastChapterReadEvent = Channel<Unit>()
 
@@ -56,6 +67,9 @@ fun Screen.mangaHistoryTab(
     val screenModel = rememberScreenModel { MangaHistoryScreenModel() }
     val state by screenModel.state.collectAsState()
     val searchQuery by screenModel.query.collectAsState()
+    // FOX --> panorama cover, ported from Komikku/Anikku
+    val usePanoramaCover by remember { Injekt.get<UiPreferences>().usePanoramaCoverAlways() }.collectAsState()
+    // FOX <--
 
     suspend fun openChapter(context: Context, chapter: Chapter?) {
         if (chapter != null) {
@@ -91,6 +105,9 @@ fun Screen.mangaHistoryTab(
                 onClickResume = screenModel::getNextChapterForManga,
                 onDialogChange = screenModel::setDialog,
                 onClickFavorite = screenModel::addFavorite,
+                // FOX --> panorama cover, ported from Komikku/Anikku
+                usePanoramaCover = usePanoramaCover,
+                // FOX <--
             )
 
             val onDismissRequest = { screenModel.setDialog(null) }

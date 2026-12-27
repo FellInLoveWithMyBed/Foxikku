@@ -25,6 +25,13 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableMap
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
+// FOX --> panorama cover, ported from Komikku/Anikku
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.pref_panorama_cover
+import tachiyomi.i18n.fox.pref_panorama_cover_flow
+import tachiyomi.i18n.fox.pref_panorama_cover_flow_summary
+import tachiyomi.i18n.fox.pref_panorama_cover_summary
+// FOX <--
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.i18n.aniyomi.pref_start_screen
 import tachiyomi.i18n.label_default
@@ -182,6 +189,18 @@ object SettingsAppearanceScreen : SearchableSettings {
                         formattedNow,
                     ),
                 ),
+                // FOX --> panorama cover, ported from Komikku/Anikku
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.usePanoramaCoverMangaInfo(),
+                    title = stringResource(FXMR.strings.pref_panorama_cover),
+                    subtitle = stringResource(FXMR.strings.pref_panorama_cover_summary),
+                ),
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = uiPreferences.usePanoramaCoverFlow(),
+                    title = stringResource(FXMR.strings.pref_panorama_cover_flow),
+                    subtitle = stringResource(FXMR.strings.pref_panorama_cover_flow_summary),
+                ),
+                // FOX <--
             ),
         )
     }

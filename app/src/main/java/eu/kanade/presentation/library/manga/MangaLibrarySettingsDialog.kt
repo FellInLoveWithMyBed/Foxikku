@@ -29,6 +29,10 @@ import tachiyomi.domain.library.manga.model.sort
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.i18n.MR
+// FOX --> panorama cover, ported from Komikku/Anikku
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.action_display_comfortable_grid_panorama
+// FOX <--
 import tachiyomi.i18n.action_display
 import tachiyomi.i18n.action_display_comfortable_grid
 import tachiyomi.i18n.action_display_cover_only_grid
@@ -269,6 +273,9 @@ private fun ColumnScope.SortPage(
 private val displayModes = listOf(
     MR.strings.action_display_grid to LibraryDisplayMode.CompactGrid,
     MR.strings.action_display_comfortable_grid to LibraryDisplayMode.ComfortableGrid,
+    // FOX --> panorama cover, ported from Komikku/Anikku
+    FXMR.strings.action_display_comfortable_grid_panorama to LibraryDisplayMode.ComfortableGridPanorama,
+    // FOX <--
     MR.strings.action_display_cover_only_grid to LibraryDisplayMode.CoverOnlyGrid,
     MR.strings.action_display_list to LibraryDisplayMode.List,
 )

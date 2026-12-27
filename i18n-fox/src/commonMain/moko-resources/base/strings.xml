@@ -6,4 +6,13 @@
     <string name="sync_progress_from_trackers_up_to_episode">Sync progress from Trackers up to episode %d</string>
     <string name="pref_fix_report">Create fix report</string>
     <string name="pref_fix_report_summary">Saves the build, the device, the storage folder, the last crash and the error logs to a file you can send to the developer</string>
+    <!-- FOX -->
+    <!-- Panorama cover, ported from Komikku/Anikku. -->
+    <string name="action_panorama_cover">Panorama cover</string>
+    <string name="pref_panorama_cover">Panorama Cover</string>
+    <string name="pref_panorama_cover_summary">Show cover in landscape mode if it\'s a wide image</string>
+    <string name="pref_panorama_cover_flow">Panorama Cover Flow</string>
+    <string name="pref_panorama_cover_flow_summary">Show panorama cover in Global Search &amp; Suggestions</string>
+    <string name="action_display_comfortable_grid_panorama">Panorama comfortable grid</string>
+    <!-- FOX <-->
 </resources>

@@ -34,6 +34,9 @@ fun MangaHistoryScreen(
     onClickFavorite: (mangaId: Long) -> Unit,
     onDialogChange: (MangaHistoryScreenModel.Dialog?) -> Unit,
     searchQuery: String? = null,
+    // FOX --> panorama cover, ported from Komikku/Anikku
+    usePanoramaCover: Boolean = false,
+    // FOX <--
 ) {
     Scaffold(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
@@ -59,6 +62,9 @@ fun MangaHistoryScreen(
                     onClickResume = { history -> onClickResume(history.mangaId, history.chapterId) },
                     onClickDelete = { item -> onDialogChange(MangaHistoryScreenModel.Dialog.Delete(item)) },
                     onClickFavorite = { history -> onClickFavorite(history.mangaId) },
+                    // FOX --> panorama cover, ported from Komikku/Anikku
+                    usePanoramaCover = usePanoramaCover,
+                    // FOX <--
                 )
             }
         }
@@ -73,6 +79,9 @@ private fun MangaHistoryScreenContent(
     onClickResume: (MangaHistoryWithRelations) -> Unit,
     onClickDelete: (MangaHistoryWithRelations) -> Unit,
     onClickFavorite: (MangaHistoryWithRelations) -> Unit,
+    // FOX --> panorama cover, ported from Komikku/Anikku
+    usePanoramaCover: Boolean = false,
+    // FOX <--
 ) {
     FastScrollLazyColumn(
         contentPadding = contentPadding,
@@ -104,6 +113,9 @@ private fun MangaHistoryScreenContent(
                         onClickResume = { onClickResume(value) },
                         onClickDelete = { onClickDelete(value) },
                         onClickFavorite = { onClickFavorite(value) },
+                        // FOX --> panorama cover, ported from Komikku/Anikku
+                        usePanoramaCover = usePanoramaCover,
+                        // FOX <--
                     )
                 }
             }

@@ -25,6 +25,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -40,6 +43,12 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.entries.components.ItemCover
+// FOX --> panorama cover, ported from Komikku/Anikku
+import eu.kanade.presentation.entries.components.PanoramaAwareCover
+// FOX <--
+// FOX --> panorama cover, ported from Komikku/Anikku
+import eu.kanade.presentation.entries.components.RatioSwitchToPanorama
+// FOX <--
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.action_resume
 import tachiyomi.presentation.core.components.BadgeGroup
@@ -187,7 +196,14 @@ fun EntryComfortableGridItem(
     coverBadgeStart: (@Composable RowScope.() -> Unit)? = null,
     coverBadgeEnd: (@Composable RowScope.() -> Unit)? = null,
     onClickContinueViewing: (() -> Unit)? = null,
+    // FOX --> panorama cover, ported from Komikku/Anikku
+    usePanoramaCover: Boolean = false,
+    coverRatio: MutableFloatState = remember { mutableFloatStateOf(1f) },
+    // FOX <--
 ) {
+    // FOX --> panorama cover, ported from Komikku/Anikku
+    val coverIsWide = coverRatio.floatValue <= RatioSwitchToPanorama
+    // FOX <--
     GridItemSelectable(
         isSelected = isSelected,
         onClick = onClick,
@@ -195,12 +211,19 @@ fun EntryComfortableGridItem(
     ) {
         Column {
             EntryGridCover(
+                // FOX --> panorama cover, ported from Komikku/Anikku
+                coverRatio = if (usePanoramaCover && coverIsWide) ItemCover.Panorama.ratio else ItemCover.Book.ratio,
+                // FOX <--
                 cover = {
-                    ItemCover.Book(
+                    PanoramaAwareCover(
                         modifier = Modifier
                             .fillMaxWidth()
                             .alpha(if (isSelected) GRID_SELECTED_COVER_ALPHA else coverAlpha),
                         data = coverData,
+                        // FOX --> panorama cover, ported from Komikku/Anikku
+                        usePanoramaCover = usePanoramaCover,
+                        coverRatio = coverRatio,
+                        // FOX <--
                     )
                 },
                 badgesStart = coverBadgeStart,
@@ -239,11 +262,16 @@ private fun EntryGridCover(
     badgesStart: (@Composable RowScope.() -> Unit)? = null,
     badgesEnd: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable (BoxScope.() -> Unit)? = null,
+    // FOX --> panorama cover, ported from Komikku/Anikku
+    coverRatio: Float = ItemCover.Book.ratio,
+    // FOX <--
 ) {
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .aspectRatio(ItemCover.Book.ratio),
+            // FOX --> panorama cover, ported from Komikku/Anikku
+            .aspectRatio(coverRatio),
+            // FOX <--
     ) {
         cover()
         content?.invoke(this)

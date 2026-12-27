@@ -1,6 +1,10 @@
 package eu.kanade.presentation.browse.manga.components
 
 import androidx.compose.material.icons.Icons
+// FOX --> panorama cover, ported from Komikku/Anikku
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.action_display_comfortable_grid_panorama
+// FOX <--
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.ViewModule
 import androidx.compose.material.icons.outlined.Checklist
@@ -128,6 +132,15 @@ fun BrowseMangaSourceToolbar(
                     selectingDisplayMode = false
                     onDisplayModeChange(LibraryDisplayMode.ComfortableGrid)
                 }
+                // FOX --> panorama cover, ported from Komikku/Anikku
+                RadioMenuItem(
+                    text = { Text(text = stringResource(FXMR.strings.action_display_comfortable_grid_panorama)) },
+                    isChecked = displayMode == LibraryDisplayMode.ComfortableGridPanorama,
+                ) {
+                    selectingDisplayMode = false
+                    onDisplayModeChange(LibraryDisplayMode.ComfortableGridPanorama)
+                }
+                // FOX <--
                 RadioMenuItem(
                     text = { Text(text = stringResource(MR.strings.action_display_grid)) },
                     isChecked = displayMode == LibraryDisplayMode.CompactGrid,

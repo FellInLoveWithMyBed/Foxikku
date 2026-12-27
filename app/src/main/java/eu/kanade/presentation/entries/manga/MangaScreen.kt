@@ -60,7 +60,15 @@ import eu.kanade.presentation.entries.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.entries.manga.components.ExpandableMangaDescription
 import eu.kanade.presentation.entries.manga.components.MangaActionRow
 import eu.kanade.presentation.entries.manga.components.MangaChapterListItem
+// FOX --> panorama cover, ported from Komikku/Anikku
+import eu.kanade.domain.ui.UiPreferences
+// FOX <--
 import eu.kanade.presentation.entries.manga.components.MangaInfoBox
+import tachiyomi.presentation.core.util.collectAsState
+// FOX --> panorama cover, ported from Komikku/Anikku
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
+// FOX <--
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
 import eu.kanade.tachiyomi.source.ConfigurableSource
@@ -145,12 +153,18 @@ fun MangaScreen(
     }
 
     val navigator = LocalNavigator.currentOrThrow
+    // FOX --> panorama cover, ported from Komikku/Anikku
+    val usePanoramaCover by remember { Injekt.get<UiPreferences>().usePanoramaCoverMangaInfo() }.collectAsState()
+    // FOX <--
     val onSettingsClicked: (() -> Unit)? = {
         navigator.push(MangaSourcePreferencesScreen(state.source.id))
     }.takeIf { state.source is ConfigurableSource }
 
     if (!isTabletUi) {
         MangaScreenSmallImpl(
+            // FOX --> panorama cover, ported from Komikku/Anikku
+            usePanoramaCover = usePanoramaCover,
+            // FOX <--
             state = state,
             snackbarHostState = snackbarHostState,
             nextUpdate = nextUpdate,
@@ -187,6 +201,9 @@ fun MangaScreen(
         )
     } else {
         MangaScreenLargeImpl(
+            // FOX --> panorama cover, ported from Komikku/Anikku
+            usePanoramaCover = usePanoramaCover,
+            // FOX <--
             state = state,
             snackbarHostState = snackbarHostState,
             chapterSwipeStartAction = chapterSwipeStartAction,
@@ -226,6 +243,9 @@ fun MangaScreen(
 
 @Composable
 private fun MangaScreenSmallImpl(
+    // FOX --> panorama cover, ported from Komikku/Anikku
+    usePanoramaCover: Boolean,
+    // FOX <--
     state: MangaScreenModel.State.Success,
     snackbarHostState: SnackbarHostState,
     nextUpdate: Instant?,
@@ -406,6 +426,9 @@ private fun MangaScreenSmallImpl(
                             isStubSource = remember { state.source is StubMangaSource },
                             onCoverClick = onCoverClicked,
                             doSearch = onSearch,
+                            // FOX --> panorama cover, ported from Komikku/Anikku
+                            usePanoramaCover = usePanoramaCover,
+                            // FOX <--
                         )
                     }
 
@@ -475,6 +498,9 @@ private fun MangaScreenSmallImpl(
 
 @Composable
 fun MangaScreenLargeImpl(
+    // FOX --> panorama cover, ported from Komikku/Anikku
+    usePanoramaCover: Boolean,
+    // FOX <--
     state: MangaScreenModel.State.Success,
     snackbarHostState: SnackbarHostState,
     nextUpdate: Instant?,
@@ -649,6 +675,9 @@ fun MangaScreenLargeImpl(
                             isStubSource = remember { state.source is StubMangaSource },
                             onCoverClick = onCoverClicked,
                             doSearch = onSearch,
+                            // FOX --> panorama cover, ported from Komikku/Anikku
+                            usePanoramaCover = usePanoramaCover,
+                            // FOX <--
                         )
                         MangaActionRow(
                             favorite = state.manga.favorite,

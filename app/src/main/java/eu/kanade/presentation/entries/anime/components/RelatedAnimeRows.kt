@@ -153,6 +153,9 @@ private fun RelatedAnimeItem(
     val coverAlpha = if (anime.favorite) CommonEntryItemDefaults.BrowseFavoriteCoverAlpha else 1f
 
     when (displayMode) {
+        // FOX --> panorama cover, ported from Komikku/Anikku
+        LibraryDisplayMode.ComfortableGridPanorama,
+        // FOX <--
         LibraryDisplayMode.ComfortableGrid,
         LibraryDisplayMode.List,
         -> {

@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,6 +25,9 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.entries.components.ItemCover
+// FOX --> panorama cover, ported from Komikku/Anikku
+import eu.kanade.presentation.entries.components.PanoramaAwareCover
+// FOX <--
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.presentation.util.formatChapterNumber
 import eu.kanade.tachiyomi.util.lang.toTimestampString
@@ -45,7 +49,13 @@ fun MangaHistoryItem(
     onClickDelete: () -> Unit,
     onClickFavorite: () -> Unit,
     modifier: Modifier = Modifier,
+    // FOX --> panorama cover, ported from Komikku/Anikku
+    usePanoramaCover: Boolean = false,
+    // FOX <--
 ) {
+    // FOX --> panorama cover, ported from Komikku/Anikku
+    val coverRatio = remember { mutableFloatStateOf(1f) }
+    // FOX <--
     Row(
         modifier = modifier
             .clickable(onClick = onClickResume)
@@ -56,11 +66,15 @@ fun MangaHistoryItem(
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ItemCover.Book(
+        // FOX --> panorama cover, ported from Komikku/Anikku
+        PanoramaAwareCover(
             modifier = Modifier.fillMaxHeight(),
             data = history.coverData,
+            usePanoramaCover = usePanoramaCover,
+            coverRatio = coverRatio,
             onClick = onClickCover,
         )
+        // FOX <--
         Column(
             modifier = Modifier
                 .weight(1f)
