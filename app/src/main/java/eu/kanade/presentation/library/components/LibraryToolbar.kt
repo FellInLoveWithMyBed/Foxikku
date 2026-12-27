@@ -158,7 +158,7 @@ private fun LibrarySelectionToolbar(
         actions = {
             // FOX -->
             // Mass migration action for the anime library (Fixer).
-            val actions = persistentListOf(
+            val actions = persistentListOf<AppBar.AppBarAction>(
                 AppBar.Action(
                     title = stringResource(MR.strings.action_select_all),
                     icon = Icons.Outlined.SelectAll,
