@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.crash
 
 import android.content.Context
 import android.content.Intent
+import eu.kanade.tachiyomi.util.CrashLogUtil
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
@@ -31,6 +32,12 @@ class GlobalExceptionHandler private constructor(
 
     override fun uncaughtException(thread: Thread, exception: Throwable) {
         logcat(priority = LogPriority.ERROR, throwable = exception)
+        // FOX --> save the crash, so the next fix report still contains it.
+        runCatching {
+            CrashLogUtil.lastCrashFile(applicationContext).writeText(exception.stackTraceToString())
+        }.onFailure {
+            logcat(LogPriority.ERROR, it) { "Could not save the crash report" }
+        }
         launchActivity(applicationContext, activityToBeLaunched, exception)
         defaultHandler.uncaughtException(thread, exception)
     }
