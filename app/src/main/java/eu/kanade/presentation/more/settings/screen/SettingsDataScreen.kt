@@ -169,6 +169,15 @@ object SettingsDataScreen : SearchableSettings {
             contract = ActivityResultContracts.OpenDocumentTree(),
         ) { uri ->
             if (uri != null) {
+                // FOX --> save the picked folder first. A failure after this point must not lose it,
+                // which used to leave the welcome screen on "No storage location set".
+                val file = runCatching { UniFile.fromUri(context, uri) }.getOrNull()
+                if (file == null) {
+                    logcat(LogPriority.ERROR) { "Unreadable storage location: $uri" }
+                }
+                storageDirPref.set((file?.uri ?: uri).toString())
+                // FOX <--
+
                 val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or
                     Intent.FLAG_GRANT_WRITE_URI_PERMISSION
 
@@ -177,19 +186,13 @@ object SettingsDataScreen : SearchableSettings {
                 // revoked after the app is closed or the device is restarted.
                 // This also holds for some Samsung devices. Thus, we simply execute inside of a try-catch block and
                 // ignore the exception if it is thrown.
+                // FOX --> catch every exception here, so a bad grant cannot crash the app and undo the pick.
                 try {
                     context.contentResolver.takePersistableUriPermission(uri, flags)
-                } catch (e: SecurityException) {
+                } catch (e: Exception) {
                     logcat(LogPriority.ERROR, e)
                     context.toast(MR.strings.file_picker_uri_permission_unsupported)
                 }
-
-                // FOX --> do not drop the pick silently when UniFile cannot wrap the tree URI.
-                val file = runCatching { UniFile.fromUri(context, uri) }.getOrNull()
-                if (file == null) {
-                    logcat(LogPriority.ERROR) { "Unreadable storage location: $uri" }
-                }
-                storageDirPref.set((file?.uri ?: uri).toString())
                 // FOX <--
             }
         }
@@ -206,10 +209,15 @@ object SettingsDataScreen : SearchableSettings {
             return stringResource(MR.strings.no_location_set)
         }
 
+        // FOX --> show the picked folder even when UniFile cannot read it, so a real folder never looks unset.
         return remember(storageDir) {
-            val file = UniFile.fromUri(context, storageDir.toUri())
+            val file = runCatching { UniFile.fromUri(context, storageDir.toUri()) }.getOrNull()
             file?.displayablePath
-        } ?: stringResource(MR.strings.invalid_location, storageDir)
+                ?: storageDir.substringAfter("/tree/", missingDelimiterValue = storageDir)
+                    .replace("%3A", ":")
+                    .replace("%2F", "/")
+        }
+        // FOX <--
     }
 
     @Composable

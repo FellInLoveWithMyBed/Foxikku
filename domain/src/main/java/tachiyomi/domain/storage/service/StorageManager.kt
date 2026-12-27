@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.shareIn
+import logcat.LogPriority
+import tachiyomi.core.common.util.system.logcat
 
 class StorageManager(
     private val context: Context,
@@ -34,24 +36,33 @@ class StorageManager(
             .distinctUntilChanged()
             .onEach { uri ->
                 baseDir = getBaseDir(uri)
-                baseDir?.let { parent ->
-                    parent.createDirectory(AUTOMATIC_BACKUPS_PATH)
-                    parent.createDirectory(LOCAL_SOURCE_PATH)
-                    parent.createDirectory(LOCAL_ANIMESOURCE_PATH)
-                    parent.createDirectory(DOWNLOADS_PATH).also {
-                        DiskUtil.createNoMediaFile(it, context)
-                    }
-                    parent.createDirectory(MPV_CONFIG_PATH)?.let { mpvDir ->
-                        mpvDir.createDirectory(FONTS_PATH)
-                        mpvDir.createDirectory(SCRIPTS_PATH)
-                        mpvDir.createDirectory(SCRIPT_OPTS_PATH)
-                        mpvDir.createDirectory(SHADERS_PATH)
-                    }
-                }
+                // FOX --> a folder the app cannot write must not crash the app right after it is picked.
+                runCatching { prepareBaseDir() }
+                    .onFailure { logcat(LogPriority.ERROR, it) { "Could not prepare the storage folders" } }
+                // FOX <--
                 _changes.send(Unit)
             }
             .launchIn(scope)
     }
+
+    // FOX -->
+    private fun prepareBaseDir() {
+        baseDir?.let { parent ->
+            parent.createDirectory(AUTOMATIC_BACKUPS_PATH)
+            parent.createDirectory(LOCAL_SOURCE_PATH)
+            parent.createDirectory(LOCAL_ANIMESOURCE_PATH)
+            parent.createDirectory(DOWNLOADS_PATH).also {
+                DiskUtil.createNoMediaFile(it, context)
+            }
+            parent.createDirectory(MPV_CONFIG_PATH)?.let { mpvDir ->
+                mpvDir.createDirectory(FONTS_PATH)
+                mpvDir.createDirectory(SCRIPTS_PATH)
+                mpvDir.createDirectory(SCRIPT_OPTS_PATH)
+                mpvDir.createDirectory(SHADERS_PATH)
+            }
+        }
+    }
+    // FOX <--
 
     private fun getBaseDir(uri: String): UniFile? {
         return UniFile.fromUri(context, uri.toUri())
