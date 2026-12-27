@@ -37,6 +37,8 @@ import mihon.domain.migration.model.MigrationFlag
 import tachiyomi.i18n.fox.FXMR
 import tachiyomi.i18n.fox.mass_migration_categories
 import tachiyomi.i18n.fox.mass_migration_continue
+import tachiyomi.i18n.fox.mass_migration_custom_background
+import tachiyomi.i18n.fox.mass_migration_custom_cover
 import tachiyomi.i18n.fox.mass_migration_data_header
 import tachiyomi.i18n.fox.mass_migration_deep_search_summary
 import tachiyomi.i18n.fox.mass_migration_deep_search_title
@@ -183,11 +185,12 @@ fun MigrationConfigScreenSheet(
     }
 }
 
-// The custom cover and custom background flags stay as saved, until their labels exist.
 private val dataFlags = listOf(
     MigrationFlag.EPISODES,
     MigrationFlag.CATEGORY,
     MigrationFlag.TRACK,
+    MigrationFlag.CUSTOM_COVER,
+    MigrationFlag.CUSTOM_BACKGROUND,
     MigrationFlag.EXTRA,
 )
 
@@ -195,6 +198,8 @@ private fun MigrationFlag.getLabel(): StringResource = when (this) {
     MigrationFlag.EPISODES -> FXMR.strings.mass_migration_episodes
     MigrationFlag.CATEGORY -> FXMR.strings.mass_migration_categories
     MigrationFlag.TRACK -> FXMR.strings.mass_migration_tracking
+    MigrationFlag.CUSTOM_COVER -> FXMR.strings.mass_migration_custom_cover
+    MigrationFlag.CUSTOM_BACKGROUND -> FXMR.strings.mass_migration_custom_background
     MigrationFlag.EXTRA -> FXMR.strings.mass_migration_extra
     else -> FXMR.strings.mass_migration_data_header
 }
