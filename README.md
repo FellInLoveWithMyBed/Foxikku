@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="./.github/assets/banner.png" alt="Foxikku banner" width="100%" />
+<img src="./.github/assets/banner-bw.png" alt="Foxikku banner" width="100%" />
 
 <br />
 
