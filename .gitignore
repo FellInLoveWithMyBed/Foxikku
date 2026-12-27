@@ -12,5 +12,8 @@ build
 # Configuration files
 local.properties
 
+# Release signing key
+keystore/
+
 # macOS specific files
 .DS_Store
