@@ -228,6 +228,7 @@ jobs:
           name: Foxikku ${{ env.TAG_NAME }}
           body_path: release-notes.md
           prerelease: false
+          make_latest: true
           files: app/build/outputs/apk/release/Foxikku-*.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
