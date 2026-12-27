@@ -35,7 +35,8 @@ fun Context.prepareTabletUiContext(): Context {
                     else -> TABLET_UI_MIN_SCREEN_WIDTH_LANDSCAPE_DP
                 }
             }
-            // FOX <--
+
+        // FOX <--
 
         TabletUiMode.ALWAYS -> true
 
