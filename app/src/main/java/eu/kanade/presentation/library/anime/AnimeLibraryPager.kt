@@ -109,7 +109,7 @@ fun AnimeLibraryPager(
 
                 // FOX --> panorama cover, ported from Komikku/Anikku
                 LibraryDisplayMode.ComfortableGrid, LibraryDisplayMode.ComfortableGridPanorama -> {
-                // FOX <--
+                    // FOX <--
                     AnimeLibraryComfortableGrid(
                         items = library,
                         columns = columns,

@@ -1,10 +1,6 @@
 package eu.kanade.presentation.browse.manga.components
 
 import androidx.compose.material.icons.Icons
-// FOX --> panorama cover, ported from Komikku/Anikku
-import tachiyomi.i18n.fox.FXMR
-import tachiyomi.i18n.fox.action_display_comfortable_grid_panorama
-// FOX <--
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.ViewModule
 import androidx.compose.material.icons.outlined.Checklist
@@ -33,6 +29,8 @@ import tachiyomi.i18n.action_display_mode
 import tachiyomi.i18n.action_open_in_web_view
 import tachiyomi.i18n.action_settings
 import tachiyomi.i18n.add_to_library
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.action_display_comfortable_grid_panorama
 import tachiyomi.i18n.label_help
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.source.local.entries.manga.LocalMangaSource

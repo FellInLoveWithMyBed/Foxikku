@@ -30,9 +30,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.presentation.components.AdaptiveSheet
-import dev.icerock.moko.resources.StringResource
 import mihon.domain.migration.model.MigrationFlag
 import tachiyomi.i18n.fox.FXMR
 import tachiyomi.i18n.fox.mass_migration_categories

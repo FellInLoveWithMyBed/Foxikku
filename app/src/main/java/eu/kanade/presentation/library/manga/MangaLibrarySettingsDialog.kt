@@ -29,10 +29,6 @@ import tachiyomi.domain.library.manga.model.sort
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.i18n.MR
-// FOX --> panorama cover, ported from Komikku/Anikku
-import tachiyomi.i18n.fox.FXMR
-import tachiyomi.i18n.fox.action_display_comfortable_grid_panorama
-// FOX <--
 import tachiyomi.i18n.action_display
 import tachiyomi.i18n.action_display_comfortable_grid
 import tachiyomi.i18n.action_display_cover_only_grid
@@ -65,6 +61,8 @@ import tachiyomi.i18n.aniyomi.action_display_show_continue_reading_button
 import tachiyomi.i18n.aniyomi.action_sort_last_manga_update
 import tachiyomi.i18n.aniyomi.pref_library_rows
 import tachiyomi.i18n.completed
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.action_display_comfortable_grid_panorama
 import tachiyomi.i18n.label_auto
 import tachiyomi.i18n.label_downloaded
 import tachiyomi.i18n.label_started

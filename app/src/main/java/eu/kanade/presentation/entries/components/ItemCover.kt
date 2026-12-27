@@ -60,8 +60,9 @@ enum class ItemCover(val ratio: Float) {
 private val CoverPlaceholderColor = Color(0x1F888888)
 
 // FOX --> panorama cover, ported from Komikku/Anikku
+
 /** A cover is wide when height / width is at or below this value. */
-internal const val RatioSwitchToPanorama = 0.75f
+internal const val RATIO_SWITCH_TO_PANORAMA = 0.75f
 
 /**
  * Draws the cover as [ItemCover.Book], or as [ItemCover.Panorama] when the image is wide
@@ -77,7 +78,7 @@ fun PanoramaAwareCover(
     shape: Shape = MaterialTheme.shapes.extraSmall,
     onClick: (() -> Unit)? = null,
 ) {
-    val cover = if (usePanoramaCover && coverRatio.floatValue <= RatioSwitchToPanorama) {
+    val cover = if (usePanoramaCover && coverRatio.floatValue <= RATIO_SWITCH_TO_PANORAMA) {
         ItemCover.Panorama
     } else {
         ItemCover.Book

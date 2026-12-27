@@ -137,18 +137,21 @@ class MigrationListScreen(
                     },
                 )
             }
+
             is MigrationListScreenModel.Dialog.Progress -> {
                 MigrationProgressDialog(
                     progress = dialog.progress,
                     exitMigration = screenModel::cancelMigrate,
                 )
             }
+
             MigrationListScreenModel.Dialog.Exit -> {
                 MigrationExitDialog(
                     onDismissRequest = screenModel::dismissDialog,
                     exitMigration = navigator::pop,
                 )
             }
+
             MigrationListScreenModel.Dialog.Options -> {
                 MigrationConfigScreenSheet(
                     preferences = screenModel.preferences,
@@ -160,6 +163,7 @@ class MigrationListScreen(
                     fullSettings = false,
                 )
             }
+
             null -> Unit
         }
 
@@ -332,12 +336,14 @@ private fun MigrationListItemResult(
                     )
                 }
             }
+
             MigratingAnime.SearchResult.NotFound -> {
                 Text(
                     text = stringResource(FXMR.strings.mass_migration_no_match),
                     style = MaterialTheme.typography.titleSmall,
                 )
             }
+
             is MigratingAnime.SearchResult.MismatchedFetchType -> {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
@@ -364,6 +370,7 @@ private fun MigrationListItemResult(
                     }
                 }
             }
+
             is MigratingAnime.SearchResult.Success -> {
                 MigrationListItem(
                     modifier = Modifier.fillMaxWidth(),
@@ -399,6 +406,7 @@ private fun MigrationListItemAction(
                     )
                 }
             }
+
             MigratingAnime.SearchResult.NotFound,
             is MigratingAnime.SearchResult.MismatchedFetchType,
             is MigratingAnime.SearchResult.Success,

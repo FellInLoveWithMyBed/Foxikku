@@ -28,11 +28,16 @@ sealed interface LibraryDisplayMode {
         fun deserialize(serialized: String): LibraryDisplayMode {
             return when (serialized) {
                 "COMFORTABLE_GRID" -> ComfortableGrid
+
                 "COMPACT_GRID" -> CompactGrid
+
                 "COVER_ONLY_GRID" -> CoverOnlyGrid
+
                 "LIST" -> List
+
                 // FOX --> panorama cover, ported from Komikku/Anikku
                 "COMFORTABLE_GRID_PANORAMA" -> ComfortableGridPanorama
+
                 // FOX <--
                 else -> default
             }
@@ -42,9 +47,13 @@ sealed interface LibraryDisplayMode {
     fun serialize(): String {
         return when (this) {
             ComfortableGrid -> "COMFORTABLE_GRID"
+
             CompactGrid -> "COMPACT_GRID"
+
             CoverOnlyGrid -> "COVER_ONLY_GRID"
+
             List -> "LIST"
+
             // FOX --> panorama cover, ported from Komikku/Anikku
             ComfortableGridPanorama -> "COMFORTABLE_GRID_PANORAMA"
             // FOX <--

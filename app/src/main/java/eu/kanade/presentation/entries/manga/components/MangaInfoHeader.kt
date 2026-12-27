@@ -82,12 +82,8 @@ import coil3.request.crossfade
 import eu.kanade.presentation.components.DropdownMenu
 import eu.kanade.presentation.entries.components.DotSeparatorText
 import eu.kanade.presentation.entries.components.ItemCover
-// FOX --> panorama cover, ported from Komikku/Anikku
 import eu.kanade.presentation.entries.components.PanoramaAwareCover
-// FOX <--
-// FOX --> panorama cover, ported from Komikku/Anikku
-import eu.kanade.presentation.entries.components.RatioSwitchToPanorama
-// FOX <--
+import eu.kanade.presentation.entries.components.RATIO_SWITCH_TO_PANORAMA
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.util.system.copyToClipboard
@@ -401,11 +397,11 @@ private fun MangaAndSourceTitlesLarge(
         // FOX --> panorama cover, ported from Komikku/Anikku
         PanoramaAwareCover(
             modifier = Modifier.fillMaxWidth(
-                if (usePanoramaCover && coverRatio.floatValue <= RatioSwitchToPanorama) 1f else 0.65f,
+                if (usePanoramaCover && coverRatio.floatValue <= RATIO_SWITCH_TO_PANORAMA) 1f else 0.65f,
             ),
             usePanoramaCover = usePanoramaCover,
             coverRatio = coverRatio,
-        // FOX <--
+            // FOX <--
             data = ImageRequest.Builder(LocalContext.current)
                 .data(manga)
                 .crossfade(true)
@@ -450,11 +446,19 @@ private fun MangaAndSourceTitlesSmall(
         // FOX --> panorama cover, ported from Komikku/Anikku
         PanoramaAwareCover(
             modifier = Modifier
-                .sizeIn(maxWidth = if (usePanoramaCover && coverRatio.floatValue <= RatioSwitchToPanorama) 160.dp else 100.dp)
+                .sizeIn(
+                    maxWidth = if (usePanoramaCover &&
+                        coverRatio.floatValue <= RATIO_SWITCH_TO_PANORAMA
+                    ) {
+                        160.dp
+                    } else {
+                        100.dp
+                    },
+                )
                 .align(Alignment.Top),
             usePanoramaCover = usePanoramaCover,
             coverRatio = coverRatio,
-        // FOX <--
+            // FOX <--
             data = ImageRequest.Builder(LocalContext.current)
                 .data(manga)
                 .crossfade(true)

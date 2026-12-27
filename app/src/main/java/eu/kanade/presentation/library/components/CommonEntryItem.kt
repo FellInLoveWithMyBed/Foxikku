@@ -43,12 +43,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import eu.kanade.presentation.entries.components.ItemCover
-// FOX --> panorama cover, ported from Komikku/Anikku
 import eu.kanade.presentation.entries.components.PanoramaAwareCover
-// FOX <--
-// FOX --> panorama cover, ported from Komikku/Anikku
-import eu.kanade.presentation.entries.components.RatioSwitchToPanorama
-// FOX <--
+import eu.kanade.presentation.entries.components.RATIO_SWITCH_TO_PANORAMA
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.action_resume
 import tachiyomi.presentation.core.components.BadgeGroup
@@ -202,7 +198,7 @@ fun EntryComfortableGridItem(
     // FOX <--
 ) {
     // FOX --> panorama cover, ported from Komikku/Anikku
-    val coverIsWide = coverRatio.floatValue <= RatioSwitchToPanorama
+    val coverIsWide = coverRatio.floatValue <= RATIO_SWITCH_TO_PANORAMA
     // FOX <--
     GridItemSelectable(
         isSelected = isSelected,
@@ -271,7 +267,7 @@ private fun EntryGridCover(
             .fillMaxWidth()
             // FOX --> panorama cover, ported from Komikku/Anikku
             .aspectRatio(coverRatio),
-            // FOX <--
+        // FOX <--
     ) {
         cover()
         content?.invoke(this)

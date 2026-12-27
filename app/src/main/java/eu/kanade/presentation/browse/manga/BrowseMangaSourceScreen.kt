@@ -139,6 +139,7 @@ fun BrowseSourceContent(
                 usePanoramaCover = displayMode == LibraryDisplayMode.ComfortableGridPanorama,
             )
         }
+
         // FOX <--
 
         LibraryDisplayMode.List -> {
