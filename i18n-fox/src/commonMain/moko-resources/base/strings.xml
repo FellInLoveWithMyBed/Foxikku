@@ -15,4 +15,41 @@
     <string name="pref_panorama_cover_flow_summary">Show panorama cover in Global Search &amp; Suggestions</string>
     <string name="action_display_comfortable_grid_panorama">Panorama comfortable grid</string>
     <!-- FOX <-->
+    <!-- FOX -->
+    <!-- Mass migration (anime), requested by Fixer. -->
+    <string name="mass_migration_title">Migrate to a new source</string>
+    <string name="mass_migration_selected_header">Selected</string>
+    <string name="mass_migration_available_header">Not selected</string>
+    <string name="mass_migration_data_header">Data to migrate</string>
+    <string name="mass_migration_episodes">Episodes and seen state</string>
+    <string name="mass_migration_categories">Categories</string>
+    <string name="mass_migration_tracking">Tracking</string>
+    <string name="mass_migration_extra">Episode sort and viewer settings</string>
+    <string name="mass_migration_remove_downloads">Delete the downloads of the old entry</string>
+    <string name="mass_migration_warning">These options need more time and can match the wrong entry.</string>
+    <string name="mass_migration_hide_unmatched">Hide entries with no match</string>
+    <string name="mass_migration_hide_without_updates">Hide entries with no new episodes</string>
+    <string name="mass_migration_deep_search_title">Deep search</string>
+    <string name="mass_migration_deep_search_summary">Removes season and year text from the title to find more matches. It can match the wrong title.</string>
+    <string name="mass_migration_prioritize_title">Prefer more episodes</string>
+    <string name="mass_migration_prioritize_summary">Searches all sources and uses the match with the newest episode.</string>
+    <string name="mass_migration_continue">Continue</string>
+    <string name="mass_migration_list_title">Migration</string>
+    <string name="mass_migration_list_progress">%1$d of %2$d checked</string>
+    <string name="mass_migration_searching">Searching…</string>
+    <string name="mass_migration_no_match">No match found</string>
+    <string name="mass_migration_type_mismatch">Episode or season type does not match</string>
+    <string name="mass_migration_latest_episode">Latest episode: %s</string>
+    <string name="mass_migration_unknown">unknown</string>
+    <string name="mass_migration_search_manually">Search by hand</string>
+    <string name="mass_migration_skip">Skip</string>
+    <string name="mass_migration_migrate_now">Migrate now</string>
+    <string name="mass_migration_copy_now">Copy now</string>
+    <string name="mass_migration_stop">Stop</string>
+    <string name="mass_migration_exit_title">Stop the migration?</string>
+    <string name="mass_migration_dialog_title">Migrate %d entries</string>
+    <string name="mass_migration_dialog_copy_title">Copy %d entries</string>
+    <string name="mass_migration_dialog_skipped">%d entries have no match and are not changed</string>
+    <string name="mass_migration_library_action">Migrate to a new source</string>
+    <!-- FOX <-->
 </resources>
