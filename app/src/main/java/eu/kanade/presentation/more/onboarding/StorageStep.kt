@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -20,7 +21,7 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.more.settings.screen.SettingsDataScreen
 import eu.kanade.tachiyomi.util.system.isTvBox
 import eu.kanade.tachiyomi.util.system.toast
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.collect
 import tachiyomi.core.common.storage.AndroidStorageFolderProvider
 import tachiyomi.domain.storage.service.StoragePreferences
 import tachiyomi.i18n.MR
@@ -57,6 +58,17 @@ internal class StorageStep : OnboardingStep {
 
         val pickStorageLocation = SettingsDataScreen.storageLocationPicker(storagePref)
 
+        // FOX --> hold the folder text as state of this step, so it changes as soon as the picker returns.
+        val storageText by produceState(
+            initialValue = SettingsDataScreen.storageLocationTextNow(context, storagePref),
+            storagePref,
+        ) {
+            storagePref.changes().collect {
+                value = SettingsDataScreen.storageLocationTextNow(context, storagePref)
+            }
+        }
+        // FOX <--
+
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
@@ -65,7 +77,7 @@ internal class StorageStep : OnboardingStep {
                 stringResource(
                     MR.strings.onboarding_storage_info,
                     stringResource(MR.strings.app_name),
-                    SettingsDataScreen.storageLocationText(storagePref),
+                    storageText,
                 ),
             )
 
@@ -118,7 +130,7 @@ internal class StorageStep : OnboardingStep {
             _isComplete = storagePref.isSet()
             // FOX <--
             storagePref.changes()
-                .collectLatest { _isComplete = storagePref.isSet() }
+                .collect { _isComplete = storagePref.isSet() }
         }
     }
 }

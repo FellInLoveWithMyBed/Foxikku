@@ -202,23 +202,32 @@ object SettingsDataScreen : SearchableSettings {
     fun storageLocationText(
         storageDirPref: tachiyomi.core.common.preference.Preference<String>,
     ): String {
-        val context = LocalContext.current
+        // FOX --> read the pref here so a new folder recomposes this text.
         val storageDir by storageDirPref.collectAsState()
-
-        if (!storageDirPref.isSet()) {
-            return stringResource(MR.strings.no_location_set)
-        }
-
-        // FOX --> show the picked folder even when UniFile cannot read it, so a real folder never looks unset.
-        return remember(storageDir) {
-            val file = runCatching { UniFile.fromUri(context, storageDir.toUri()) }.getOrNull()
-            file?.displayablePath
-                ?: storageDir.substringAfter("/tree/", missingDelimiterValue = storageDir)
-                    .replace("%3A", ":")
-                    .replace("%2F", "/")
-        }
         // FOX <--
+        return storageLocationTextNow(LocalContext.current, storageDir, storageDirPref.isSet())
     }
+
+    // FOX --> plain function, so a caller can build the text from its own state.
+    fun storageLocationTextNow(
+        context: Context,
+        storageDirPref: tachiyomi.core.common.preference.Preference<String>,
+    ): String {
+        return storageLocationTextNow(context, storageDirPref.get(), storageDirPref.isSet())
+    }
+
+    fun storageLocationTextNow(context: Context, storageDir: String, isSet: Boolean): String {
+        if (!isSet) {
+            return context.stringResource(MR.strings.no_location_set)
+        }
+        // show the picked folder even when UniFile cannot read it, so a real folder never looks unset.
+        val file = runCatching { UniFile.fromUri(context, storageDir.toUri()) }.getOrNull()
+        return file?.displayablePath
+            ?: storageDir.substringAfter("/tree/", missingDelimiterValue = storageDir)
+                .replace("%3A", ":")
+                .replace("%2F", "/")
+    }
+    // FOX <--
 
     @Composable
     private fun getStorageLocationPref(
