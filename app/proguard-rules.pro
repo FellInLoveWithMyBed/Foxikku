@@ -1,5 +1,9 @@
 -dontobfuscate
 
+# FOX --> okhttp-zstd finds its JNI bridge class at runtime from libzstd-kmp.so.
+# R8 strips that class without this rule and the app aborts on any zstd response.
+-keep class com.squareup.zstd.** { *; }
+
 # FOX --> Shizuku 13.1.5 made newProcess private; the extension installers call it by reflection.
 -keepclassmembers class rikka.shizuku.Shizuku { *** newProcess(...); }
 # FOX <--
