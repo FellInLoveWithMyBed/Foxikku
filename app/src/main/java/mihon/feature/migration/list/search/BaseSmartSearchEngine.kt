@@ -49,9 +49,16 @@ abstract class BaseSmartSearchEngine<T>(
                         query
                     }
 
-                    searchAction(builtQuery)
+                    val candidates = searchAction(builtQuery)
+                    candidates
                         .map {
-                            val distance = if (queries.size > 1) calculateDistance(it) else 1.0
+                            // FOX fix: score every candidate when there is more than one,
+                            // also in a normal search. Else the first result always wins.
+                            val distance = if (queries.size > 1 || candidates.size > 1) {
+                                calculateDistance(it)
+                            } else {
+                                1.0
+                            }
                             SearchEntry(it, distance)
                         }
                         .filter { it.distance >= eligibleThreshold }

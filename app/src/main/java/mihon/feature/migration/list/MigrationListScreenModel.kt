@@ -289,6 +289,9 @@ class MigrationListScreenModel(
                         ?: return@async MigrateSearchResult.Failure(anime.fetchType)
                     val episodes = source.getEpisodeList(anime.toSAnime())
                     syncEpisodesWithSource.await(episodes, anime, source)
+                } catch (e: CancellationException) {
+                    // FOX fix: do not report a cancelled search as missing episodes.
+                    throw e
                 } catch (_: Exception) {
                     return@async MigrateSearchResult.Failure(anime.fetchType)
                 }
@@ -302,7 +305,12 @@ class MigrationListScreenModel(
                 return@launchIO
             }
 
-            val resultAnime = (result as MigrateSearchResult.Success).anime
+            // FOX fix: the target can be gone. Treat it as no match and do not cast null.
+            val resultAnime = (result as? MigrateSearchResult.Success)?.anime
+            if (resultAnime == null) {
+                migratingAnime.searchResult.value = SearchResult.NotFound
+                return@launchIO
+            }
             if (migratingAnime.anime.fetchType != resultAnime.fetchType) {
                 migratingAnime.searchResult.value = resultAnime.toMismatchSearchResult()
                 return@launchIO

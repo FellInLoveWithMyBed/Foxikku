@@ -129,23 +129,42 @@ class MigrateAnimeUseCase(
 
             // Delete the downloads of the old anime
             if (MigrationFlag.REMOVE_DOWNLOAD in flags && currentSource != null) {
-                downloadManager.deleteAnime(current, currentSource)
+                // FOX fix: a download error must not stop the anime from moving to the new source.
+                try {
+                    downloadManager.deleteAnime(current, currentSource)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    logcat(LogPriority.ERROR, e) { "Could not delete the old downloads" }
+                }
             }
 
             // Copy the custom cover
             if (MigrationFlag.CUSTOM_COVER in flags && current.hasCustomCover()) {
-                coverCache.setCustomCoverToCache(
-                    target,
-                    coverCache.getCustomCoverFile(current.id).inputStream(),
-                )
+                // FOX fix: close the stream, and keep going if the copy fails.
+                try {
+                    coverCache.getCustomCoverFile(current.id).inputStream().use { stream ->
+                        coverCache.setCustomCoverToCache(target, stream)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    logcat(LogPriority.ERROR, e) { "Could not copy the custom cover" }
+                }
             }
 
             // Copy the custom background
             if (MigrationFlag.CUSTOM_BACKGROUND in flags && current.hasCustomBackground()) {
-                backgroundCache.setCustomBackgroundToCache(
-                    target,
-                    backgroundCache.getCustomBackgroundFile(current.id).inputStream(),
-                )
+                // FOX fix: close the stream, and keep going if the copy fails.
+                try {
+                    backgroundCache.getCustomBackgroundFile(current.id).inputStream().use { stream ->
+                        backgroundCache.setCustomBackgroundToCache(target, stream)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    logcat(LogPriority.ERROR, e) { "Could not copy the custom background" }
+                }
             }
 
             val currentAnimeUpdate = AnimeUpdate(

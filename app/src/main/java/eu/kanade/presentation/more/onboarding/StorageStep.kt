@@ -114,6 +114,9 @@ internal class StorageStep : OnboardingStep {
         }
 
         LaunchedEffect(Unit) {
+            // FOX --> read the saved state first, so an existing folder already counts as complete.
+            _isComplete = storagePref.isSet()
+            // FOX <--
             storagePref.changes()
                 .collectLatest { _isComplete = storagePref.isSet() }
         }

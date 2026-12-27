@@ -167,7 +167,8 @@ class MigrationListScreen(
             null -> Unit
         }
 
-        BackHandler(true) {
+        // FOX fix: back during a migration must not open the exit dialog under the progress dialog.
+        BackHandler(state.dialog !is MigrationListScreenModel.Dialog.Progress) {
             screenModel.showExitDialog()
         }
     }

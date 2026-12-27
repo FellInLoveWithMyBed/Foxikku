@@ -6,6 +6,7 @@ import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.util.storage.DiskUtil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -22,7 +23,9 @@ class StorageManager(
     storagePreferences: StoragePreferences,
 ) {
 
-    private val scope = CoroutineScope(Dispatchers.IO)
+    // FOX --> a supervisor job, so one bad folder cannot stop the storage change listener.
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // FOX <--
 
     private var baseDir: UniFile? = getBaseDir(storagePreferences.baseStorageDirectory().get())
 
@@ -35,7 +38,11 @@ class StorageManager(
             .drop(1)
             .distinctUntilChanged()
             .onEach { uri ->
-                baseDir = getBaseDir(uri)
+                // FOX --> a URI the system rejects must not stop the listener.
+                baseDir = runCatching { getBaseDir(uri) }
+                    .onFailure { logcat(LogPriority.ERROR, it) { "Could not open the storage folder" } }
+                    .getOrNull()
+                // FOX <--
                 // FOX --> a folder the app cannot write must not crash the app right after it is picked.
                 runCatching { prepareBaseDir() }
                     .onFailure { logcat(LogPriority.ERROR, it) { "Could not prepare the storage folders" } }
