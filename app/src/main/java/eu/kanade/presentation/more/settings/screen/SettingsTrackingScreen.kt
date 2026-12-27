@@ -65,8 +65,6 @@ import tachiyomi.i18n.MR
 import tachiyomi.i18n.action_cancel
 import tachiyomi.i18n.action_close
 import tachiyomi.i18n.aniyomi.AYMR
-import tachiyomi.i18n.fox.FXMR
-import tachiyomi.i18n.fox.pref_auto_sync_progress_from_trackers
 import tachiyomi.i18n.aniyomi.pref_auto_update_manga_on_mark_read
 import tachiyomi.i18n.aniyomi.pref_auto_update_manga_sync
 import tachiyomi.i18n.aniyomi.pref_show_next_episode_airing_time
@@ -75,6 +73,8 @@ import tachiyomi.i18n.email
 import tachiyomi.i18n.enhanced_services
 import tachiyomi.i18n.enhanced_services_not_installed
 import tachiyomi.i18n.enhanced_tracking_info
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.pref_auto_sync_progress_from_trackers
 import tachiyomi.i18n.loading
 import tachiyomi.i18n.login
 import tachiyomi.i18n.login_success

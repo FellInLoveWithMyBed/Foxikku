@@ -112,7 +112,10 @@ class AddAnimeTracks(
                                 val context = Injekt.get<Application>()
                                 withUIContext {
                                     context.toast(
-                                        context.stringResource(FXMR.strings.sync_progress_from_trackers_up_to_episode, it),
+                                        context.stringResource(
+                                            FXMR.strings.sync_progress_from_trackers_up_to_episode,
+                                            it,
+                                        ),
                                     )
                                 }
                             }

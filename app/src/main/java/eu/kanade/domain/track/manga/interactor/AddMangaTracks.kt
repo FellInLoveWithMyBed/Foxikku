@@ -112,7 +112,10 @@ class AddMangaTracks(
                                 val context = Injekt.get<Application>()
                                 withUIContext {
                                     context.toast(
-                                        context.stringResource(FXMR.strings.sync_progress_from_trackers_up_to_chapter, it),
+                                        context.stringResource(
+                                            FXMR.strings.sync_progress_from_trackers_up_to_chapter,
+                                            it,
+                                        ),
                                     )
                                 }
                             }

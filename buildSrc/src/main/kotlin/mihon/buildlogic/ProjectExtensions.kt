@@ -90,8 +90,11 @@ internal fun Project.configureCompose(commonExtension: CommonExtension) {
 
 internal fun Project.configureTest() {
     // FOX --> Gradle 9 needs the JUnit Platform launcher on the test runtime classpath.
-    dependencies {
-        "testRuntimeOnly"(libs.junit.platform.launcher)
+    // Some modules, such as macrobenchmark, have no testRuntimeOnly configuration.
+    afterEvaluate {
+        configurations.findByName("testRuntimeOnly")?.let { configuration ->
+            dependencies.add(configuration.name, libs.junit.platform.launcher)
+        }
     }
 
     tasks.withType<Test> {
