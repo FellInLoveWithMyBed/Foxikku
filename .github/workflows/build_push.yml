@@ -129,9 +129,14 @@ jobs:
           for apk in app-*-release.apk; do
             [ -f "$apk" ] || continue
             count=$((count + 1))
-            "$APKSIGNER" verify "$apk"
-            cert=$("$APKSIGNER" verify --print-certs "$apk" |
-              awk -F': ' '/Signer #1 certificate SHA-256 digest/ { print $2 }')
+            # apksigner writes its messages to both stdout and stderr, so read both.
+            out=$("$APKSIGNER" verify --print-certs "$apk" 2>&1) || {
+              echo "$out"
+              echo "::error::$apk does not verify."
+              exit 1
+            }
+            echo "$out"
+            cert=$(printf '%s\n' "$out" | sed -n 's/.*certificate SHA-256 digest: *//p' | head -n 1)
             if [ "$cert" != "$EXPECTED_CERT_SHA256" ]; then
               echo "::error::$apk is signed with the wrong key: ${cert:-none}"
               exit 1

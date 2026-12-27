@@ -84,9 +84,8 @@ count=0
 for apk in "$OUT"/app-*-release.apk; do
     [ -f "$apk" ] || continue
     count=$((count + 1))
-    "${APKSIGNER[@]}" verify "$apk"
-    cert=$("${APKSIGNER[@]}" verify --print-certs "$apk" |
-        awk -F': ' '/Signer #1 certificate SHA-256 digest/ { print $2 }')
+    out=$("${APKSIGNER[@]}" verify --print-certs "$apk" 2>&1) || die "$apk does not verify"
+    cert=$(printf '%s\n' "$out" | sed -n 's/.*certificate SHA-256 digest: *//p' | head -n 1)
     [ "$cert" = "$EXPECTED_CERT_SHA256" ] || die "$apk is signed with the wrong key: ${cert:-none}"
     "$ZIPALIGN" -c -P 16 4 "$apk" > /dev/null
     echo "$(basename "$apk"): signed with the release key, aligned"
