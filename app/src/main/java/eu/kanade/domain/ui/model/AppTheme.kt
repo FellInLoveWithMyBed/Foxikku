@@ -9,6 +9,8 @@ import tachiyomi.i18n.aniyomi.theme_doom
 import tachiyomi.i18n.aniyomi.theme_matrix
 import tachiyomi.i18n.aniyomi.theme_mocha
 import tachiyomi.i18n.aniyomi.theme_sapphire
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.theme_custom
 import tachiyomi.i18n.label_default
 import tachiyomi.i18n.theme_greenapple
 import tachiyomi.i18n.theme_lavender
@@ -26,6 +28,11 @@ import tachiyomi.i18n.theme_yotsuba
 enum class AppTheme(val titleRes: StringResource?) {
     DEFAULT(MR.strings.label_default),
     MONET(MR.strings.theme_monet),
+
+    // FOX --> custom theme colour, ported from Komikku/Anikku
+    CUSTOM(FXMR.strings.theme_custom),
+
+    // FOX <--
     CLOUDFLARE(AYMR.strings.theme_cloudflare),
     COTTONCANDY(AYMR.strings.theme_cottoncandy),
     DOOM(AYMR.strings.theme_doom),

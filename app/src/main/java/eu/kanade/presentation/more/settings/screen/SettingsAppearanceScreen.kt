@@ -10,13 +10,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.app.ActivityCompat
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import com.materialkolor.PaletteStyle
 import eu.kanade.domain.ui.UiPreferences
+import eu.kanade.domain.ui.model.AppTheme
 import eu.kanade.domain.ui.model.NavStyle
 import eu.kanade.domain.ui.model.StartScreen
 import eu.kanade.domain.ui.model.TabletUiMode
 import eu.kanade.domain.ui.model.ThemeMode
 import eu.kanade.domain.ui.model.setAppCompatDelegateThemeMode
 import eu.kanade.presentation.more.settings.Preference
+import eu.kanade.presentation.more.settings.screen.appearance.AppCustomThemeColorPickerScreen
 import eu.kanade.presentation.more.settings.screen.appearance.AppLanguageScreen
 import eu.kanade.presentation.more.settings.widget.AppThemeModePreferenceWidget
 import eu.kanade.presentation.more.settings.widget.AppThemePreferenceWidget
@@ -28,10 +31,22 @@ import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.i18n.aniyomi.pref_start_screen
 import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.custom_color_description
+import tachiyomi.i18n.fox.pref_custom_color
+import tachiyomi.i18n.fox.pref_custom_theme_style
 import tachiyomi.i18n.fox.pref_panorama_cover
 import tachiyomi.i18n.fox.pref_panorama_cover_flow
 import tachiyomi.i18n.fox.pref_panorama_cover_flow_summary
 import tachiyomi.i18n.fox.pref_panorama_cover_summary
+import tachiyomi.i18n.fox.pref_theme_cover_based_style_content
+import tachiyomi.i18n.fox.pref_theme_cover_based_style_expressive
+import tachiyomi.i18n.fox.pref_theme_cover_based_style_fidelity
+import tachiyomi.i18n.fox.pref_theme_cover_based_style_fruitsalad
+import tachiyomi.i18n.fox.pref_theme_cover_based_style_monochrome
+import tachiyomi.i18n.fox.pref_theme_cover_based_style_neutral
+import tachiyomi.i18n.fox.pref_theme_cover_based_style_rainbow
+import tachiyomi.i18n.fox.pref_theme_cover_based_style_tonalspot
+import tachiyomi.i18n.fox.pref_theme_cover_based_style_vibrant
 import tachiyomi.i18n.label_default
 import tachiyomi.i18n.pref_app_language
 import tachiyomi.i18n.pref_app_theme
@@ -72,6 +87,7 @@ object SettingsAppearanceScreen : SearchableSettings {
         uiPreferences: UiPreferences,
     ): Preference.PreferenceGroup {
         val context = LocalContext.current
+        val navigator = LocalNavigator.currentOrThrow
 
         val themeModePref = uiPreferences.themeMode()
         val themeMode by themeModePref.collectAsState()
@@ -104,6 +120,55 @@ object SettingsAppearanceScreen : SearchableSettings {
                         )
                     }
                 },
+                // FOX --> custom theme colour and palettes, ported from Komikku/Anikku
+                Preference.PreferenceItem.TextPreference(
+                    title = stringResource(FXMR.strings.pref_custom_color),
+                    subtitle = stringResource(FXMR.strings.custom_color_description),
+                    enabled = appTheme == AppTheme.CUSTOM,
+                    onClick = { navigator.push(AppCustomThemeColorPickerScreen()) },
+                ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = uiPreferences.customThemeStyle(),
+                    entries = PaletteStyle.entries
+                        .associateWith {
+                            when (it) {
+                                PaletteStyle.TonalSpot ->
+                                    stringResource(FXMR.strings.pref_theme_cover_based_style_tonalspot)
+
+                                PaletteStyle.Neutral ->
+                                    stringResource(FXMR.strings.pref_theme_cover_based_style_neutral)
+
+                                PaletteStyle.Vibrant ->
+                                    stringResource(FXMR.strings.pref_theme_cover_based_style_vibrant)
+
+                                PaletteStyle.Expressive ->
+                                    stringResource(FXMR.strings.pref_theme_cover_based_style_expressive)
+
+                                PaletteStyle.Rainbow ->
+                                    stringResource(FXMR.strings.pref_theme_cover_based_style_rainbow)
+
+                                PaletteStyle.FruitSalad ->
+                                    stringResource(FXMR.strings.pref_theme_cover_based_style_fruitsalad)
+
+                                PaletteStyle.Monochrome ->
+                                    stringResource(FXMR.strings.pref_theme_cover_based_style_monochrome)
+
+                                PaletteStyle.Fidelity ->
+                                    stringResource(FXMR.strings.pref_theme_cover_based_style_fidelity)
+
+                                PaletteStyle.Content ->
+                                    stringResource(FXMR.strings.pref_theme_cover_based_style_content)
+                            }
+                        }
+                        .toImmutableMap(),
+                    title = stringResource(FXMR.strings.pref_custom_theme_style),
+                    enabled = appTheme == AppTheme.CUSTOM,
+                    onValueChanged = {
+                        (context as? Activity)?.let { ActivityCompat.recreate(it) }
+                        true
+                    },
+                ),
+                // FOX <--
                 Preference.PreferenceItem.SwitchPreference(
                     preference = amoledPref,
                     title = stringResource(MR.strings.pref_dark_theme_pure_black),

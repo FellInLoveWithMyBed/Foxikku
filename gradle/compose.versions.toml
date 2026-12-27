@@ -13,6 +13,9 @@ ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling-preview" }
 ui-util = { module = "androidx.compose.ui:ui-util" }
 
 material3-core = { module = "androidx.compose.material3:material3", version = "1.5.0" }
+# FOX --> custom theme colour, ported from Komikku/Anikku
+colorpicker = { module = "com.github.skydoves:colorpicker-compose", version = "1.2.0" }
+# FOX <--
 material-icons = { module = "androidx.compose.material:material-icons-extended" }
 
 glance = "androidx.glance:glance-appwidget:1.2.0"

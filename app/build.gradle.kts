@@ -327,6 +327,11 @@ dependencies {
     implementation(libs.compose.webview)
     implementation(libs.compose.grid)
     implementation(libs.reorderable)
+    // FOX --> custom theme colour and cover based theme, ported from Komikku/Anikku
+    implementation(libs.materialKolor)
+    implementation(libs.palette.ktx)
+    implementation(compose.colorpicker)
+    // FOX <--
 
     // Logging
     implementation(libs.logcat)
