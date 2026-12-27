@@ -51,5 +51,7 @@
     <string name="mass_migration_dialog_copy_title">Copy %d entries</string>
     <string name="mass_migration_dialog_skipped">%d entries have no match and are not changed</string>
     <string name="mass_migration_library_action">Migrate to a new source</string>
+    <string name="mass_migration_custom_cover">Custom cover</string>
+    <string name="mass_migration_custom_background">Custom background</string>
     <!-- FOX <-->
 </resources>
