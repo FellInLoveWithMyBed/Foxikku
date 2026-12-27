@@ -12,6 +12,7 @@ import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.ResolvableSource
 import eu.kanade.tachiyomi.source.online.UriType
+import eu.kanade.tachiyomi.util.MangaUpdateMutex
 import kotlinx.coroutines.flow.update
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.domain.entries.manga.interactor.GetMangaByUrlAndSourceId
@@ -70,12 +71,14 @@ class DeepLinkMangaScreenModel(
         return if (localChapter == null) {
             // FOX --> one combined call, so extensions built for extensions-lib 1.6 work
             val knownChapters = getChaptersByMangaId.await(manga.id).map { it.toSChapter() }
-            val sourceChapters = source.getMangaUpdate(
-                manga = manga.toSManga(),
-                chapters = knownChapters,
-                fetchDetails = false,
-                fetchChapters = true,
-            ).chapters
+            val sourceChapters = MangaUpdateMutex.withLock(manga.id) {
+                source.getMangaUpdate(
+                    manga = manga.toSManga(),
+                    chapters = knownChapters,
+                    fetchDetails = false,
+                    fetchChapters = true,
+                )
+            }.chapters
             // FOX <--
             val newChapters = syncChaptersWithSource.await(sourceChapters, manga, source, false)
             newChapters.find { it.url == sChapter.url }

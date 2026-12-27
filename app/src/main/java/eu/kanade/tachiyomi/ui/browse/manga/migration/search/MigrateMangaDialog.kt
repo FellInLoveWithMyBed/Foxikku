@@ -32,6 +32,7 @@ import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.source.MangaSource
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.ui.browse.manga.migration.MangaMigrationFlags
+import eu.kanade.tachiyomi.util.MangaUpdateMutex
 import kotlinx.coroutines.flow.update
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
@@ -190,12 +191,14 @@ internal class MigrateMangaDialogScreenModel(
         try {
             // FOX --> one combined call, so extensions built for extensions-lib 1.6 work
             val knownChapters = getChaptersByMangaId.await(newManga.id).map { it.toSChapter() }
-            val chapters = source.getMangaUpdate(
-                manga = newManga.toSManga(),
-                chapters = knownChapters,
-                fetchDetails = false,
-                fetchChapters = true,
-            ).chapters
+            val chapters = MangaUpdateMutex.withLock(newManga.id) {
+                source.getMangaUpdate(
+                    manga = newManga.toSManga(),
+                    chapters = knownChapters,
+                    fetchDetails = false,
+                    fetchChapters = true,
+                )
+            }.chapters
             // FOX <--
 
             migrateMangaInternal(

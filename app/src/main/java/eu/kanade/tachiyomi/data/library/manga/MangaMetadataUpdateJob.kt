@@ -16,6 +16,7 @@ import eu.kanade.domain.entries.manga.model.toSManga
 import eu.kanade.domain.items.chapter.model.toSChapter
 import eu.kanade.tachiyomi.data.cache.MangaCoverCache
 import eu.kanade.tachiyomi.data.notification.Notifications
+import eu.kanade.tachiyomi.util.MangaUpdateMutex
 import eu.kanade.tachiyomi.util.prepUpdateCover
 import eu.kanade.tachiyomi.util.system.isRunning
 import eu.kanade.tachiyomi.util.system.workManager
@@ -126,12 +127,14 @@ class MangaMetadataUpdateJob(private val context: Context, workerParams: WorkerP
                                         // FOX --> one combined call, so extensions built for extensions-lib 1.6 work
                                         val knownChapters = getChaptersByMangaId.await(manga.id)
                                             .map { it.toSChapter() }
-                                        val networkManga = source.getMangaUpdate(
-                                            manga = manga.toSManga(),
-                                            chapters = knownChapters,
-                                            fetchDetails = true,
-                                            fetchChapters = false,
-                                        ).manga
+                                        val networkManga = MangaUpdateMutex.withLock(manga.id) {
+                                            source.getMangaUpdate(
+                                                manga = manga.toSManga(),
+                                                chapters = knownChapters,
+                                                fetchDetails = true,
+                                                fetchChapters = false,
+                                            )
+                                        }.manga
                                         // FOX <--
                                         val updatedManga = manga.prepUpdateCover(coverCache, networkManga, true)
                                             .copyFrom(networkManga)

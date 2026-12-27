@@ -40,6 +40,7 @@ import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.MangaSource
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
+import eu.kanade.tachiyomi.util.MangaUpdateMutex
 import eu.kanade.tachiyomi.util.chapter.getNextUnread
 import eu.kanade.tachiyomi.util.removeCovers
 import eu.kanade.tachiyomi.util.system.toast
@@ -302,12 +303,14 @@ class MangaScreenModel(
                 // FOX --> one combined call, so extensions built for extensions-lib 1.6 work
                 val knownChapters = getChaptersByMangaId.await(state.manga.id)
                     .map { it.toSChapter() }
-                val update = state.source.getMangaUpdate(
-                    manga = state.manga.toSManga(),
-                    chapters = knownChapters,
-                    fetchDetails = true,
-                    fetchChapters = false,
-                )
+                val update = MangaUpdateMutex.withLock(state.manga.id) {
+                    state.source.getMangaUpdate(
+                        manga = state.manga.toSManga(),
+                        chapters = knownChapters,
+                        fetchDetails = true,
+                        fetchChapters = false,
+                    )
+                }
                 updateManga.awaitUpdateFromSource(state.manga, update.manga, manualFetch)
                 // FOX <--
             }
@@ -605,12 +608,14 @@ class MangaScreenModel(
                 // FOX --> one combined call, so extensions built for extensions-lib 1.6 work
                 val knownChapters = getChaptersByMangaId.await(state.manga.id)
                     .map { it.toSChapter() }
-                val chapters = state.source.getMangaUpdate(
-                    manga = state.manga.toSManga(),
-                    chapters = knownChapters,
-                    fetchDetails = false,
-                    fetchChapters = true,
-                ).chapters
+                val chapters = MangaUpdateMutex.withLock(state.manga.id) {
+                    state.source.getMangaUpdate(
+                        manga = state.manga.toSManga(),
+                        chapters = knownChapters,
+                        fetchDetails = false,
+                        fetchChapters = true,
+                    )
+                }.chapters
                 // FOX <--
 
                 val newChapters = syncChaptersWithSource.await(

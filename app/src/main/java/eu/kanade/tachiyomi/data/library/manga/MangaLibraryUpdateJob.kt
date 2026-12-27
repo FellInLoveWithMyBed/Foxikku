@@ -29,6 +29,7 @@ import eu.kanade.tachiyomi.data.library.UpdateErrorStores
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import eu.kanade.tachiyomi.util.MangaUpdateMutex
 import eu.kanade.tachiyomi.util.storage.getUriCompat
 import eu.kanade.tachiyomi.util.system.createFileInCacheDir
 import eu.kanade.tachiyomi.util.system.isConnectedToWifi
@@ -378,12 +379,14 @@ class MangaLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
         // FOX --> one combined call, so extensions built for extensions-lib 1.6 work
         val fetchDetails = libraryPreferences.autoUpdateMetadata().get()
         val knownChapters = getChaptersByMangaId.await(manga.id).map { it.toSChapter() }
-        val update = source.getMangaUpdate(
-            manga = manga.toSManga(),
-            chapters = knownChapters,
-            fetchDetails = fetchDetails,
-            fetchChapters = true,
-        )
+        val update = MangaUpdateMutex.withLock(manga.id) {
+            source.getMangaUpdate(
+                manga = manga.toSManga(),
+                chapters = knownChapters,
+                fetchDetails = fetchDetails,
+                fetchChapters = true,
+            )
+        }
         if (fetchDetails) {
             updateManga.awaitUpdateFromSource(manga, update.manga, manualFetch = false, coverCache)
         }
