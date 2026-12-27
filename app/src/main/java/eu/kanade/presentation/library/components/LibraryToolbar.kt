@@ -21,6 +21,10 @@ import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.components.SearchToolbar
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.i18n.MR
+// FOX -->
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.mass_migration_library_action
+// FOX <--
 import tachiyomi.i18n.action_filter
 import tachiyomi.i18n.action_open_random_manga
 import tachiyomi.i18n.action_select_all
@@ -47,12 +51,18 @@ fun LibraryToolbar(
     onSearchQueryChange: (String?) -> Unit,
     scrollBehavior: TopAppBarScrollBehavior?,
     navigateUp: (() -> Unit)? = null,
+    // FOX -->
+    onClickMigrateSelected: (() -> Unit)? = null,
+    // FOX <--
 ) = when {
     selectedCount > 0 -> LibrarySelectionToolbar(
         selectedCount = selectedCount,
         onClickUnselectAll = onClickUnselectAll,
         onClickSelectAll = onClickSelectAll,
         onClickInvertSelection = onClickInvertSelection,
+        // FOX -->
+        onClickMigrateSelected = onClickMigrateSelected,
+        // FOX <--
     )
 
     else -> LibraryRegularToolbar(
@@ -139,24 +149,40 @@ private fun LibrarySelectionToolbar(
     onClickUnselectAll: () -> Unit,
     onClickSelectAll: () -> Unit,
     onClickInvertSelection: () -> Unit,
+    // FOX -->
+    onClickMigrateSelected: (() -> Unit)? = null,
+    // FOX <--
 ) {
     AppBar(
         titleContent = { Text(text = "$selectedCount") },
         actions = {
-            AppBarActions(
-                persistentListOf(
-                    AppBar.Action(
-                        title = stringResource(MR.strings.action_select_all),
-                        icon = Icons.Outlined.SelectAll,
-                        onClick = onClickSelectAll,
-                    ),
-                    AppBar.Action(
-                        title = stringResource(MR.strings.action_select_inverse),
-                        icon = Icons.Outlined.FlipToBack,
-                        onClick = onClickInvertSelection,
-                    ),
+            // FOX -->
+            // Mass migration action for the anime library (Fixer).
+            val actions = persistentListOf(
+                AppBar.Action(
+                    title = stringResource(MR.strings.action_select_all),
+                    icon = Icons.Outlined.SelectAll,
+                    onClick = onClickSelectAll,
                 ),
-            )
+                AppBar.Action(
+                    title = stringResource(MR.strings.action_select_inverse),
+                    icon = Icons.Outlined.FlipToBack,
+                    onClick = onClickInvertSelection,
+                ),
+            ).let { list ->
+                if (onClickMigrateSelected != null) {
+                    list.add(
+                        AppBar.OverflowAction(
+                            title = stringResource(FXMR.strings.mass_migration_library_action),
+                            onClick = onClickMigrateSelected,
+                        ),
+                    )
+                } else {
+                    list
+                }
+            }
+            AppBarActions(actions)
+            // FOX <--
         },
         isActionMode = true,
         onCancelActionMode = onClickUnselectAll,

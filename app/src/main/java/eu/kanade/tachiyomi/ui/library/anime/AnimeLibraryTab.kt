@@ -46,6 +46,9 @@ import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import kotlinx.collections.immutable.persistentListOf
+// FOX -->
+import mihon.feature.migration.config.MigrationConfigScreen
+// FOX <--
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -167,6 +170,17 @@ data object AnimeLibraryTab : Tab {
                     searchQuery = state.searchQuery,
                     onSearchQueryChange = screenModel::search,
                     scrollBehavior = scrollBehavior.takeIf { !tabVisible }, // For scroll overlay when no tab
+                    // FOX -->
+                    onClickMigrateSelected = if (state.selection.isNotEmpty()) {
+                        {
+                            navigator.push(
+                                MigrationConfigScreen(state.selection.map { it.anime.id }),
+                            )
+                        }
+                    } else {
+                        null
+                    },
+                    // FOX <--
                 )
             },
             bottomBar = {
