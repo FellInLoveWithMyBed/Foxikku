@@ -21,6 +21,12 @@ keytool -list -v -keystore keystore/foxikku.jks | grep SHA256
 "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs Foxikku-v0.4.4-arm64-v8a.apk
 ```
 
+On Windows use the jar, because there is no `apksigner` script:
+
+```bash
+java -jar "$ANDROID_HOME/build-tools/36.0.0/lib/apksigner.jar" verify --print-certs Foxikku-v0.4.4-arm64-v8a.apk
+```
+
 A release with another certificate is wrong. Do not publish it.
 
 ## Where the key lives
