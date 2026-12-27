@@ -1,12 +1,6 @@
 <div align="center">
 
-<img src="./.github/assets/banner-bw.png" alt="Foxikku banner" width="100%" />
-
-<br />
-
-<a href="https://github.com/FellInLoveWithMyBed/Foxikku">
-    <img src="./.github/assets/logo.png" alt="Foxikku" width="88" />
-</a>
+<img src="./.github/assets/banner-dark.png" alt="Foxikku banner" width="100%" />
 
 # Foxikku
 
