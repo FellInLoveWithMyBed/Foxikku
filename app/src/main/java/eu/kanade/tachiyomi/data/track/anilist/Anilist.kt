@@ -126,6 +126,10 @@ class Anilist(id: Long) :
 
     override fun getCompletionStatus(): Long = COMPLETED
 
+    // FOX --> two-way tracker sync, ported from Komikku
+    override fun hasNotStartedReading(status: Long): Boolean = status == PLAN_TO_READ || status == PLAN_TO_WATCH
+    // FOX <--
+
     override fun getScoreList(): ImmutableList<String> {
         return when (scorePreference.get()) {
             // 10 point

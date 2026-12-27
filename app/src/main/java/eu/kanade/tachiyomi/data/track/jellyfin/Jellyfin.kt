@@ -56,6 +56,10 @@ class Jellyfin(id: Long) : BaseTracker(id, "Jellyfin"), EnhancedAnimeTracker, An
 
     override fun getCompletionStatus(): Long = COMPLETED
 
+    // FOX --> two-way tracker sync, ported from Komikku
+    override fun hasNotStartedReading(status: Long): Boolean = status == UNSEEN
+    // FOX <--
+
     override fun getScoreList(): ImmutableList<String> = persistentListOf()
 
     override fun displayScore(track: DomainTrack): String = ""

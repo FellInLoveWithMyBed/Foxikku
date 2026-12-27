@@ -318,6 +318,10 @@ class AnimeScreenModel(
 
         startTorrentServer(state.source)
 
+        // FOX --> two-way tracker sync on refresh, ported from Komikku
+        syncTrackers()
+        // FOX <--
+
         if (fetchDetails) {
             syncRelatedAnime(forceRefresh = true)
         }
@@ -933,10 +937,20 @@ class AnimeScreenModel(
         }
     }
 
+    // FOX --> two-way tracker sync on refresh, ported from Komikku
+    private suspend fun syncTrackers() {
+        if (!trackPreferences.autoSyncProgressFromTrackers().get()) return
+        refreshTrackers(enhancedTrackersOnly = false)
+    }
+    // FOX <--
+
     private suspend fun refreshTrackers(
         refreshTracks: RefreshAnimeTracks = Injekt.get(),
+        // FOX --> two-way tracker sync, ported from Komikku
+        enhancedTrackersOnly: Boolean = true,
+        // FOX <--
     ) {
-        refreshTracks.await(animeId)
+        refreshTracks.await(animeId, enhancedTrackersOnly)
             .filter { it.first != null }
             .forEach { (track, e) ->
                 logcat(LogPriority.ERROR, e) {

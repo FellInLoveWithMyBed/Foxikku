@@ -26,10 +26,16 @@ fun Context.prepareTabletUiContext(): Context {
     val configuration = resources.configuration
     val expected = when (Injekt.get<UiPreferences>().tabletUiMode().get()) {
         TabletUiMode.AUTOMATIC ->
-            configuration.smallestScreenWidthDp >= when (configuration.orientation) {
-                Configuration.ORIENTATION_PORTRAIT -> TABLET_UI_MIN_SCREEN_WIDTH_PORTRAIT_DP
-                else -> TABLET_UI_MIN_SCREEN_WIDTH_LANDSCAPE_DP
+            // FOX --> use the tablet UI on TV boxes, ported from Anikku.
+            if (isTvBox(applicationContext)) {
+                true
+            } else {
+                configuration.smallestScreenWidthDp >= when (configuration.orientation) {
+                    Configuration.ORIENTATION_PORTRAIT -> TABLET_UI_MIN_SCREEN_WIDTH_PORTRAIT_DP
+                    else -> TABLET_UI_MIN_SCREEN_WIDTH_LANDSCAPE_DP
+                }
             }
+            // FOX <--
 
         TabletUiMode.ALWAYS -> true
 

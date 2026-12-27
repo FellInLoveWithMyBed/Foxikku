@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Strings added by Foxikku ports. -->
+    <string name="pref_auto_sync_progress_from_trackers">Auto sync progress from Trackers</string>
+    <string name="sync_progress_from_trackers_up_to_chapter">Sync progress from Trackers up to chapter %d</string>
+    <string name="sync_progress_from_trackers_up_to_episode">Sync progress from Trackers up to episode %d</string>
+</resources>

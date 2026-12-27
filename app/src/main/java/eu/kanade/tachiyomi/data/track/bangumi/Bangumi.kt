@@ -192,6 +192,10 @@ class Bangumi(id: Long) : BaseTracker(id, "Bangumi"), MangaTracker, AnimeTracker
 
     override fun getCompletionStatus(): Long = COMPLETED
 
+    // FOX --> two-way tracker sync, ported from Komikku
+    override fun hasNotStartedReading(status: Long): Boolean = status == PLAN_TO_READ
+    // FOX <--
+
     override suspend fun login(username: String, password: String) = login(password)
 
     suspend fun login(code: String) {

@@ -1,5 +1,6 @@
 package eu.kanade.domain.track.manga.interactor
 
+import android.app.Application
 import eu.kanade.domain.track.manga.model.toDbTrack
 import eu.kanade.domain.track.manga.model.toDomainTrack
 import eu.kanade.tachiyomi.data.database.models.manga.MangaTrack
@@ -9,14 +10,19 @@ import eu.kanade.tachiyomi.data.track.Tracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.source.MangaSource
 import eu.kanade.tachiyomi.util.lang.convertEpochMillisZone
+import eu.kanade.tachiyomi.util.system.toast
 import logcat.LogPriority
+import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.lang.withNonCancellableContext
+import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.history.manga.interactor.GetMangaHistory
 import tachiyomi.domain.items.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.track.manga.interactor.InsertMangaTrack
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.sync_progress_from_trackers_up_to_chapter
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.time.ZoneOffset
@@ -74,7 +80,14 @@ class AddMangaTracks(
                 }
             }
 
-            syncChapterProgressWithTrack.await(mangaId, track, tracker)
+            // FOX --> two-way tracker sync, ported from Komikku
+            syncChapterProgressWithTrack.await(mangaId, track, tracker)?.let {
+                val context = Injekt.get<Application>()
+                withUIContext {
+                    context.toast(context.stringResource(FXMR.strings.sync_progress_from_trackers_up_to_chapter, it))
+                }
+            }
+            // FOX <--
         }
     }
 
@@ -90,11 +103,20 @@ class AddMangaTracks(
                             (service as Tracker).mangaService.bind(track)
                             insertTrack.await(track.toDomainTrack(idRequired = false)!!)
 
+                            // FOX --> two-way tracker sync, ported from Komikku
                             syncChapterProgressWithTrack.await(
                                 manga.id,
                                 track.toDomainTrack(idRequired = false)!!,
                                 service.mangaService,
-                            )
+                            )?.let {
+                                val context = Injekt.get<Application>()
+                                withUIContext {
+                                    context.toast(
+                                        context.stringResource(FXMR.strings.sync_progress_from_trackers_up_to_chapter, it),
+                                    )
+                                }
+                            }
+                            // FOX <--
                         }
                     } catch (e: Exception) {
                         logcat(

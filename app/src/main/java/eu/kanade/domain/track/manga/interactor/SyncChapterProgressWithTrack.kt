@@ -12,6 +12,7 @@ import tachiyomi.domain.track.manga.interactor.InsertMangaTrack
 import tachiyomi.domain.track.manga.model.MangaTrack
 import kotlin.math.max
 
+// FOX --> two-way tracker sync, ported from Komikku
 class SyncChapterProgressWithTrack(
     private val updateChapter: UpdateChapter,
     private val insertTrack: InsertMangaTrack,
@@ -22,30 +23,62 @@ class SyncChapterProgressWithTrack(
         mangaId: Long,
         remoteTrack: MangaTrack,
         tracker: MangaTracker,
-    ) {
-        if (tracker !is EnhancedMangaTracker) {
-            return
+        enhancedTrackersOnly: Boolean = true,
+    ): Int? {
+        if (enhancedTrackersOnly && tracker !is EnhancedMangaTracker) {
+            return null
         }
 
-        val sortedChapters = getChaptersByMangaId.await(mangaId)
-            .sortedBy { it.chapterNumber }
+        // Current chapters in database, sort by source's order because database's order is a mess
+        val dbChapters = getChaptersByMangaId.await(mangaId)
+            .sortedByDescending { it.sourceOrder }
             .filter { it.isRecognizedNumber }
 
-        val chapterUpdates = sortedChapters
-            .filter { chapter -> chapter.chapterNumber <= remoteTrack.lastChapterRead && !chapter.read }
+        val sortedChapters = dbChapters
+            .sortedBy { it.chapterNumber }
+
+        var lastCheckChapter: Double
+        var checkingChapter = 0.0
+
+        /**
+         * Chapters to update to follow tracker: only continuous incremental chapters
+         * any abnormal chapter number will stop it from updating read status further.
+         * Some mangas has name such as Volume 2 Chapter 1 which will corrupt the order
+         * if we sort by chapterNumber.
+         */
+        val chapterUpdates = dbChapters
+            .takeWhile { chapter ->
+                lastCheckChapter = checkingChapter
+                checkingChapter = chapter.chapterNumber
+                chapter.chapterNumber >= lastCheckChapter && chapter.chapterNumber <= remoteTrack.lastChapterRead
+            }
+            .filter { chapter -> !chapter.read }
             .map { it.copy(read = true).toChapterUpdate() }
 
         // only take into account continuous reading
         val localLastRead = sortedChapters.takeWhile { it.read }.lastOrNull()?.chapterNumber ?: 0F
+        // Tracker will update to latest read chapter
         val lastRead = max(remoteTrack.lastChapterRead, localLastRead.toDouble())
         val updatedTrack = remoteTrack.copy(lastChapterRead = lastRead)
 
         try {
-            tracker.update(updatedTrack.toDbTrack())
-            updateChapter.awaitAll(chapterUpdates)
-            insertTrack.await(updatedTrack)
+            // Update Tracker to localLastRead if needed
+            if (lastRead > remoteTrack.lastChapterRead) {
+                tracker.update(updatedTrack.toDbTrack())
+                // update Track in database
+                insertTrack.await(updatedTrack)
+            }
+            // Always update local chapters following Tracker even past chapters
+            if (chapterUpdates.isNotEmpty() &&
+                !tracker.hasNotStartedReading(remoteTrack.status)
+            ) {
+                updateChapter.awaitAll(chapterUpdates)
+                return lastRead.toInt()
+            }
         } catch (e: Throwable) {
             logcat(LogPriority.WARN, e)
         }
+        return null
     }
 }
+// FOX <--

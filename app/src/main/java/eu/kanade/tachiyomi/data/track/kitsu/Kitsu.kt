@@ -101,6 +101,10 @@ class Kitsu(id: Long) :
 
     override fun getCompletionStatus(): Long = COMPLETED
 
+    // FOX --> two-way tracker sync, ported from Komikku
+    override fun hasNotStartedReading(status: Long): Boolean = status == PLAN_TO_READ || status == PLAN_TO_WATCH
+    // FOX <--
+
     override fun getScoreList(): ImmutableList<String> {
         val df = DecimalFormat("0.#")
         return (listOf("0") + IntRange(2, 20).map { df.format(it / 2f) }).toImmutableList()

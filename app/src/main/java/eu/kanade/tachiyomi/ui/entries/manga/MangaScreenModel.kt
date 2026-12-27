@@ -274,11 +274,21 @@ class MangaScreenModel(
             val fetchFromSourceTasks = listOf(
                 async { fetchMangaFromSource(manualFetch) },
                 async { fetchChaptersFromSource(manualFetch) },
+                // FOX --> two-way tracker sync on refresh, ported from Komikku
+                async { syncTrackers() },
+                // FOX <--
             )
             fetchFromSourceTasks.awaitAll()
             updateSuccessState { it.copy(isRefreshingData = false) }
         }
     }
+
+    // FOX --> two-way tracker sync on refresh, ported from Komikku
+    private suspend fun syncTrackers() {
+        if (!trackPreferences.autoSyncProgressFromTrackers().get()) return
+        refreshTrackers(enhancedTrackersOnly = false)
+    }
+    // FOX <--
 
     // Manga info - start
 
@@ -834,8 +844,11 @@ class MangaScreenModel(
 
     private suspend fun refreshTrackers(
         refreshTracks: RefreshMangaTracks = Injekt.get(),
+        // FOX --> two-way tracker sync, ported from Komikku
+        enhancedTrackersOnly: Boolean = true,
+        // FOX <--
     ) {
-        refreshTracks.await(mangaId)
+        refreshTracks.await(mangaId, enhancedTrackersOnly)
             .filter { it.first != null }
             .forEach { (track, e) ->
                 logcat(LogPriority.ERROR, e) {

@@ -23,6 +23,10 @@ private val insertTrack: InsertAnimeTrack by injectLazy()
 
 interface AnimeTracker {
 
+    // FOX --> two-way tracker sync, ported from Komikku. True when the tracker status means not started yet.
+    fun hasNotStartedReading(status: Long): Boolean = false
+    // FOX <--
+
     // Common functions
     fun getCompletionStatus(): Long
 

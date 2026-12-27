@@ -1,50 +1,93 @@
-Looking to report an issue/bug or make a feature request? Please refer to the [README file](https://github.com/aniyomiorg/aniyomi#issues-feature-requests-and-contributing).
+Thanks for your interest in contributing to Foxikku!
 
----
-
-Thanks for your interest in contributing to Aniyomi!
-
+Looking to report a bug or ask for a feature? Read the [README file](./README.md) first.
+Before you open a new issue, check the open [issues](https://github.com/FellInLoveWithMyBed/Foxikku/issues)
+and the [changelog](./CHANGELOG.md).
 
 # Code contributions
 
-Pull requests are welcome!
+Pull requests are welcome.
 
-If you're interested in taking on [an open issue](https://github.com/aniyomiorg/aniyomi/issues), please comment on it so others are aware.
-You do not need to ask for permission nor an assignment.
+If you want to work on an [open issue](https://github.com/FellInLoveWithMyBed/Foxikku/issues),
+write a comment on it so other people know. You do not need to ask for permission or wait
+for an assignment.
 
 ## Prerequisites
 
-Before you start, please note that the ability to use following technologies is **required** and that existing contributors will not actively teach them to you.
+You must know how to use these:
 
 - Basic [Android development](https://developer.android.com/)
 - [Kotlin](https://kotlinlang.org/)
 
+Existing contributors will not teach them to you.
+
 ### Tools
 
 - [Android Studio](https://developer.android.com/studio)
-- Emulator or phone with developer options enabled to test changes.
+- An emulator or a phone with developer options on, to test your changes.
 
-## Getting help
+## Build and check
 
-- Join [the Discord server](https://discord.gg/F32UjdJZrR) for online help and to ask questions while developing.
+The full app needs about 8 GB of RAM. Build it with:
+
+```bash
+./gradlew :app:assembleDebug
+```
+
+On a smaller machine, check one module instead:
+
+```bash
+./gradlew :source-api:compileDebugKotlinAndroid
+```
+
+## Fork rules
+
+Foxikku merges the anime features of
+[Anikku](https://github.com/komikku-app/anikku) into the base of
+[Aniyomi](https://github.com/aniyomiorg/aniyomi), and later the manga features of
+[Komikku](https://github.com/komikku-app/komikku). The full plan is in
+[MERGE_PLAN.md](./MERGE_PLAN.md).
+
+Follow these rules when you add a feature:
+
+- Port code from `komikku-app/anikku` only. Never copy from other forks.
+- One feature is one branch and one build check.
+- Wrap ported code in `// FOX -->` and `// FOX <--`, and name the fork the code came from.
+  This keeps future syncs readable.
+- Put new strings in a new `i18n-fox/` module. Do not edit the upstream `i18n/` or
+  `i18n-aniyomi/` modules.
+- Extend the existing SQLDelight schema. New `.sqm` migration numbers continue Aniyomi's
+  sequence. Never reuse a number.
+- Old backups must still restore when you add a field to the backup format.
+- `source-api` must not break installed anime or manga extensions.
+
+## Licences
+
+Foxikku is Apache-2.0. Before you copy code, check the licence of the source fork in
+[FORKS.md](./FORKS.md).
+
+- Apache-2.0 code can go into Foxikku. Keep the notice.
+- GPL-3.0 and AGPL-3.0 code cannot be copied. Read it, then write your own version of the
+  feature.
 
 # Translations
 
-Translations are done externally via Weblate. See [our website](https://aniyomi.org/docs/contribute#translation) for more details.
+The app follows the upstream string files. Add new strings to `i18n-fox/` and use English
+text. Do not change the upstream `i18n/` and `i18n-aniyomi/` modules.
 
+# Forks of Foxikku
 
-# Forks
+Forks are allowed as long as they follow [the project's LICENSE](./LICENSE).
 
-Forks are allowed so long as they abide by [the project's LICENSE](https://github.com/aniyomiorg/aniyomi/blob/main/LICENSE).
+When you make a fork, do these things to avoid confusion and install conflicts:
 
-When creating a fork, remember to:
+- Change the app name.
+- Change the app icon.
+- Change or disable the app update checker, at
+  `app/src/main/java/eu/kanade/tachiyomi/data/updater/AppUpdateChecker.kt`.
+- Change the `applicationId` in [`app/build.gradle.kts`](./app/build.gradle.kts).
 
-- To avoid confusion with the main app:
-    - Change the app name
-    - Change the app icon
-    - Change or disable the [app update checker](https://github.com/aniyomiorg/aniyomi/blob/main/app/src/main/java/eu/kanade/tachiyomi/data/updater/AppUpdateChecker.kt)
-- To avoid installation conflicts:
-    - Change the `applicationId` in [`build.gradle.kts`](https://github.com/aniyomiorg/aniyomi/blob/main/app/build.gradle.kts)
-- To avoid having your data polluting the main app's analytics and crash report services:
-    - If you want to use Firebase analytics, replace [`google-services.json`](https://github.com/aniyomiorg/aniyomi/blob/main/app/src/standard/google-services.json) with your own
-    - If you want to use ACRA crash reporting, replace the `ACRA_URI` endpoint in [`build.gradle.kts`](https://github.com/aniyomiorg/aniyomi/blob/main/app/build.gradle.kts) with your own
+# Getting help
+
+Open an [issue](https://github.com/FellInLoveWithMyBed/Foxikku/issues) or a discussion in the
+repository. Read the [code of conduct](./CODE_OF_CONDUCT.md) before you post.
