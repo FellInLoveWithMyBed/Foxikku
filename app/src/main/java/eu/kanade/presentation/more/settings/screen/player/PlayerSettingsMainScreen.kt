@@ -132,6 +132,12 @@ class PlayerSettingsMainScreen(private val mainSettings: Boolean) : Screen() {
             containerColor = containerColor,
             content = { contentPadding ->
                 val state = rememberLazyListState()
+                // FOX --> built here, not kept as a screen field: the item lambdas are not
+                // Serializable and Voyager saves the screen (BadParcelableException on process
+                // kill). A @Transient field would come back null after a restore, so the list is
+                // made in the content instead
+                val items = remember { playerSettingsItems() }
+                // FOX <--
                 val indexSelected = if (twoPane) {
                     items.indexOfFirst { it.screen::class == navigator.items.first()::class }
                         .also {
@@ -202,10 +208,8 @@ class PlayerSettingsMainScreen(private val mainSettings: Boolean) : Screen() {
         val screen: VoyagerScreen,
     )
 
-    // FOX --> not saved with the screen state: the item lambdas are not Serializable, and
-    // Voyager saves the screen, so a process kill in Settings > Player threw BadParcelableException
-    @Transient
-    private val items = listOf(
+    // FOX --> function, not a field, so the list is not saved with the screen
+    private fun playerSettingsItems(): List<Item> = listOf(
         Item(
             titleRes = AYMR.strings.pref_player_internal,
             subtitleRes = AYMR.strings.pref_player_internal_summary,
@@ -261,4 +265,5 @@ class PlayerSettingsMainScreen(private val mainSettings: Boolean) : Screen() {
             screen = PlayerSettingsAdvancedScreen,
         ),
     )
+    // FOX <--
 }
