@@ -77,6 +77,8 @@ import tachiyomi.i18n.charging
 import tachiyomi.i18n.connected_to_wifi
 import tachiyomi.i18n.default_category_summary
 import tachiyomi.i18n.disabled
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.pref_show_updating_progress_banner
 import tachiyomi.i18n.network_not_metered
 import tachiyomi.i18n.num_categories
 import tachiyomi.i18n.pref_category_library
@@ -352,6 +354,12 @@ object SettingsLibraryScreen : SearchableSettings {
                     preference = libraryPreferences.newShowUpdatesCount(),
                     title = stringResource(AYMR.strings.pref_library_update_show_tab_badge),
                 ),
+                // FOX --> progress banner toggle (item 10)
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = libraryPreferences.showUpdatingProgressBanner(),
+                    title = stringResource(FXMR.strings.pref_show_updating_progress_banner),
+                ),
+                // FOX <--
             ),
         )
     }

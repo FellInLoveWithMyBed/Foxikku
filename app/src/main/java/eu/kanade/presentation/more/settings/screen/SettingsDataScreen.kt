@@ -97,6 +97,8 @@ import tachiyomi.i18n.file_picker_error
 import tachiyomi.i18n.file_picker_uri_permission_unsupported
 import tachiyomi.i18n.file_select_backup
 import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.pref_show_restoring_progress_banner
+import tachiyomi.i18n.fox.pref_show_syncing_progress_banner
 import tachiyomi.i18n.fox.pref_sync_choose
 import tachiyomi.i18n.fox.pref_sync_interval
 import tachiyomi.i18n.fox.pref_sync_none
@@ -361,6 +363,11 @@ object SettingsDataScreen : SearchableSettings {
                             eu.kanade.tachiyomi.data.sync.SyncDataJob.startNow(context, manual = true)
                         },
                     ),
+                    // progress banner toggle (item 10)
+                    Preference.PreferenceItem.SwitchPreference(
+                        preference = syncPreferences.showSyncingProgressBanner(),
+                        title = stringResource(FXMR.strings.pref_show_syncing_progress_banner),
+                    ),
                 )
                 ).toPersistentList(),
         )
@@ -459,6 +466,12 @@ object SettingsDataScreen : SearchableSettings {
                         "\n\n" +
                         stringResource(MR.strings.last_auto_backup_info, relativeTimeSpanString(lastAutoBackup)),
                 ),
+                // FOX --> progress banner toggle (item 10)
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = backupPreferences.showRestoringProgressBanner(),
+                    title = stringResource(FXMR.strings.pref_show_restoring_progress_banner),
+                ),
+                // FOX <--
             ),
         )
     }

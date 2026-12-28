@@ -212,5 +212,9 @@
     <!-- Later beta check (28 Dec 2026): instant retry in the reader (Komikku v1.14.3). -->
     <string name="reader_pref_instant_retry">Skip queue on retry</string>
     <string name="reader_pref_instant_retry_summary">Retry a failed page at once instead of waiting for the pages in the queue to finish downloading</string>
+    <!-- Item 10 progress banner settings toggles (Komikku). -->
+    <string name="pref_show_restoring_progress_banner">Show restoring progress banner</string>
+    <string name="pref_show_syncing_progress_banner">Show syncing progress banner</string>
+    <string name="pref_show_updating_progress_banner">Show updating progress banner</string>
     <!-- FOX <-->
 </resources>
