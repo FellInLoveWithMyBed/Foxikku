@@ -38,6 +38,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
@@ -269,11 +270,14 @@ data class BrowseMangaSourceScreen(
                                     )
                                     // FOX --> the chip's own clickable eats the press before a long-press
                                     // detector on the chip starts, so a clear box over the chip takes both
-                                    // the tap and the long press (delete dialog)
+                                    // the tap and the long press (delete dialog). Its own semantics are
+                                    // cleared, so screen readers use the chip node and not a second
+                                    // unlabeled clickable
                                     Box(
                                         modifier = Modifier
                                             .matchParentSize()
                                             .clip(FilterChipDefaults.shape)
+                                            .clearAndSetSemantics {}
                                             .combinedClickable(
                                                 onClick = onClickSavedSearch,
                                                 onLongClick = { screenModel.onSavedSearchPress(savedSearch) },
