@@ -193,35 +193,47 @@ jobs:
           name: mapping-${{ github.sha }}
           path: app/build/outputs/mapping/release
 
-      # FOX --> rename the signed APKs and write the release notes
-      - name: Name the release APKs
+      # FOX --> one release asset, named Foxikku-v<version>-universal.apk, and write the release notes
+      - name: Name the release APK
         if: env.IS_TAG == 'true'
         run: |
           set -e
           cd app/build/outputs/apk/release
-          for abi in universal arm64-v8a armeabi-v7a x86 x86_64; do
-            mv "app-$abi-release.apk" "Foxikku-$TAG_NAME-$abi.apk"
-          done
+          mv app-universal-release.apk "Foxikku-$TAG_NAME-universal.apk"
           {
             echo "## Foxikku ${TAG_NAME#v}"
             echo
-            echo "Signed with the Foxikku release key, so the APKs install on current Android."
+            echo "Signed with the Foxikku release key, so it installs on current Android."
             echo
             echo "Signing certificate SHA-256: \`$EXPECTED_CERT_SHA256\`"
             echo
-            echo "Install the arm64-v8a APK on a phone. The universal APK works on any device."
+            echo "The universal APK works on any device."
             echo
             echo "### Checksums"
             echo
             echo "| APK | SHA-256 |"
             echo "| --- | --- |"
-            for file in Foxikku-*.apk; do
-              echo "| $file | $(sha256sum "$file" | awk '{ print $1 }') |"
-            done
+            echo "| Foxikku-$TAG_NAME-universal.apk | $(sha256sum "Foxikku-$TAG_NAME-universal.apk" | awk '{ print $1 }') |"
           } > "$GITHUB_WORKSPACE/release-notes.md"
 
-      - name: Create Release
+      # FOX --> skip when the release already has an asset, so a tag never ends up with two APKs
+      - name: Check for an existing release asset
         if: env.IS_TAG == 'true'
+        id: release_assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          count=$(gh release view "$TAG_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets | length' 2>/dev/null || echo 0)
+          if [ "$count" -gt 0 ]; then
+            echo "Release $TAG_NAME already has $count asset(s). Skipping upload."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create Release
+        if: env.IS_TAG == 'true' && steps.release_assets.outputs.skip != 'true'
         uses: softprops/action-gh-release@c95fe1489396fe8a9eb87c0abf8aa5b2ef267fda # v2.2.1
         with:
           tag_name: ${{ env.TAG_NAME }}
@@ -229,7 +241,7 @@ jobs:
           body_path: release-notes.md
           prerelease: false
           make_latest: true
-          files: app/build/outputs/apk/release/Foxikku-*.apk
+          files: app/build/outputs/apk/release/Foxikku-*-universal.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       # FOX <--
