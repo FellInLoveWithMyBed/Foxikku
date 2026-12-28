@@ -12,22 +12,26 @@ class PreferenceMutableState<T>(
     scope: CoroutineScope,
 ) : MutableState<T> {
 
-    private val state = mutableStateOf(preference.get())
+    // FOX --> the value comes from Preference<T> erased, so T is not checked at runtime.
+    // Never keep or return a null when the preference has a fallback, or the first non-null
+    // consumer of the state crashes (manga source browse toolbar, 28 Dec 2026).
+    private val state = mutableStateOf(preference.get() ?: preference.defaultValue())
 
     init {
         preference.changes()
-            .onEach { state.value = it }
+            .onEach { state.value = it ?: preference.defaultValue() }
             .launchIn(scope)
     }
 
     override var value: T
-        get() = state.value
+        get() = state.value ?: preference.defaultValue()
         set(value) {
             preference.set(value)
         }
 
     override fun component1(): T {
-        return state.value
+        // FOX <--
+        return value
     }
 
     override fun component2(): (T) -> Unit {
