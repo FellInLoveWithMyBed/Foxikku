@@ -30,6 +30,9 @@ class WebViewScreen(
             initialTitle = initialTitle,
             url = url,
             headers = screenModel.headers,
+            // FOX --> default user agent for the WebView (Anikku, 26 Dec 2026)
+            defaultUserAgentProvider = screenModel::defaultUserAgentProvider,
+            // FOX <--
             onUrlChange = { assistUrl = it },
             onShare = { screenModel.shareWebpage(context, it) },
             onOpenInBrowser = { screenModel.openInBrowser(context, it) },

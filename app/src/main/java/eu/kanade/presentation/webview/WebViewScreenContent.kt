@@ -39,6 +39,7 @@ import eu.kanade.presentation.components.WarningBanner
 import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.util.system.getHtml
 import eu.kanade.tachiyomi.util.system.setDefaultSettings
+import eu.kanade.tachiyomi.util.system.setUserAgent
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
 import tachiyomi.i18n.MR
@@ -57,6 +58,9 @@ fun WebViewScreenContent(
     onNavigateUp: () -> Unit,
     initialTitle: String?,
     url: String,
+    // FOX --> default user agent for the WebView (Anikku, 26 Dec 2026)
+    defaultUserAgentProvider: () -> String,
+    // FOX <--
     onShare: (String) -> Unit,
     onOpenInBrowser: (String) -> Unit,
     onClearCookies: (String) -> Unit,
@@ -229,9 +233,11 @@ fun WebViewScreenContent(
                     WebView.setWebContentsDebuggingEnabled(true)
                 }
 
-                headers["user-agent"]?.let {
-                    webView.settings.userAgentString = it
-                }
+                // FOX --> set the user agent and its matching client hints; header names are case-insensitive
+                // (Anikku, 26 Dec 2026)
+                val userAgent = headers.entries.firstOrNull { it.key.equals("user-agent", ignoreCase = true) }?.value
+                webView.setUserAgent(userAgent ?: defaultUserAgentProvider())
+                // FOX <--
             },
             client = webClient,
         )

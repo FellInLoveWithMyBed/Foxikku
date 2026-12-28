@@ -89,6 +89,9 @@ class WebViewActivity : BaseActivity() {
                 initialTitle = intent.extras?.getString(TITLE_KEY),
                 url = url,
                 headers = headers,
+                // FOX --> default user agent for the WebView (Anikku, 26 Dec 2026)
+                defaultUserAgentProvider = network::defaultUserAgentProvider,
+                // FOX <--
                 onUrlChange = { assistUrl = it },
                 onShare = this::shareWebpage,
                 onOpenInBrowser = this::openInBrowser,

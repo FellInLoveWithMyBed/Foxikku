@@ -44,6 +44,10 @@ class WebViewScreenModel(
         }
     }
 
+    // FOX --> default user agent for the WebView, the same one the app sends (Anikku, 26 Dec 2026)
+    fun defaultUserAgentProvider(): String = network.defaultUserAgentProvider()
+    // FOX <--
+
     fun shareWebpage(context: Context, url: String) {
         try {
             context.startActivity(url.toUri().toShareIntent(context, type = "text/plain"))
