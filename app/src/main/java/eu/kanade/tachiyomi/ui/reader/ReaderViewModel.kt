@@ -796,6 +796,12 @@ class ReaderViewModel @JvmOverloads constructor(
         mutableState.update { it.copy(dialog = null) }
     }
 
+    // FOX --> Autoscroll, ported from Komikku (SY reader extras).
+    fun toggleAutoScroll(enabled: Boolean) {
+        mutableState.update { it.copy(autoScroll = enabled) }
+    }
+    // FOX <--
+
     fun setBrightnessOverlayValue(value: Int) {
         mutableState.update { it.copy(brightnessOverlayValue = value) }
     }
@@ -971,6 +977,9 @@ class ReaderViewModel @JvmOverloads constructor(
         val dialog: Dialog? = null,
         val menuVisible: Boolean = false,
         @IntRange(from = -100, to = 100) val brightnessOverlayValue: Int = 0,
+        // FOX --> Autoscroll, ported from Komikku (SY reader extras).
+        val autoScroll: Boolean = false,
+        // FOX <--
     ) {
         val currentChapter: ReaderChapter?
             get() = viewerChapters?.currChapter

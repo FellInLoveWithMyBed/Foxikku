@@ -78,6 +78,10 @@ fun ReaderAppBars(
     cropEnabled: Boolean,
     onClickCropBorder: () -> Unit,
     onClickSettings: () -> Unit,
+    // FOX --> Autoscroll, ported from Komikku (SY reader extras).
+    isAutoScroll: Boolean,
+    onToggleAutoScroll: (Boolean) -> Unit,
+    // FOX <--
 ) {
     val isRtl = viewer is R2LPagerViewer
     val backgroundColor = MaterialTheme.colorScheme
@@ -219,6 +223,10 @@ fun ReaderAppBars(
                     cropEnabled = cropEnabled,
                     onClickCropBorder = onClickCropBorder,
                     onClickSettings = onClickSettings,
+                    // FOX --> Autoscroll, ported from Komikku (SY reader extras).
+                    isAutoScroll = isAutoScroll,
+                    onToggleAutoScroll = onToggleAutoScroll,
+                    // FOX <--
                 )
             }
         }

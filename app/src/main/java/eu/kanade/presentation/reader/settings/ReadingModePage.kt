@@ -1,13 +1,18 @@
 package eu.kanade.presentation.reader.settings
 
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.KeyboardType
 import eu.kanade.domain.entries.manga.model.readerOrientation
 import eu.kanade.domain.entries.manga.model.readingMode
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
@@ -16,6 +21,12 @@ import eu.kanade.tachiyomi.ui.reader.setting.ReaderSettingsScreenModel
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import eu.kanade.tachiyomi.ui.reader.viewer.webtoon.WebtoonViewer
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.eh_autoscroll
+import tachiyomi.i18n.fox.eh_autoscroll_freq_invalid
+import tachiyomi.i18n.fox.eh_autoscroll_help_message
+import tachiyomi.i18n.fox.eh_autoscroll_interval
+import tachiyomi.i18n.fox.pref_smooth_scroll
 import tachiyomi.i18n.pager_viewer
 import tachiyomi.i18n.pref_category_for_this_series
 import tachiyomi.i18n.pref_category_reading_mode
@@ -78,6 +89,10 @@ internal fun ColumnScope.ReadingModePage(screenModel: ReaderSettingsScreenModel)
         }
     }
 
+    // FOX --> Autoscroll, ported from Komikku (SY reader extras).
+    AutoscrollSettings(screenModel)
+    // FOX <--
+
     val viewer by screenModel.viewerFlow.collectAsState()
     if (viewer is WebtoonViewer) {
         WebtoonViewerSettings(screenModel)
@@ -85,6 +100,47 @@ internal fun ColumnScope.ReadingModePage(screenModel: ReaderSettingsScreenModel)
         PagerViewerSettings(screenModel)
     }
 }
+
+// FOX --> Autoscroll, ported from Komikku (SY reader extras).
+@Composable
+private fun ColumnScope.AutoscrollSettings(screenModel: ReaderSettingsScreenModel) {
+    HeadingItem(FXMR.strings.eh_autoscroll)
+
+    val intervalPref = screenModel.preferences.autoscrollInterval()
+    val interval by intervalPref.collectAsState()
+    var text by remember(interval) {
+        mutableStateOf(if (interval > 0f) interval.toString() else "")
+    }
+    val parsed = text.toDoubleOrNull()
+    val isValid = parsed != null && parsed > 0.0 && parsed <= 9999.0
+
+    OutlinedTextField(
+        value = text,
+        onValueChange = {
+            text = it
+            val newValue = it.toDoubleOrNull()
+            if (newValue != null && newValue > 0.0 && newValue <= 9999.0) {
+                intervalPref.set(newValue.toFloat())
+            }
+        },
+        label = { Text(stringResource(FXMR.strings.eh_autoscroll_interval)) },
+        isError = !isValid,
+        supportingText = {
+            Text(
+                stringResource(
+                    if (isValid) {
+                        FXMR.strings.eh_autoscroll_help_message
+                    } else {
+                        FXMR.strings.eh_autoscroll_freq_invalid
+                    },
+                ),
+            )
+        },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+    )
+}
+// FOX <--
 
 @Composable
 private fun ColumnScope.PagerViewerSettings(screenModel: ReaderSettingsScreenModel) {
@@ -229,6 +285,13 @@ private fun ColumnScope.WebtoonViewerSettings(screenModel: ReaderSettingsScreenM
         label = stringResource(MR.strings.pref_webtoon_disable_zoom_out),
         pref = screenModel.preferences.webtoonDisableZoomOut(),
     )
+
+    // FOX --> Smooth autoscroll for webtoon, ported from Komikku (SY reader extras).
+    CheckboxItem(
+        label = stringResource(FXMR.strings.pref_smooth_scroll),
+        pref = screenModel.preferences.smoothAutoScroll(),
+    )
+    // FOX <--
 }
 
 @Composable

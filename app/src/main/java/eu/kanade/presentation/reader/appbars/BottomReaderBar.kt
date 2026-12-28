@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -20,6 +22,8 @@ import eu.kanade.tachiyomi.ui.reader.setting.ReaderOrientation
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.action_settings
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.eh_autoscroll
 import tachiyomi.i18n.pref_crop_borders
 import tachiyomi.i18n.rotation_type
 import tachiyomi.i18n.viewer
@@ -35,6 +39,10 @@ fun BottomReaderBar(
     cropEnabled: Boolean,
     onClickCropBorder: () -> Unit,
     onClickSettings: () -> Unit,
+    // FOX --> Autoscroll, ported from Komikku (SY reader extras).
+    isAutoScroll: Boolean,
+    onToggleAutoScroll: (Boolean) -> Unit,
+    // FOX <--
 ) {
     Row(
         modifier = Modifier
@@ -64,6 +72,15 @@ fun BottomReaderBar(
                 contentDescription = stringResource(MR.strings.pref_crop_borders),
             )
         }
+
+        // FOX --> Autoscroll toggle, ported from Komikku (SY reader extras).
+        IconButton(onClick = { onToggleAutoScroll(!isAutoScroll) }) {
+            Icon(
+                imageVector = if (isAutoScroll) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                contentDescription = stringResource(FXMR.strings.eh_autoscroll),
+            )
+        }
+        // FOX <--
 
         IconButton(onClick = onClickSettings) {
             Icon(

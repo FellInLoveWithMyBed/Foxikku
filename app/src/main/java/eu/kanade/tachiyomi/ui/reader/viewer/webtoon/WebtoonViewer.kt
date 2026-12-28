@@ -290,10 +290,27 @@ class WebtoonViewer(val activity: ReaderActivity, val isContinuous: Boolean = tr
         }
     }
 
+    // FOX --> Autoscroll, ported from Komikku (SY reader extras).
+
+    /**
+     * Scrolls down by one screen height over [duration].
+     */
+    fun linearScroll(duration: kotlin.time.Duration) {
+        recycler.smoothScrollBy(
+            0,
+            activity.resources.displayMetrics.heightPixels,
+            android.view.animation.LinearInterpolator(),
+            duration.inWholeMilliseconds.toInt(),
+        )
+    }
+    // FOX <--
+
     /**
      * Scrolls down by [scrollDistance].
      */
-    private fun scrollDown() {
+    // FOX --> Autoscroll calls this from ReaderActivity.
+    fun scrollDown() {
+        // FOX <--
         if (config.usePageTransitions) {
             recycler.smoothScrollBy(0, scrollDistance)
         } else {

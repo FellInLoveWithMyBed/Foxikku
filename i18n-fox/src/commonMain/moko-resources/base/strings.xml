@@ -181,5 +181,11 @@
     <string name="sync_error">Sync error</string>
     <string name="watching">Watching</string>
     <string name="video_entry">Video</string>
+    <!-- Autoscroll, ported from Komikku (SY reader extras). -->
+    <string name="eh_autoscroll">Autoscroll</string>
+    <string name="eh_autoscroll_interval">Interval in seconds</string>
+    <string name="eh_autoscroll_freq_invalid">Invalid frequency</string>
+    <string name="eh_autoscroll_help_message">Automatically scroll to the next page in the specified interval. Interval is specified in seconds.</string>
+    <string name="pref_smooth_scroll">Smooth Auto Scroll</string>
     <!-- FOX <-->
 </resources>
