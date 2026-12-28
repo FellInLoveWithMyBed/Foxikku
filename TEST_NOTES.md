@@ -150,3 +150,12 @@ Not run on a phone. `:app:compileReleaseKotlin` online GREEN (`Quill Home/build-
 - Saved searches and feeds in backup/restore: ported `BackupSavedSearch` (proto 600) and `BackupFeed` (proto 610), creators and restorers, like Anikku. They are gated by the existing `options.libraryEntries` option, so no new backup/restore option is needed. The restorers run in one transaction, skip rows already present, and a feed reuses or creates its saved search once.
 - Sync merges saved searches and feeds without duplicates; `SyncManager` restores them and treats a change of only these lists as a remote change. Tests: `SavedSearchBackupTest` (3), plus new cases in `BackupCreatorTest`, `BackupRestorerTest`, `BackupDecoderTest` and `SyncServiceMergeTest`.
 - Quill request (not edited here): the saved-search chip long-press delete was fixed by Quill in `6ac6ed7ea`. Optional UI follow-up: a dedicated restore/backup toggle for saved searches and feeds if Library entries is too broad.
+
+## Self-review fixes on today's Quill commits (28 Dec 2026)
+
+Not run on a phone. `:app:compileReleaseKotlin` online GREEN (`Quill Home/build-check38.log`); whole-repo `spotlessCheck` GREEN (`Quill Home/spotless-check42.log`).
+
+- [ ] Settings > Player: open it, go Home, kill the app process, reopen the app and go back to Settings > Player. The list shows and no crash (follow-up to the crash fix: `d10a45aca`).
+- [ ] Sync on chapter seen: with the trigger on, read a chapter to the last page (one sync starts). Open the same read chapter again and jump to the last page: no new sync starts (`188aaa427`).
+- [ ] Saved search chips: a short tap still applies the search and a long press still opens the delete dialog (`cd4aa9650`). With TalkBack on, each chip is one node that reads the search name (not two).
+- [ ] Reader settings: type "15" in the autoscroll interval field and leave the screen with the Back button without pressing Done. Reopen the settings: the field shows 15 (`2bd1a91aa`).
