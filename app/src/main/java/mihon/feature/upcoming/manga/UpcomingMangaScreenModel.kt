@@ -12,11 +12,14 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import logcat.LogPriority
 import mihon.domain.upcoming.manga.interactor.GetUpcomingManga
 import tachiyomi.core.common.util.lang.launchIO
+import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.manga.model.Manga
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -92,10 +95,23 @@ class UpcomingMangaScreenModel(
             it.copy(isShowingUpdatingMangas = true, isLoadingUpdating = true, updatingItems = persistentListOf())
         }
         screenModelScope.launchIO {
-            val updatingItems = getUpcomingManga.updatingMangas().toUpcomingMangaUIModels()
+            val updatingItems = try {
+                getUpcomingManga.updatingMangas().toUpcomingMangaUIModels()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // Do not leave the loading screen on when the query fails
+                logcat(LogPriority.ERROR, e) { "Failed to load the entries to be updated" }
+                persistentListOf<UpcomingMangaUIModel>()
+            }
             mutableState.update { state ->
                 if (state.isShowingUpdatingMangas) {
-                    state.copy(updatingItems = updatingItems, isLoadingUpdating = false)
+                    state.copy(
+                        updatingItems = updatingItems,
+                        updatingEvents = updatingItems.toEvents(),
+                        updatingHeaderIndexes = updatingItems.getHeaderIndexes(),
+                        isLoadingUpdating = false,
+                    )
                 } else {
                     state
                 }
@@ -113,6 +129,8 @@ class UpcomingMangaScreenModel(
         val isShowingUpdatingMangas: Boolean = false,
         val isLoadingUpdating: Boolean = true,
         val updatingItems: ImmutableList<UpcomingMangaUIModel> = persistentListOf(),
+        val updatingEvents: ImmutableMap<LocalDate, Int> = persistentMapOf(),
+        val updatingHeaderIndexes: ImmutableMap<LocalDate, Int> = persistentMapOf(),
         // FOX <--
     )
 }

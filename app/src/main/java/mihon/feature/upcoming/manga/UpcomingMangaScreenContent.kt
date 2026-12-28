@@ -63,7 +63,9 @@ fun UpcomingMangaScreenContent(
     // FOX --> second mode "To be updated"
     val isShowingUpdatingMangas = state.isShowingUpdatingMangas
     val items = if (isShowingUpdatingMangas) state.updatingItems else state.items
-    val headerIndexes = state.headerIndexes
+    // FOX --> the updating list has its own dates and header positions; the calendar must follow the shown list
+    val events = if (isShowingUpdatingMangas) state.updatingEvents else state.events
+    val headerIndexes = if (isShowingUpdatingMangas) state.updatingHeaderIndexes else state.headerIndexes
     // FOX <--
     val onClickDay: (LocalDate, Int) -> Unit = { date, offset ->
         headerIndexes[date]?.let {
@@ -93,7 +95,7 @@ fun UpcomingMangaScreenContent(
             UpcomingMangaScreenLargeImpl(
                 listState = listState,
                 items = items,
-                events = state.events,
+                events = events,
                 paddingValues = paddingValues,
                 selectedYearMonth = state.selectedYearMonth,
                 setSelectedYearMonth = setSelectedYearMonth,
@@ -104,7 +106,7 @@ fun UpcomingMangaScreenContent(
             UpcomingMangaScreenSmallImpl(
                 listState = listState,
                 items = items,
-                events = state.events,
+                events = events,
                 paddingValues = paddingValues,
                 selectedYearMonth = state.selectedYearMonth,
                 setSelectedYearMonth = setSelectedYearMonth,
