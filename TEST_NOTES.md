@@ -44,6 +44,21 @@ One line per check. Tick only after you see it on the phone.
 ## Cast (Courier, feature 3)
 - [ ] Open the player, tap the cast icon top-right. The device list opens. Cast an http(s) stream to a Chromecast. Torrent or local files are skipped (no crash).
 
+## Later beta check ports (Fixer, 28 Dec 2026)
+- [ ] Settings > Data and storage > Sync with private settings OFF. Make a backup and open it with a proto viewer: there is no `connection_webdav_password` and no `connection_sync_client_api_key` under a plain key, and no private copy of either.
+- [ ] Sync once with private settings OFF: the data on the WebDAV folder or the SyncYomi server has no secret under the plain keys either.
+- [ ] Turn private settings ON and sync: both secrets are in the backup and in the sync data, under the private keys.
+- [ ] SyncYomi with a wrong host: the sync reports an error and the last sync time in the settings does not change.
+- [ ] Change only the WebDAV URL, then restore a backup that has no password: the old password is cleared, so it is not sent to the new server.
+- [ ] Two devices that sync: remove a manga from the library on device A, sync A, sync B. The manga leaves the library on B too. The same for an anime.
+- [ ] Turn off "Chapters" in the sync settings, sync: the read state on this device is not replaced by the remote one.
+- [ ] Kill the app during a restore and sync again: no entry stays stuck.
+- [ ] Open a source behind Cloudflare with the default Firefox user agent: the challenge page opens and the source loads, or one more try with an Android user agent solves it.
+- [ ] A site that redirects to another host before the challenge: the WebView shows the challenged host and the source loads.
+- [ ] Solve a challenge in the WebView screen, then open the source at once: it loads without a second WebView.
+- [ ] A challenge that cannot be solved: the request fails with the "cannot bypass" message instead of hanging, and no second WebView opens for the same host while one is solving.
+- [ ] No crash when the WebView renderer dies during a solve: only that request fails.
+
 ## Notes
 - Items 16 (dock Read/Resume) and 21 (fast browsing) are parked. Andrea must define them.
 - Discord uses Anikku's application id for now; Andrea decides whether to register a Foxikku one.
