@@ -15,6 +15,10 @@ import tachiyomi.i18n.aniyomi.pref_player_subtitle_lang
 import tachiyomi.i18n.aniyomi.pref_player_subtitle_lang_info
 import tachiyomi.i18n.aniyomi.pref_player_subtitle_whitelist
 import tachiyomi.i18n.aniyomi.pref_player_subtitle_whitelist_info
+// FOX --> include system fonts (Anikku v0.2.1)
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.player_pref_subtitle_system_fonts
+// FOX <--
 import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -36,6 +40,12 @@ object PlayerSettingsSubtitleScreen : SearchableSettings {
         val blacklist = subtitlePreferences.subtitleBlacklist()
 
         return listOf(
+            // FOX --> include system fonts in the subtitle font list (Anikku v0.2.1)
+            Preference.PreferenceItem.SwitchPreference(
+                preference = subtitlePreferences.subtitleSystemFonts,
+                title = stringResource(FXMR.strings.player_pref_subtitle_system_fonts),
+            ),
+            // FOX <--
             Preference.PreferenceItem.EditTextInfoPreference(
                 preference = langPref,
                 dialogSubtitle = stringResource(AYMR.strings.pref_player_subtitle_lang_info),

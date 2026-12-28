@@ -70,6 +70,9 @@ import eu.kanade.tachiyomi.ui.player.settings.SubtitlePreferences
 import `is`.xyz.mpv.MPVLib
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
+// FOX --> include system fonts (Anikku v0.2.1)
+import kotlinx.coroutines.flow.collectLatest
+// FOX <--
 import kotlinx.coroutines.withContext
 import tachiyomi.core.common.preference.deleteAndGet
 import tachiyomi.domain.storage.service.StorageManager
@@ -89,6 +92,9 @@ import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+// FOX --> include system fonts
+import java.io.File
+// FOX <--
 
 @SuppressLint("MutableCollectionMutableState")
 @Composable
@@ -107,24 +113,36 @@ fun SubtitleSettingsTypographyCard(
         }
         mutableStateOf(indicator)
     }
+    // FOX --> include system fonts (Anikku v0.2.1)
     LaunchedEffect(Unit) {
-        if (fontsDir == null) {
-            fontsLoadingIndicator = null
-            return@LaunchedEffect
-        }
-        withContext(Dispatchers.IO) {
-            fontsDir.listFiles()?.filter { file ->
-                file.name?.lowercase()?.matches(FONT_EXTENSION_REGEX) == true
-            }?.mapNotNull {
-                runCatching { TTFFile.open(it.openInputStream()).families.values.first() }.getOrNull()
-            }?.let {
-                fonts.addAll(
-                    it.distinct(),
-                )
+        preferences.subtitleSystemFonts.changes().collectLatest { includeSystemFonts ->
+            withContext(Dispatchers.IO) {
+                val fontFamilies = mutableListOf(preferences.subtitleFont().defaultValue())
+                fontsDir?.listFiles()?.filter { file ->
+                    file.name?.lowercase()?.matches(FONT_EXTENSION_REGEX) == true
+                }?.mapNotNull {
+                    runCatching {
+                        it.openInputStream().use { s -> TTFFile.open(s) }.families.values.first()
+                    }.getOrNull()
+                }?.let { fontFamilies.addAll(it) }
+                if (includeSystemFonts) {
+                    SYSTEM_FONT_DIRECTORIES.forEach { directory ->
+                        File(directory).listFiles()?.filter { file ->
+                            file.isFile && file.name.lowercase().matches(FONT_EXTENSION_REGEX)
+                        }?.forEach { file ->
+                            runCatching {
+                                file.inputStream().use { s -> TTFFile.open(s) }.families.values.first()
+                            }.getOrNull()?.let(fontFamilies::add)
+                        }
+                    }
+                }
+                fonts.clear()
+                fonts.addAll(fontFamilies.distinct())
+                fontsLoadingIndicator = null
             }
-            fontsLoadingIndicator = null
         }
     }
+    // FOX <--
 
     ExpandableCard(
         isExpanded = isExpanded,
@@ -362,6 +380,10 @@ fun SubtitleSettingsTypographyCard(
 }
 
 private val FONT_EXTENSION_REGEX = Regex(""".*\.[ot]tf${'$'}""")
+
+// FOX --> system font folders (Anikku v0.2.1)
+private val SYSTEM_FONT_DIRECTORIES = listOf("/system/fonts/", "/product/fonts/")
+// FOX <--
 
 fun resetTypography(preferences: SubtitlePreferences) {
     MPVLib.setPropertyBoolean("sub-bold", preferences.boldSubtitles().deleteAndGet())

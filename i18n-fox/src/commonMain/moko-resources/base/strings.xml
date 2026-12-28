@@ -207,5 +207,7 @@
     <string name="label_to_be_updated">To be updated</string>
     <!-- Later beta check (28 Dec 2026): skip broken tracks (Anikku v0.2.1). -->
     <string name="pref_download_ignore_broken_tracks">Skip broken external tracks</string>
+    <!-- Later beta check (28 Dec 2026): system fonts for subtitles (Anikku v0.2.1). -->
+    <string name="player_pref_subtitle_system_fonts">Include system fonts</string>
     <!-- FOX <-->
 </resources>
