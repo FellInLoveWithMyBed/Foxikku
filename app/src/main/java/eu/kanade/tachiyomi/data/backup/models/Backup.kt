@@ -20,6 +20,10 @@ data class LegacyBackup(
     @ProtoNumber(107) var backupAnimeExtensionStores: List<BackupExtensionStore> = emptyList(),
     @ProtoNumber(108) var backupMangaExtensionRepo: List<BackupExtensionRepos> = emptyList(),
     @ProtoNumber(109) var backupCustomButton: List<BackupCustomButtons> = emptyList(),
+    // FOX --> saved searches and feeds, same numbers as Anikku
+    @ProtoNumber(600) var backupSavedSearches: List<BackupSavedSearch> = emptyList(),
+    @ProtoNumber(610) var backupFeeds: List<BackupFeed> = emptyList(),
+    // FOX <--
 ) {
     fun toBackup(): Backup {
         return Backup(
@@ -37,6 +41,8 @@ data class LegacyBackup(
             backupExtensions = backupExtensions,
             backupAnimeExtensionStores = backupAnimeExtensionStores,
             backupCustomButton = backupCustomButton,
+            backupSavedSearches = backupSavedSearches,
+            backupFeeds = backupFeeds,
         )
     }
 }
@@ -59,4 +65,9 @@ data class Backup(
     @ProtoNumber(504) var backupExtensions: List<BackupExtension> = emptyList(),
     @ProtoNumber(505) var backupAnimeExtensionStores: List<BackupExtensionStore> = emptyList(),
     @ProtoNumber(506) var backupCustomButton: List<BackupCustomButtons> = emptyList(),
+
+    // FOX --> saved searches and feeds, same numbers as Anikku
+    @ProtoNumber(600) var backupSavedSearches: List<BackupSavedSearch> = emptyList(),
+    @ProtoNumber(610) var backupFeeds: List<BackupFeed> = emptyList(),
+    // FOX <--
 )

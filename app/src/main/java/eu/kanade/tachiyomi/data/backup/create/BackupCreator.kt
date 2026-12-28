@@ -11,11 +11,13 @@ import eu.kanade.tachiyomi.data.backup.create.creators.AnimeExtensionStoresBacku
 import eu.kanade.tachiyomi.data.backup.create.creators.AnimeSourcesBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.CustomButtonBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.ExtensionsBackupCreator
+import eu.kanade.tachiyomi.data.backup.create.creators.FeedBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.MangaBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.MangaCategoriesBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.MangaExtensionRepoBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.MangaSourcesBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.PreferenceBackupCreator
+import eu.kanade.tachiyomi.data.backup.create.creators.SavedSearchBackupCreator
 import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.data.backup.models.BackupAnime
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeSource
@@ -24,8 +26,10 @@ import eu.kanade.tachiyomi.data.backup.models.BackupCustomButtons
 import eu.kanade.tachiyomi.data.backup.models.BackupExtension
 import eu.kanade.tachiyomi.data.backup.models.BackupExtensionRepos
 import eu.kanade.tachiyomi.data.backup.models.BackupExtensionStore
+import eu.kanade.tachiyomi.data.backup.models.BackupFeed
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import eu.kanade.tachiyomi.data.backup.models.BackupPreference
+import eu.kanade.tachiyomi.data.backup.models.BackupSavedSearch
 import eu.kanade.tachiyomi.data.backup.models.BackupSource
 import eu.kanade.tachiyomi.data.backup.models.BackupSourcePreferences
 import kotlinx.serialization.protobuf.ProtoBuf
@@ -76,6 +80,8 @@ class BackupCreator(
     private val animeSourcesBackupCreator: AnimeSourcesBackupCreator = AnimeSourcesBackupCreator(),
     private val mangaSourcesBackupCreator: MangaSourcesBackupCreator = MangaSourcesBackupCreator(),
     private val extensionsBackupCreator: ExtensionsBackupCreator = ExtensionsBackupCreator(context),
+    private val savedSearchBackupCreator: SavedSearchBackupCreator = SavedSearchBackupCreator(),
+    private val feedBackupCreator: FeedBackupCreator = FeedBackupCreator(),
     // FOX --> seams for the JVM unit tests; the defaults are the app behavior
     private val backupFileValidator: BackupFileValidator = BackupFileValidator(context),
     private val getUniFile: (Context, Uri) -> UniFile? = { ctx, fileUri -> UniFile.fromUri(ctx, fileUri) },
@@ -132,6 +138,8 @@ class BackupCreator(
                 backupExtensions = backupExtensions(options),
                 backupAnimeExtensionStores = backupAnimeExtensionStores(options),
                 backupCustomButton = backupCustomButtons(options),
+                backupSavedSearches = backupSavedSearches(options),
+                backupFeeds = backupFeeds(options),
             )
 
             val byteArray = parser.encodeToByteArray(Backup.serializer(), backup)
@@ -217,6 +225,18 @@ class BackupCreator(
         if (!options.customButton) return emptyList()
 
         return customButtonBackupCreator()
+    }
+
+    private suspend fun backupSavedSearches(options: BackupOptions): List<BackupSavedSearch> {
+        if (!options.libraryEntries) return emptyList()
+
+        return savedSearchBackupCreator()
+    }
+
+    private suspend fun backupFeeds(options: BackupOptions): List<BackupFeed> {
+        if (!options.libraryEntries) return emptyList()
+
+        return feedBackupCreator()
     }
 
     private fun backupSourcePreferences(options: BackupOptions): List<BackupSourcePreferences> {

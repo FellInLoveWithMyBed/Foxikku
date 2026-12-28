@@ -10,18 +10,22 @@ import eu.kanade.tachiyomi.data.backup.models.BackupCustomButtons
 import eu.kanade.tachiyomi.data.backup.models.BackupExtension
 import eu.kanade.tachiyomi.data.backup.models.BackupExtensionRepos
 import eu.kanade.tachiyomi.data.backup.models.BackupExtensionStore
+import eu.kanade.tachiyomi.data.backup.models.BackupFeed
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import eu.kanade.tachiyomi.data.backup.models.BackupPreference
+import eu.kanade.tachiyomi.data.backup.models.BackupSavedSearch
 import eu.kanade.tachiyomi.data.backup.models.BackupSourcePreferences
 import eu.kanade.tachiyomi.data.backup.restore.restorers.AnimeCategoriesRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.AnimeExtensionStoreRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.AnimeRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.CustomButtonRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.ExtensionsRestorer
+import eu.kanade.tachiyomi.data.backup.restore.restorers.FeedRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.MangaCategoriesRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.MangaExtensionRepoRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.MangaRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.PreferenceRestorer
+import eu.kanade.tachiyomi.data.backup.restore.restorers.SavedSearchRestorer
 import eu.kanade.tachiyomi.util.system.createFileInCacheDir
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
@@ -35,6 +39,7 @@ import tachiyomi.i18n.app_settings
 import tachiyomi.i18n.categories
 import tachiyomi.i18n.extensionRepo_settings
 import tachiyomi.i18n.extensionStores
+import tachiyomi.i18n.label_library
 import tachiyomi.i18n.source_settings
 import java.io.File
 import java.text.SimpleDateFormat
@@ -55,6 +60,8 @@ class BackupRestorer(
     private val animeRestorer: AnimeRestorer = AnimeRestorer(),
     private val mangaRestorer: MangaRestorer = MangaRestorer(),
     private val extensionsRestorer: ExtensionsRestorer = ExtensionsRestorer(context),
+    private val savedSearchRestorer: SavedSearchRestorer = SavedSearchRestorer(),
+    private val feedRestorer: FeedRestorer = FeedRestorer(),
     // FOX --> seam for the JVM unit tests; the default is the app behavior
     private val backupDecoder: BackupDecoder = BackupDecoder(context),
     // FOX <--
@@ -98,7 +105,7 @@ class BackupRestorer(
         mangaSourceMapping = backupMangaMaps.associate { it.sourceId to it.name }
 
         if (options.libraryEntries) {
-            restoreAmount += backup.backupManga.size + backup.backupAnime.size
+            restoreAmount += backup.backupManga.size + backup.backupAnime.size + 1
         }
         if (options.categories) {
             restoreAmount += 2 // +2 for anime and manga categories
@@ -135,6 +142,7 @@ class BackupRestorer(
             if (options.libraryEntries) {
                 restoreAnime(backup.backupAnime, if (options.categories) backup.backupAnimeCategories else emptyList())
                 restoreManga(backup.backupManga, if (options.categories) backup.backupCategories else emptyList())
+                restoreSavedSearchesAndFeeds(backup.backupSavedSearches, backup.backupFeeds)
             }
             if (options.extensionStores) {
                 restoreExtensionStores(backup.backupAnimeExtensionStores, backup.backupMangaExtensionRepo)
@@ -206,6 +214,23 @@ class BackupRestorer(
                 restoreProgress += 1
                 notifier.showRestoreProgress(it.title, restoreProgress, restoreAmount, isSync)
             }
+    }
+
+    private fun CoroutineScope.restoreSavedSearchesAndFeeds(
+        backupSavedSearches: List<BackupSavedSearch>,
+        backupFeeds: List<BackupFeed>,
+    ) = launch {
+        ensureActive()
+        savedSearchRestorer.restoreSavedSearches(backupSavedSearches)
+        feedRestorer.restoreFeeds(backupFeeds)
+
+        restoreProgress += 1
+        notifier.showRestoreProgress(
+            context.stringResource(MR.strings.label_library),
+            restoreProgress,
+            restoreAmount,
+            isSync,
+        )
     }
 
     private fun CoroutineScope.restoreAppPreferences(

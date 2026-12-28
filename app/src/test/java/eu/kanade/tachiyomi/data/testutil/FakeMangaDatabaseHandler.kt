@@ -20,6 +20,9 @@ class FakeMangaDatabaseHandler(
 
     var subscribeToListFlow: Flow<List<Any?>> = flowOf(emptyList())
 
+    /** Results for successive `awaitList` calls, used when a block reads more than one query. */
+    val awaitListResults: ArrayDeque<List<Any?>> = ArrayDeque()
+
     val awaitTransactions = mutableListOf<Boolean>()
     val awaitListTransactions = mutableListOf<Boolean>()
     var awaitOneExecutableCalls = 0
@@ -35,7 +38,8 @@ class FakeMangaDatabaseHandler(
         block: suspend Database.() -> Query<T>,
     ): List<T> {
         awaitListTransactions += inTransaction
-        return awaitListResult as List<T>
+        val result = if (awaitListResults.isEmpty()) awaitListResult else awaitListResults.removeFirst()
+        return result as List<T>
     }
 
     override suspend fun <T : Any> awaitOne(

@@ -153,7 +153,7 @@ class WebDavSyncService(
 
             else -> {
                 if (response.isSuccessful) {
-                    val newETag = response.headers["ETag"]?.trim('"') ?: ""
+                    val newETag = response.headers["ETag"] ?: ""
                     val bytes = response.body.byteStream().use { it.readBytes() }
                     try {
                         val backup = if (BackupDetector.isLegacyBackup(bytes)) {
@@ -196,7 +196,7 @@ class WebDavSyncService(
 
         return when {
             response.isSuccessful -> {
-                val newETag = response.headers["ETag"]?.trim('"') ?: ""
+                val newETag = response.headers["ETag"] ?: ""
                 if (newETag.isNotEmpty()) syncPreferences.lastSyncEtag().set(newETag)
                 response.close()
                 logcat(LogPriority.DEBUG) { "WebDAV sync completed" }

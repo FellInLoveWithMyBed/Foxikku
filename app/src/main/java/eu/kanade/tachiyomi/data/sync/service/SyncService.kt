@@ -7,8 +7,10 @@ import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.data.backup.models.BackupAnime
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeSource
 import eu.kanade.tachiyomi.data.backup.models.BackupCategory
+import eu.kanade.tachiyomi.data.backup.models.BackupFeed
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import eu.kanade.tachiyomi.data.backup.models.BackupPreference
+import eu.kanade.tachiyomi.data.backup.models.BackupSavedSearch
 import eu.kanade.tachiyomi.data.backup.models.BackupSource
 import eu.kanade.tachiyomi.data.backup.models.BackupSourcePreferences
 import eu.kanade.tachiyomi.data.backup.models.withPrivateKeys
@@ -99,6 +101,11 @@ abstract class SyncService(
             backupCustomButton = localBackup?.backupCustomButton
                 ?: remoteBackup?.backupCustomButton
                 ?: emptyList(),
+            backupSavedSearches = mergeSavedSearches(
+                localBackup?.backupSavedSearches,
+                remoteBackup?.backupSavedSearches,
+            ),
+            backupFeeds = mergeFeeds(localBackup?.backupFeeds, remoteBackup?.backupFeeds),
         )
 
         return SyncData(
@@ -285,6 +292,36 @@ abstract class SyncService(
         remotePreferences.orEmpty().forEach { merged[it.sourceKey] = it }
         localPreferences.orEmpty().forEach { merged[it.sourceKey] = it }
         return merged.values.toList()
+    }
+
+    private fun mergeSavedSearches(
+        localSavedSearches: List<BackupSavedSearch>?,
+        remoteSavedSearches: List<BackupSavedSearch>?,
+    ): List<BackupSavedSearch> {
+        return (localSavedSearches.orEmpty() + remoteSavedSearches.orEmpty()).distinctBy { savedSearch ->
+            listOf(
+                savedSearch.source.toString(),
+                savedSearch.name,
+                savedSearch.query,
+                savedSearch.filterList.ifBlank { "[]" },
+            )
+        }
+    }
+
+    private fun mergeFeeds(
+        localFeeds: List<BackupFeed>?,
+        remoteFeeds: List<BackupFeed>?,
+    ): List<BackupFeed> {
+        return (localFeeds.orEmpty() + remoteFeeds.orEmpty()).distinctBy { feed ->
+            val savedSearch = feed.savedSearch
+            listOf(
+                feed.source.toString(),
+                feed.global.toString(),
+                savedSearch?.name.orEmpty(),
+                savedSearch?.query.orEmpty(),
+                savedSearch?.filterList.orEmpty().ifBlank { "[]" },
+            )
+        }
     }
 }
 // FOX <--

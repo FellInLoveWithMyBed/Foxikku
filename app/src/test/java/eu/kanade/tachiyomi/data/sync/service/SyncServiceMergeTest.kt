@@ -3,8 +3,10 @@ package eu.kanade.tachiyomi.data.sync.service
 import android.content.Context
 import eu.kanade.domain.sync.SyncPreferences
 import eu.kanade.tachiyomi.data.backup.models.Backup
+import eu.kanade.tachiyomi.data.backup.models.BackupFeed
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import eu.kanade.tachiyomi.data.backup.models.BackupPreference
+import eu.kanade.tachiyomi.data.backup.models.BackupSavedSearch
 import eu.kanade.tachiyomi.data.backup.models.StringPreferenceValue
 import eu.kanade.tachiyomi.data.testutil.FakePreferenceStore
 import io.kotest.matchers.shouldBe
@@ -122,6 +124,35 @@ class SyncServiceMergeTest {
         merged.favoriteModifiedAt shouldBe 200L
         merged.dateAdded shouldBe 1000L
         merged.version shouldBe 5L
+    }
+
+    @Test
+    fun `merge unions saved searches and feeds without duplicates`() {
+        val localSearch = BackupSavedSearch(name = "Common", query = "q", filterList = "[]", source = 1L)
+        val remoteSearch = BackupSavedSearch(name = "Remote", query = "r", filterList = "[]", source = 2L)
+        val local = SyncData(
+            backup = Backup(
+                backupSavedSearches = listOf(localSearch),
+                backupFeeds = listOf(BackupFeed(source = 1L, global = true, savedSearch = localSearch)),
+            ),
+        )
+        val remote = SyncData(
+            backup = Backup(
+                backupSavedSearches = listOf(localSearch, remoteSearch),
+                backupFeeds = listOf(
+                    BackupFeed(source = 1L, global = true, savedSearch = localSearch),
+                    BackupFeed(source = 2L, global = false, savedSearch = remoteSearch),
+                ),
+            ),
+        )
+
+        val merged = service().merge(local, remote).backup!!
+
+        merged.backupSavedSearches shouldBe listOf(localSearch, remoteSearch)
+        merged.backupFeeds shouldBe listOf(
+            BackupFeed(source = 1L, global = true, savedSearch = localSearch),
+            BackupFeed(source = 2L, global = false, savedSearch = remoteSearch),
+        )
     }
 
     private fun localBackupWithTheme() = SyncData(

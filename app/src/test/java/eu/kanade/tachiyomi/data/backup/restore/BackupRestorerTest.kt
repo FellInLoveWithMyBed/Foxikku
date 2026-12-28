@@ -13,8 +13,10 @@ import eu.kanade.tachiyomi.data.backup.models.BackupCustomButtons
 import eu.kanade.tachiyomi.data.backup.models.BackupExtension
 import eu.kanade.tachiyomi.data.backup.models.BackupExtensionRepos
 import eu.kanade.tachiyomi.data.backup.models.BackupExtensionStore
+import eu.kanade.tachiyomi.data.backup.models.BackupFeed
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import eu.kanade.tachiyomi.data.backup.models.BackupPreference
+import eu.kanade.tachiyomi.data.backup.models.BackupSavedSearch
 import eu.kanade.tachiyomi.data.backup.models.BackupSourcePreferences
 import eu.kanade.tachiyomi.data.backup.models.StringPreferenceValue
 import eu.kanade.tachiyomi.data.backup.restore.restorers.AnimeCategoriesRestorer
@@ -22,10 +24,12 @@ import eu.kanade.tachiyomi.data.backup.restore.restorers.AnimeExtensionStoreRest
 import eu.kanade.tachiyomi.data.backup.restore.restorers.AnimeRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.CustomButtonRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.ExtensionsRestorer
+import eu.kanade.tachiyomi.data.backup.restore.restorers.FeedRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.MangaCategoriesRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.MangaExtensionRepoRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.MangaRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.PreferenceRestorer
+import eu.kanade.tachiyomi.data.backup.restore.restorers.SavedSearchRestorer
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -56,6 +60,8 @@ class BackupRestorerTest {
     private val animeRestorer = mockk<AnimeRestorer>(relaxed = true)
     private val mangaRestorer = mockk<MangaRestorer>(relaxed = true)
     private val extensionsRestorer = mockk<ExtensionsRestorer>(relaxed = true)
+    private val savedSearchRestorer = mockk<SavedSearchRestorer>(relaxed = true)
+    private val feedRestorer = mockk<FeedRestorer>(relaxed = true)
 
     @Test
     fun `restore skips every part that the options turn off`(): Unit = runBlocking {
@@ -84,6 +90,8 @@ class BackupRestorerTest {
         coVerify(exactly = 0) { animeExtensionStoreRestorer(any()) }
         coVerify(exactly = 0) { mangaExtensionRepoRestorer(any()) }
         coVerify(exactly = 0) { customButtonRestorer(any()) }
+        coVerify(exactly = 0) { savedSearchRestorer.restoreSavedSearches(any()) }
+        coVerify(exactly = 0) { feedRestorer.restoreFeeds(any()) }
         verify(exactly = 0) { extensionsRestorer.restoreExtensions(any()) }
         verify(exactly = 1) { notifier.showRestoreComplete(any(), 0, any(), any(), true) }
         file.delete()
@@ -117,6 +125,8 @@ class BackupRestorerTest {
         coVerify(exactly = 1) { animeExtensionStoreRestorer(any()) }
         coVerify(exactly = 1) { mangaExtensionRepoRestorer(any()) }
         coVerify(exactly = 1) { customButtonRestorer(any()) }
+        coVerify(exactly = 1) { savedSearchRestorer.restoreSavedSearches(any()) }
+        coVerify(exactly = 1) { feedRestorer.restoreFeeds(any()) }
         verify(exactly = 1) { extensionsRestorer.restoreExtensions(any()) }
         file.delete()
     }
@@ -136,6 +146,22 @@ class BackupRestorerTest {
         }
         coVerify(exactly = 1) {
             preferenceRestorer.restoreApp(any(), match { it?.names() == listOf("Manga cat") })
+        }
+        file.delete()
+    }
+
+    @Test
+    fun `restore passes saved searches and feeds to the restorers when library entries are on`(): Unit = runBlocking {
+        val file = backupFile(allPartsBackup())
+        val restorer = restorer()
+
+        restorer.restore(uri, RestoreOptions())
+
+        coVerify(exactly = 1) {
+            savedSearchRestorer.restoreSavedSearches(match { it.single().name == "Search" })
+        }
+        coVerify(exactly = 1) {
+            feedRestorer.restoreFeeds(match { it.single().savedSearch?.name == "Search" })
         }
         file.delete()
     }
@@ -195,6 +221,8 @@ class BackupRestorerTest {
         animeRestorer = animeRestorer,
         mangaRestorer = mangaRestorer,
         extensionsRestorer = extensionsRestorer,
+        savedSearchRestorer = savedSearchRestorer,
+        feedRestorer = feedRestorer,
         backupDecoder = BackupDecoder(context, ProtoBuf.Default),
     ).also {
         coEvery { animeRestorer.sortByNew(any()) } answers { firstArg() }
@@ -243,6 +271,16 @@ class BackupRestorerTest {
                 content = "content",
                 longPressContent = "",
                 onStartup = "",
+            ),
+        ),
+        backupSavedSearches = listOf(
+            BackupSavedSearch(name = "Search", query = "q", filterList = "[]", source = 1L),
+        ),
+        backupFeeds = listOf(
+            BackupFeed(
+                source = 1L,
+                global = true,
+                savedSearch = BackupSavedSearch(name = "Search", query = "q", filterList = "[]", source = 1L),
             ),
         ),
     )

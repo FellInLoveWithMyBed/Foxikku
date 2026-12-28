@@ -131,7 +131,7 @@ class SyncServicesTest {
     }
 
     @Test
-    fun `webdav creates the folder, uploads a new backup and trims the etag quotes`() = withServer({ request ->
+    fun `webdav creates the folder, uploads a new backup and keeps the etag quotes`() = withServer({ request ->
         when (request.method) {
             "MKCOL" -> LocalHttpServer.Response(201)
             "GET" -> LocalHttpServer.Response(404)
@@ -144,7 +144,7 @@ class SyncServicesTest {
         val result = service.doSync(syncData(localBackup()))
 
         result?.backupManga?.map { it.url } shouldBe listOf("local-manga")
-        preferences.lastSyncEtag().get() shouldBe "dav-etag"
+        preferences.lastSyncEtag().get() shouldBe "\"dav-etag\""
         server.requests.map { it.method } shouldBe listOf("MKCOL", "GET", "PUT")
         server.requests.map { it.path } shouldBe listOf(
             "/dav/foxikku",
@@ -171,15 +171,84 @@ class SyncServicesTest {
         }
     }) { server ->
         val preferences = webDavPreferences("${server.url}/dav")
-        preferences.lastSyncEtag().set("old-etag")
+        preferences.lastSyncEtag().set("\"old-etag\"")
         val service = WebDavSyncService(context, json, preferences, notifier, ProtoBuf.Default)
 
         val result = service.doSync(syncData(localBackup()))
 
         result?.backupManga?.map { it.url }?.toSet() shouldBe setOf("local-manga", "remote-manga")
-        preferences.lastSyncEtag().get() shouldBe "new-etag"
-        server.requests[1].header("If-None-Match") shouldBe "old-etag"
-        server.requests[2].header("If-Match") shouldBe "dav-etag"
+        preferences.lastSyncEtag().get() shouldBe "\"new-etag\""
+        server.requests[1].header("If-None-Match") shouldBe "\"old-etag\""
+        server.requests[2].header("If-Match") shouldBe "\"dav-etag\""
+    }
+
+    @Test
+    fun `webdav keeps the etag quotes against a strict server that rejects unquoted conditional headers`(): Unit =
+        runBlocking {
+            var remoteEtag = "\"strict-v1\""
+            var uploadNumber = 0
+            val strictServer = LocalHttpServer { request ->
+                when (request.method) {
+                    "MKCOL" -> LocalHttpServer.Response(201)
+
+                    "GET" -> {
+                        val ifNoneMatch = request.header("If-None-Match")
+                        when {
+                            ifNoneMatch != null && !ifNoneMatch.isQuotedEtag() ->
+                                LocalHttpServer.Response(412)
+
+                            ifNoneMatch == remoteEtag -> LocalHttpServer.Response(304)
+
+                            else -> LocalHttpServer.Response(
+                                code = 200,
+                                headers = mapOf("ETag" to remoteEtag),
+                                body = backupBytes(remoteBackup()),
+                            )
+                        }
+                    }
+
+                    "PUT" -> {
+                        val ifMatch = request.header("If-Match")
+                        if (ifMatch != null && !ifMatch.isQuotedEtag()) {
+                            LocalHttpServer.Response(412)
+                        } else if (ifMatch != null && ifMatch != remoteEtag) {
+                            LocalHttpServer.Response(412)
+                        } else {
+                            uploadNumber += 1
+                            remoteEtag = "\"strict-upload-$uploadNumber\""
+                            LocalHttpServer.Response(201, headers = mapOf("ETag" to remoteEtag))
+                        }
+                    }
+
+                    else -> LocalHttpServer.Response(405)
+                }
+            }
+            try {
+                val preferences = webDavPreferences("${strictServer.url}/dav")
+                preferences.lastSyncEtag().set("\"strict-v0\"")
+                val service = WebDavSyncService(context, json, preferences, notifier, ProtoBuf.Default)
+
+                val firstResult = service.doSync(syncData(localBackup()))
+
+                firstResult?.backupManga?.map { it.url }?.toSet() shouldBe setOf("local-manga", "remote-manga")
+                preferences.lastSyncEtag().get() shouldBe "\"strict-upload-1\""
+                strictServer.requests[1].header("If-None-Match") shouldBe "\"strict-v0\""
+                strictServer.requests[2].header("If-Match") shouldBe "\"strict-v1\""
+
+                val secondResult = service.doSync(syncData(localBackup()))
+
+                secondResult?.backupManga?.map { it.url } shouldBe listOf("local-manga")
+                preferences.lastSyncEtag().get() shouldBe "\"strict-upload-2\""
+                strictServer.requests[4].header("If-None-Match") shouldBe "\"strict-upload-1\""
+                strictServer.requests[5].header("If-Match") shouldBe "\"strict-upload-1\""
+            } finally {
+                strictServer.close()
+            }
+        }
+
+    private fun String.isQuotedEtag(): Boolean {
+        val value = removePrefix("W/")
+        return value.length >= 2 && value.startsWith('"') && value.endsWith('"')
     }
 
     @Test

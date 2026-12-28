@@ -6,8 +6,10 @@ import android.net.Uri
 import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.data.backup.models.BackupAnimeSource
 import eu.kanade.tachiyomi.data.backup.models.BackupCategory
+import eu.kanade.tachiyomi.data.backup.models.BackupFeed
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import eu.kanade.tachiyomi.data.backup.models.BackupPreference
+import eu.kanade.tachiyomi.data.backup.models.BackupSavedSearch
 import eu.kanade.tachiyomi.data.backup.models.LegacyBackup
 import eu.kanade.tachiyomi.data.backup.models.StringPreferenceValue
 import io.kotest.assertions.throwables.shouldThrow
@@ -74,6 +76,27 @@ class BackupDecoderTest {
         val decoded = decodeBytes(gzip(ProtoBuf.Default.encodeToByteArray(Backup.serializer(), backup)))
 
         decoded.backupCategories.map { it.name to it.order } shouldBe listOf("Cat" to 1L)
+    }
+
+    @Test
+    fun `decodes saved searches and feeds`() {
+        val savedSearch = BackupSavedSearch(name = "Search", query = "q", filterList = "[\"f\"]", source = 7L)
+        val backup = Backup(
+            backupSavedSearches = listOf(savedSearch),
+            backupFeeds = listOf(
+                BackupFeed(source = 7L, global = true, savedSearch = savedSearch),
+                BackupFeed(source = 8L, global = true),
+            ),
+            isLegacy = false,
+        )
+
+        val decoded = decodeBytes(gzip(ProtoBuf.Default.encodeToByteArray(Backup.serializer(), backup)))
+
+        decoded.backupSavedSearches shouldBe listOf(savedSearch)
+        decoded.backupFeeds shouldBe listOf(
+            BackupFeed(source = 7L, global = true, savedSearch = savedSearch),
+            BackupFeed(source = 8L, global = true),
+        )
     }
 
     @Test

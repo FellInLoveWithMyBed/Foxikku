@@ -12,15 +12,19 @@ import eu.kanade.tachiyomi.data.backup.create.creators.AnimeExtensionStoresBacku
 import eu.kanade.tachiyomi.data.backup.create.creators.AnimeSourcesBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.CustomButtonBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.ExtensionsBackupCreator
+import eu.kanade.tachiyomi.data.backup.create.creators.FeedBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.MangaBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.MangaCategoriesBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.MangaExtensionRepoBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.MangaSourcesBackupCreator
 import eu.kanade.tachiyomi.data.backup.create.creators.PreferenceBackupCreator
+import eu.kanade.tachiyomi.data.backup.create.creators.SavedSearchBackupCreator
 import eu.kanade.tachiyomi.data.backup.models.BackupAnime
 import eu.kanade.tachiyomi.data.backup.models.BackupCategory
+import eu.kanade.tachiyomi.data.backup.models.BackupFeed
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import eu.kanade.tachiyomi.data.backup.models.BackupPreference
+import eu.kanade.tachiyomi.data.backup.models.BackupSavedSearch
 import eu.kanade.tachiyomi.data.backup.models.BackupSourcePreferences
 import eu.kanade.tachiyomi.data.backup.models.StringPreferenceValue
 import eu.kanade.tachiyomi.data.testutil.FakePreferenceStore
@@ -69,6 +73,8 @@ class BackupCreatorTest {
             backup.backupAnimeCategories.map { it.name } shouldBe listOf("Anime cat")
             backup.backupPreferences shouldBe listOf(BackupPreference("theme", StringPreferenceValue("dark")))
             backup.backupSourcePreferences.map { it.sourceKey } shouldBe listOf("src")
+            backup.backupSavedSearches.map { it.name } shouldBe listOf("Saved")
+            backup.backupFeeds.map { it.source } shouldBe listOf(1L)
             verify { fixture.preferenceBackupCreator.createApp(includePrivatePreferences = true) }
             verify { fixture.preferenceBackupCreator.createSource(includePrivatePreferences = true) }
             verify { fixture.animeSourcesBackupCreator(any()) }
@@ -76,6 +82,8 @@ class BackupCreatorTest {
             coVerify { fixture.animeExtensionStoresBackupCreator() }
             coVerify { fixture.mangaExtensionRepoBackupCreator() }
             coVerify { fixture.customButtonBackupCreator() }
+            coVerify { fixture.savedSearchBackupCreator() }
+            coVerify { fixture.feedBackupCreator() }
             verify { fixture.extensionsBackupCreator() }
             verify(exactly = 1) { fixture.validator.validate(fixture.fileUri) }
         }
@@ -108,6 +116,10 @@ class BackupCreatorTest {
         backup.backupAnimeExtensionStores shouldBe emptyList()
         backup.backupCustomButton shouldBe emptyList()
         backup.backupExtensions shouldBe emptyList()
+        backup.backupSavedSearches.map { it.name } shouldBe listOf("Saved")
+        backup.backupFeeds.map { it.source } shouldBe listOf(1L)
+        coVerify(exactly = 1) { fixture.savedSearchBackupCreator() }
+        coVerify(exactly = 1) { fixture.feedBackupCreator() }
         coVerify(exactly = 0) { fixture.mangaRepository.getReadMangaNotInLibrary() }
         coVerify(exactly = 0) { fixture.animeRepository.getWatchedAnimeNotInLibrary() }
         coVerify(exactly = 0) { fixture.animeCategoriesBackupCreator() }
@@ -138,8 +150,12 @@ class BackupCreatorTest {
         val backup = BackupDecoder(fixture.context, ProtoBuf.Default).decode(fixture.fileUri)
         backup.backupManga shouldBe emptyList()
         backup.backupAnime shouldBe emptyList()
+        backup.backupSavedSearches shouldBe emptyList()
+        backup.backupFeeds shouldBe emptyList()
         coVerify(exactly = 0) { fixture.mangaBackupCreator(any(), any()) }
         coVerify(exactly = 0) { fixture.animeBackupCreator(any(), any()) }
+        coVerify(exactly = 0) { fixture.savedSearchBackupCreator() }
+        coVerify(exactly = 0) { fixture.feedBackupCreator() }
     }
 
     @Test
@@ -185,6 +201,8 @@ class BackupCreatorTest {
         val animeSourcesBackupCreator: AnimeSourcesBackupCreator,
         val mangaSourcesBackupCreator: MangaSourcesBackupCreator,
         val extensionsBackupCreator: ExtensionsBackupCreator,
+        val savedSearchBackupCreator: SavedSearchBackupCreator,
+        val feedBackupCreator: FeedBackupCreator,
         val getAnimeFavorites: GetAnimeFavorites,
         val getMangaFavorites: GetMangaFavorites,
         val mangaRepository: MangaRepository,
@@ -265,6 +283,18 @@ class BackupCreatorTest {
         every { mangaSourcesBackupCreator(any()) } returns emptyList()
         val extensionsBackupCreator = mockk<ExtensionsBackupCreator>()
         every { extensionsBackupCreator() } returns emptyList()
+        val savedSearchBackupCreator = mockk<SavedSearchBackupCreator>()
+        coEvery { savedSearchBackupCreator() } returns listOf(
+            BackupSavedSearch(name = "Saved", query = "q", filterList = "[]", source = 1L),
+        )
+        val feedBackupCreator = mockk<FeedBackupCreator>()
+        coEvery { feedBackupCreator() } returns listOf(
+            BackupFeed(
+                source = 1L,
+                global = true,
+                savedSearch = BackupSavedSearch(name = "Saved", query = "q", filterList = "[]", source = 1L),
+            ),
+        )
         val backupPreferences = BackupPreferences(FakePreferenceStore())
 
         val creator = BackupCreator(
@@ -287,6 +317,8 @@ class BackupCreatorTest {
             animeSourcesBackupCreator = animeSourcesBackupCreator,
             mangaSourcesBackupCreator = mangaSourcesBackupCreator,
             extensionsBackupCreator = extensionsBackupCreator,
+            savedSearchBackupCreator = savedSearchBackupCreator,
+            feedBackupCreator = feedBackupCreator,
             backupFileValidator = validator,
             getUniFile = { _, _ -> if (isAutoBackup) dir else uniFile },
         )
@@ -311,6 +343,8 @@ class BackupCreatorTest {
             animeSourcesBackupCreator = animeSourcesBackupCreator,
             mangaSourcesBackupCreator = mangaSourcesBackupCreator,
             extensionsBackupCreator = extensionsBackupCreator,
+            savedSearchBackupCreator = savedSearchBackupCreator,
+            feedBackupCreator = feedBackupCreator,
             getAnimeFavorites = getAnimeFavorites,
             getMangaFavorites = getMangaFavorites,
             mangaRepository = mangaRepository,

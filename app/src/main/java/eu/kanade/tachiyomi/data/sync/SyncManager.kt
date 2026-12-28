@@ -192,8 +192,12 @@ class SyncManager(
         }
         // FOX <--
 
+        val savedSearchesOrFeedsChanged =
+            remoteBackup.backupSavedSearches != localBackup.backupSavedSearches ||
+                remoteBackup.backupFeeds != localBackup.backupFeeds
+
         // Nothing to restore, the remote data was updated only
-        if (changedManga.isEmpty() && changedAnime.isEmpty()) {
+        if (changedManga.isEmpty() && changedAnime.isEmpty() && !savedSearchesOrFeedsChanged) {
             syncPreferences.lastSyncTimestamp().set(Date().time)
             notifier.showSyncSuccess(null)
             onProgress(1f)
@@ -218,6 +222,8 @@ class SyncManager(
             backupExtensions = remoteBackup.backupExtensions,
             backupAnimeExtensionStores = remoteBackup.backupAnimeExtensionStores,
             backupCustomButton = remoteBackup.backupCustomButton,
+            backupSavedSearches = remoteBackup.backupSavedSearches,
+            backupFeeds = remoteBackup.backupFeeds,
         )
 
         val restoreFile = writeSyncDataToCache(restoreBackup)
