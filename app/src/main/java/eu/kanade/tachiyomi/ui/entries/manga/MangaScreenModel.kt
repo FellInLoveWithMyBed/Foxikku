@@ -15,7 +15,7 @@ import androidx.lifecycle.flowWithLifecycle
 import androidx.palette.graphics.Palette
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
-import coil3.ImageLoader
+import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import eu.kanade.core.preference.asState
 import eu.kanade.core.util.addOrRemove
@@ -1257,7 +1257,7 @@ class MangaScreenModel(
             }
         }
 
-        Injekt.get<ImageLoader>().enqueue(
+        coil3.SingletonImageLoader.get(context).enqueue(
             imageRequestBuilder
                 .target(onSuccess = generatePalette)
                 .build(),
