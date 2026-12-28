@@ -9,6 +9,7 @@ import eu.kanade.tachiyomi.data.backup.restore.restorers.PreferenceRestorer
 import eu.kanade.tachiyomi.data.testutil.FakePreferenceStore
 import io.kotest.matchers.shouldBe
 import io.mockk.mockk
+import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Test
 import tachiyomi.core.common.preference.Preference
 
@@ -195,6 +196,65 @@ class SyncBackupSecretsTest {
         )
 
         store.getString(privateWebDavPasswordKey, "").get() shouldBe "old-pass"
+    }
+
+    @Test
+    fun `restore keeps the old webdav password when the backup is from the same server`(): Unit = runBlocking {
+        val store = FakePreferenceStore()
+        store.getString(privateWebDavPasswordKey, "").set("old-pass")
+        store.getString("connection_webdav_url", "").set("https://same.example/dav")
+        store.getString("connection_webdav_username", "").set("user")
+        store.getString("theme", "").set("light")
+        val restorer = restorer(store)
+
+        restorer.restoreAppPreferences(
+            listOf(
+                BackupPreference("connection_webdav_url", StringPreferenceValue("https://same.example/dav")),
+                BackupPreference("connection_webdav_username", StringPreferenceValue("user")),
+                BackupPreference("theme", StringPreferenceValue("dark")),
+            ),
+            backupCategories = null,
+        )
+
+        store.getString(privateWebDavPasswordKey, "").get() shouldBe "old-pass"
+        store.getString("connection_webdav_url", "").get() shouldBe "https://same.example/dav"
+        store.getString("theme", "").get() shouldBe "dark"
+    }
+
+    @Test
+    fun `restore clears the old webdav password when the backup changes the server`(): Unit = runBlocking {
+        val store = FakePreferenceStore()
+        store.getString(privateWebDavPasswordKey, "").set("old-pass")
+        store.getString("connection_webdav_url", "").set("https://old.example/dav")
+        val restorer = restorer(store)
+
+        restorer.restoreAppPreferences(
+            listOf(
+                BackupPreference("connection_webdav_url", StringPreferenceValue("https://new.example/dav")),
+            ),
+            backupCategories = null,
+        )
+
+        store.getString(privateWebDavPasswordKey, "").isSet() shouldBe false
+        store.getString("connection_webdav_url", "").get() shouldBe "https://new.example/dav"
+    }
+
+    @Test
+    fun `restore of the same server stores a password from a legacy backup`(): Unit = runBlocking {
+        val store = FakePreferenceStore()
+        store.getString(privateWebDavPasswordKey, "").set("old-pass")
+        store.getString("connection_webdav_url", "").set("https://same.example/dav")
+        val restorer = restorer(store)
+
+        restorer.restoreAppPreferences(
+            listOf(
+                BackupPreference("connection_webdav_url", StringPreferenceValue("https://same.example/dav")),
+                BackupPreference(webDavPasswordKey, StringPreferenceValue("backup-pass")),
+            ),
+            backupCategories = null,
+        )
+
+        store.getString(privateWebDavPasswordKey, "").get() shouldBe "backup-pass"
     }
 
     private fun restorer(store: FakePreferenceStore) = PreferenceRestorer(

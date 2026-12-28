@@ -88,7 +88,22 @@ Tests run on the computer, no phone. `:domain:testDebugUnitTest` passed (79 test
 - Custom manga info: set/get/getAll, empty set removes, reset removes; the mapper applies edited values over the source values and keeps the og values; the backup keeps source values in the usual fields and edits in the custom fields, and restore reads them back.
 - Source categories: create, set, rename, delete, manga and anime kept apart, subscribe sorting, enabled sources show and refresh the category.
 - Lewd filter: adult tags, lewd source names, the E-Hentai/NHentai Non-H rule including E-Hentai language extensions by source name (bug fixed), old source ids, filter default off.
-- Not covered by these JVM tests: Android UI, real WebDAV/SyncYomi servers, the full backup creator/decoder and the full SyncManager (Android or Injekt needed). The phone checks above stay open.
+- Not covered by these JVM tests: Android UI and real WebDAV/SyncYomi servers (the next section has the sync, backup and mapper tests added later). The phone checks above stay open.
+
+## JVM test gaps closed (Fixer, 28 Dec 2026)
+
+The 25 new JVM tests in `app/src/test` run without a device. `:app:testDebugUnitTest` has 102 tests and all pass. Whole-repo `spotlessCheck` is green.
+
+- `SyncManagerTest` (6): full `syncData()` with a fake preference store, fake database handlers and a local WebDAV HTTP server. Covers the four `resetIsSyncing` calls, the backup options passed to the creator, the restore file write and decode, the restore options from the sync settings, chapters/tracking/history dropped when off, remote private source preferences dropped without private settings, remote removals unfavorite local entries, first sync, empty remote, no changed favorites, failed upload and the progress callback.
+- `BackupCreatorTest` (5): gzip output decoded with the real `BackupDecoder`, all backup options on and off, library entries off, auto backup file creation and timestamp, file delete and rethrow on a write error.
+- `BackupDecoderTest` (7): gzip, plain and legacy backups, categories, JSON rejection, unknown bytes and gzip with unknown data.
+- `BackupRestorerTest` (3): restore options gate every restorer, categories are passed only when on, no categories are passed when off.
+- `MangaMapperInjektTest` (1): `MangaMapper.mapManga` reads custom manga info through the Injekt-wired repository.
+- `SyncBackupSecretsTest` (+3): full `restoreAppPreferences` keeps the old WebDAV password when the backup is from the same server, clears it when the URL changes, and stores a legacy backup password for the same server.
+- Test seams added: `SyncManager` takes the notifier, protobuf, local backup provider and restore starter; `BackupCreator` takes the validator and the `UniFile` lookup; `BackupRestorer` takes the decoder; `PreferenceRestorer.restoreAppPreferences` is internal.
+- Sync progress banner (item 10, Courier request): `SyncDataJob` now starts and stops `SyncStatus`, `SyncManager.syncData` reports progress, and `SyncDataJob.stop` clears the banner.
+- Not covered by these JVM tests: the Android jobs and workers on a device, real WebDAV/SyncYomi servers, the `SyncDataJob` worker with WorkManager, and the auto backup old-file trimming.
+- Phone check: start a manual library sync with the syncing progress banner setting on: the in-app banner shows during the sync and goes away when the sync ends or is stopped.
 
 ## Notes
 - Items 16 (dock Read/Resume) and 21 (fast browsing) are parked. Andrea must define them.
