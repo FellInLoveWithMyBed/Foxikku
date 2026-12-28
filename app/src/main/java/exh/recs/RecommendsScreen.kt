@@ -66,6 +66,15 @@ class RecommendsScreen(private val args: Args) : Screen() {
             state = state,
             navigateUp = navigator::pop,
             getManga = @Composable { manga: Manga -> screenModel.getManga(manga) },
+            onClickSource = { pagingSource ->
+                navigator.push(
+                    BrowseRecommendsScreen(
+                        single.mangaId,
+                        single.sourceId,
+                        pagingSource::class.qualifiedName!!,
+                    ),
+                )
+            },
             onClickItem = onClickItem,
             onLongClickItem = onLongClickItem,
         )

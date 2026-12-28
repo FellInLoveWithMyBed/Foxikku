@@ -54,6 +54,11 @@ abstract class RecommendationPagingSource(
                 add(MangaUpdatesCommunityPagingSource(manga))
                 add(MangaUpdatesSimilarPagingSource(manga))
                 add(MyAnimeListPagingSource(manga))
+
+                // Only include Comick if the source manga is from there
+                if (recommendationSource.isComickSource()) {
+                    add(ComickPagingSource(manga, recommendationSource))
+                }
             }.sortedWith(compareBy({ it.name }, { it.category.resourceId }))
         }
     }
@@ -120,6 +125,9 @@ class RecommendationSource(
     override val name: String by lazy { delegate?.name ?: "Recommends Source" }
     override val lang: String by lazy { delegate?.lang ?: "all" }
     override val supportsLatest: Boolean by lazy { delegate?.supportsLatest ?: false }
+
+    fun isComickSource(): Boolean =
+        id in ComickPagingSource.COMICK_IDS || name.contains("comick", ignoreCase = true)
 
     override suspend fun getPopularManga(page: Int): MangasPage =
         delegate?.getPopularManga(page)

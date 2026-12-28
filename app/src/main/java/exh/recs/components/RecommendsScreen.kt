@@ -42,6 +42,7 @@ fun RecommendsScreen(
     state: RecommendsScreenModel.State,
     navigateUp: () -> Unit,
     getManga: @Composable (Manga) -> State<Manga>,
+    onClickSource: (RecommendationPagingSource) -> Unit,
     onClickItem: (Manga) -> Unit,
     onLongClickItem: (Manga) -> Unit,
 ) {
@@ -58,6 +59,7 @@ fun RecommendsScreen(
             items = state.filteredItems,
             contentPadding = paddingValues,
             getManga = getManga,
+            onClickSource = onClickSource,
             onClickItem = onClickItem,
             onLongClickItem = onLongClickItem,
         )
@@ -69,6 +71,7 @@ internal fun RecommendsContent(
     items: ImmutableMap<RecommendationPagingSource, RecommendationItemResult>,
     contentPadding: PaddingValues,
     getManga: @Composable (Manga) -> State<Manga>,
+    onClickSource: (RecommendationPagingSource) -> Unit,
     onClickItem: (Manga) -> Unit,
     onLongClickItem: (Manga) -> Unit,
 ) {
@@ -80,7 +83,7 @@ internal fun RecommendsContent(
                 GlobalSearchResultItem(
                     title = source.name,
                     subtitle = stringResource(source.category),
-                    onClick = {},
+                    onClick = { onClickSource(source) },
                 ) {
                     when (recResult) {
                         RecommendationItemResult.Loading -> {

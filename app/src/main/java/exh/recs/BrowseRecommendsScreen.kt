@@ -1,0 +1,151 @@
+// FOX -->
+// Per-source recommendations list, based on Komikku exh/recs/BrowseRecommendsScreen.kt.
+package exh.recs
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import cafe.adriel.voyager.core.model.rememberScreenModel
+import cafe.adriel.voyager.navigator.LocalNavigator
+import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.core.util.ifMangaSourcesLoaded
+import eu.kanade.presentation.browse.InLibraryBadge
+import eu.kanade.presentation.components.AppBar
+import eu.kanade.presentation.library.components.CommonEntryItemDefaults
+import eu.kanade.presentation.library.components.EntryComfortableGridItem
+import eu.kanade.presentation.util.Screen
+import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
+import eu.kanade.tachiyomi.ui.webview.WebViewActivity
+import exh.recs.sources.RECOMMENDS_SOURCE
+import mihon.presentation.core.util.collectAsLazyPagingItems
+import tachiyomi.domain.entries.manga.model.Manga
+import tachiyomi.domain.entries.manga.model.asMangaCover
+import tachiyomi.presentation.core.components.material.Scaffold
+import tachiyomi.presentation.core.components.material.padding
+import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.screens.LoadingScreen
+
+class BrowseRecommendsScreen(
+    private val mangaId: Long,
+    private val sourceId: Long,
+    private val recommendationSourceName: String,
+) : Screen() {
+
+    @Composable
+    override fun Content() {
+        if (!ifMangaSourcesLoaded()) {
+            LoadingScreen()
+            return
+        }
+
+        val context = LocalContext.current
+        val navigator = LocalNavigator.currentOrThrow
+
+        val screenModel = rememberScreenModel {
+            BrowseRecommendsScreenModel(mangaId, sourceId, recommendationSourceName)
+        }
+        val state by screenModel.state.collectAsState()
+        val mangaList = screenModel.mangaPagerFlowFlow.collectAsLazyPagingItems()
+
+        val recSource = state.recSource
+        val title = if (recSource != null) {
+            "${recSource.name} (${stringResource(recSource.category)})"
+        } else {
+            ""
+        }
+
+        val onClickItem = { manga: Manga ->
+            if (manga.source == RECOMMENDS_SOURCE) {
+                WebViewActivity.newIntent(context, manga.url, title = manga.title)
+                    .let(context::startActivity)
+            } else {
+                navigator.push(MangaScreen(manga.id))
+            }
+        }
+
+        Scaffold(
+            topBar = { scrollBehavior ->
+                AppBar(
+                    title = title,
+                    navigateUp = navigator::pop,
+                    scrollBehavior = scrollBehavior,
+                )
+            },
+        ) { paddingValues ->
+            if (recSource == null) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                }
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(128.dp),
+                    contentPadding = PaddingValues(MaterialTheme.padding.small),
+                    horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
+                    verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
+                ) {
+                    items(count = mangaList.itemCount) { index ->
+                        val item = mangaList[index]
+                        if (item == null) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .aspectRatio(1f),
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier
+                                        .align(Alignment.Center),
+                                    strokeWidth = 2.dp,
+                                )
+                            }
+                        } else {
+                            RecommendationGridItem(
+                                manga = item,
+                                onClick = { onClickItem(item) },
+                                onLongClick = { onClickItem(item) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecommendationGridItem(
+    manga: Manga,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
+    EntryComfortableGridItem(
+        isSelected = false,
+        usePanoramaCover = false,
+        coverRatio = remember { mutableFloatStateOf(1f) },
+        title = manga.title,
+        titleMaxLines = 3,
+        coverData = manga.asMangaCover(),
+        coverBadgeStart = {
+            InLibraryBadge(enabled = manga.favorite)
+        },
+        coverAlpha = if (manga.favorite) CommonEntryItemDefaults.BrowseFavoriteCoverAlpha else 1f,
+        onClick = onClick,
+        onLongClick = onLongClick,
+    )
+}
+// FOX <--
