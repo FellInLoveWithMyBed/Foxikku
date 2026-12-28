@@ -22,6 +22,9 @@ class UpcomingMangaScreen : Screen() {
             state = state,
             setSelectedYearMonth = screenModel::setSelectedYearMonth,
             onClickUpcoming = { navigator.push(MangaScreen(it.id)) },
+            // FOX --> second mode "To be updated"
+            onToggleUpdatingMangas = screenModel::toggleUpdatingMangas,
+            // FOX <--
         )
     }
 }

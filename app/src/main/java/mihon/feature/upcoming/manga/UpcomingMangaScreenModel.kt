@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mihon.domain.upcoming.manga.interactor.GetUpcomingManga
+import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.domain.entries.manga.model.Manga
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -81,10 +82,37 @@ class UpcomingMangaScreenModel(
         mutableState.update { it.copy(selectedYearMonth = yearMonth) }
     }
 
+    // FOX --> second mode "To be updated", ported from Komikku/Anikku
+    fun toggleUpdatingMangas() {
+        if (state.value.isShowingUpdatingMangas) {
+            mutableState.update { it.copy(isShowingUpdatingMangas = false, isLoadingUpdating = false) }
+            return
+        }
+        mutableState.update {
+            it.copy(isShowingUpdatingMangas = true, isLoadingUpdating = true, updatingItems = persistentListOf())
+        }
+        screenModelScope.launchIO {
+            val updatingItems = getUpcomingManga.updatingMangas().toUpcomingMangaUIModels()
+            mutableState.update { state ->
+                if (state.isShowingUpdatingMangas) {
+                    state.copy(updatingItems = updatingItems, isLoadingUpdating = false)
+                } else {
+                    state
+                }
+            }
+        }
+    }
+    // FOX <--
+
     data class State(
         val selectedYearMonth: YearMonth = YearMonth.now(),
         val items: ImmutableList<UpcomingMangaUIModel> = persistentListOf(),
         val events: ImmutableMap<LocalDate, Int> = persistentMapOf(),
         val headerIndexes: ImmutableMap<LocalDate, Int> = persistentMapOf(),
+        // FOX --> second mode "To be updated"
+        val isShowingUpdatingMangas: Boolean = false,
+        val isLoadingUpdating: Boolean = true,
+        val updatingItems: ImmutableList<UpcomingMangaUIModel> = persistentListOf(),
+        // FOX <--
     )
 }

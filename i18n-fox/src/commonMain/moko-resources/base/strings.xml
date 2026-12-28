@@ -203,5 +203,7 @@
     <string name="source_category_all">All</string>
     <!-- Library lewd filter (item 12). -->
     <string name="action_filter_lewd">Lewd</string>
+    <!-- Upcoming screen second mode (item 14). -->
+    <string name="label_to_be_updated">To be updated</string>
     <!-- FOX <-->
 </resources>
