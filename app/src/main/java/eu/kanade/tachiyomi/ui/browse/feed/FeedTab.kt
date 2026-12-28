@@ -32,21 +32,21 @@ import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import tachiyomi.domain.source.manga.interactor.GetRemoteManga
 import tachiyomi.domain.source.manga.interactor.DeleteFeedSavedSearchById
+import tachiyomi.domain.source.manga.interactor.GetRemoteManga
 import tachiyomi.domain.source.manga.model.FeedSavedSearch
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.action_add
 import tachiyomi.i18n.action_cancel
 import tachiyomi.i18n.action_delete
 import tachiyomi.i18n.action_ok
-import tachiyomi.i18n.internal_error
 import tachiyomi.i18n.fox.FXMR
 import tachiyomi.i18n.fox.action_sort_feed
 import tachiyomi.i18n.fox.feed
 import tachiyomi.i18n.fox.feed_add
 import tachiyomi.i18n.fox.feed_delete
 import tachiyomi.i18n.fox.too_many_in_feed
+import tachiyomi.i18n.internal_error
 import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable

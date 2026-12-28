@@ -80,7 +80,13 @@ class TorrentServerService : Service() {
                         port = torrentPreferences.torrServerPort().get(),
                         path = filesDir.absolutePath,
                         proxyMode = proxyMode.value,
-                        proxyUrl = if (proxyMode == ProxyMode.None) "" else torrentPreferences.torrServerProxyUrl().get(),
+                        proxyUrl = if (proxyMode ==
+                            ProxyMode.None
+                        ) {
+                            ""
+                        } else {
+                            torrentPreferences.torrServerProxyUrl().get()
+                        },
                     )
                     if (port != -1) {
                         api.setPort(port)
