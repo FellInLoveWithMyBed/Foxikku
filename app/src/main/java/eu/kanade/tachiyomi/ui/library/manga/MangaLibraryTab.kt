@@ -188,6 +188,13 @@ data object MangaLibraryTab : Tab {
                         null
                     },
                     // FOX <--
+                    // FOX --> clean titles, ported from Komikku
+                    onClickCleanTitles = if (state.selection.isNotEmpty()) {
+                        screenModel::cleanTitles
+                    } else {
+                        null
+                    },
+                    // FOX <--
                 )
             },
             bottomBar = {

@@ -91,7 +91,10 @@ import tachiyomi.domain.entries.manga.interactor.GetDuplicateLibraryManga
 import tachiyomi.domain.entries.manga.interactor.GetManga
 import tachiyomi.domain.entries.manga.interactor.GetMangaWithChapters
 import tachiyomi.domain.entries.manga.interactor.NetworkToLocalManga
+import tachiyomi.domain.entries.manga.interactor.ResetCustomMangaInfo
+import tachiyomi.domain.entries.manga.interactor.SetCustomMangaInfo
 import tachiyomi.domain.entries.manga.interactor.SetMangaChapterFlags
+import tachiyomi.domain.entries.manga.model.CustomMangaInfo
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.entries.manga.model.MangaCover
 import tachiyomi.domain.entries.manga.model.asMangaCover
@@ -159,6 +162,10 @@ class MangaScreenModel(
     private val sourcePreferences: SourcePreferences = Injekt.get(),
     private val networkToLocalManga: NetworkToLocalManga = Injekt.get(),
     private val getMangaInteractor: GetManga = Injekt.get(),
+    // FOX --> custom manga info edit dialog
+    private val setCustomMangaInfo: SetCustomMangaInfo = Injekt.get(),
+    private val resetCustomMangaInfo: ResetCustomMangaInfo = Injekt.get(),
+    // FOX <--
     // FOX <--
     val snackbarHostState: SnackbarHostState = SnackbarHostState(),
 ) : StateScreenModel<MangaScreenModel.State>(State.Loading) {
@@ -1197,6 +1204,11 @@ class MangaScreenModel(
         ) : Dialog
         data class DeleteChapters(val chapters: List<Chapter>) : Dialog
         data class DuplicateManga(val manga: Manga, val duplicate: Manga) : Dialog
+
+        // FOX --> custom manga info edit dialog
+        data class EditManga(val manga: Manga) : Dialog
+        // FOX <--
+
         data class Migrate(val newManga: Manga, val oldManga: Manga) : Dialog
         data class SetMangaFetchInterval(val manga: Manga) : Dialog
         data object SettingsSheet : Dialog
@@ -1219,6 +1231,32 @@ class MangaScreenModel(
     fun showTrackDialog() {
         updateSuccessState { it.copy(dialog = Dialog.TrackSheet) }
     }
+
+    // FOX --> custom manga info edit dialog, ported from Komikku
+    fun showEditMangaDialog() {
+        val manga = successState?.manga ?: return
+        updateSuccessState { it.copy(dialog = Dialog.EditManga(manga)) }
+    }
+
+    fun saveCustomMangaInfo(info: CustomMangaInfo) {
+        screenModelScope.launchIO {
+            if (info.isEmpty) {
+                resetCustomMangaInfo.reset(info.id)
+            } else {
+                setCustomMangaInfo.set(info)
+            }
+            updateSuccessState { it.copy(dialog = null) }
+        }
+    }
+
+    fun resetCustomMangaInfo() {
+        val manga = successState?.manga ?: return
+        screenModelScope.launchIO {
+            resetCustomMangaInfo.reset(manga.id)
+            updateSuccessState { it.copy(dialog = null) }
+        }
+    }
+    // FOX <--
 
     // FOX --> cover based theme, ported from Komikku/Anikku
     fun setPaletteColor(model: Any) {

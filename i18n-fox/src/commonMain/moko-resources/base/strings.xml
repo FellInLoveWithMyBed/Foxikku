@@ -187,5 +187,12 @@
     <string name="eh_autoscroll_freq_invalid">Invalid frequency</string>
     <string name="eh_autoscroll_help_message">Automatically scroll to the next page in the specified interval. Interval is specified in seconds.</string>
     <string name="pref_smooth_scroll">Smooth Auto Scroll</string>
+    <!-- Custom manga info, ported from Komikku. -->
+    <string name="action_edit_info">Edit info</string>
+    <string name="action_clean_titles">Clean titles</string>
+    <string name="edit_info_thumbnail_url">Cover URL</string>
+    <string name="edit_info_description">Description</string>
+    <string name="edit_info_tags">Tags</string>
+    <string name="edit_info_reset">Reset to source</string>
     <!-- FOX <-->
 </resources>

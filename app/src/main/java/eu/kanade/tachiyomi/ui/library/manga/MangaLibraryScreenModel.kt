@@ -57,6 +57,8 @@ import tachiyomi.domain.category.manga.interactor.SetMangaCategories
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.entries.applyFilter
 import tachiyomi.domain.entries.manga.interactor.GetLibraryManga
+import tachiyomi.domain.entries.manga.interactor.SetCustomMangaInfo
+import tachiyomi.domain.entries.manga.model.CustomMangaInfo
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.entries.manga.model.MangaUpdate
 import tachiyomi.domain.history.manga.interactor.GetNextChapters
@@ -96,6 +98,9 @@ class MangaLibraryScreenModel(
     private val downloadManager: MangaDownloadManager = Injekt.get(),
     private val downloadCache: MangaDownloadCache = Injekt.get(),
     private val trackerManager: TrackerManager = Injekt.get(),
+    // FOX --> clean titles, ported from Komikku
+    private val setCustomMangaInfo: SetCustomMangaInfo = Injekt.get(),
+    // FOX <--
 ) : StateScreenModel<MangaLibraryScreenModel.State>(State()) {
 
     var activeCategoryIndex: Int by libraryPreferences.lastUsedMangaCategory().asState(
@@ -630,6 +635,39 @@ class MangaLibraryScreenModel(
     fun clearSelection() {
         mutableState.update { it.copy(selection = persistentListOf()) }
     }
+
+    // FOX --> clean titles, ported from Komikku
+    fun cleanTitles() {
+        val regex1 = "\\[.*?]".toRegex()
+        val regex2 = "\\(.*?\\)".toRegex()
+        val regex3 = "\\{.*?\\}".toRegex()
+        val regex4 = ".*\\|".toRegex()
+        val selectedManga = state.value.selection.map { it.manga }
+        screenModelScope.launchIO {
+            selectedManga.forEach { manga ->
+                val editedTitle = manga.title
+                    .replace(regex1, "").trim()
+                    .replace(regex2, "").trim()
+                    .replace(regex3, "").trim()
+                    .let { if (it.contains("|")) it.replace(regex4, "").trim() else it }
+                if (editedTitle == manga.title || editedTitle.isBlank()) return@forEach
+                setCustomMangaInfo.set(
+                    CustomMangaInfo(
+                        id = manga.id,
+                        title = editedTitle,
+                        author = manga.author.takeUnless { it == manga.ogAuthor },
+                        artist = manga.artist.takeUnless { it == manga.ogArtist },
+                        thumbnailUrl = manga.thumbnailUrl.takeUnless { it == manga.ogThumbnailUrl },
+                        description = manga.description.takeUnless { it == manga.ogDescription },
+                        genre = manga.genre.takeUnless { it == manga.ogGenre },
+                        status = manga.status.takeUnless { it == manga.ogStatus },
+                    ),
+                )
+            }
+            clearSelection()
+        }
+    }
+    // FOX <--
 
     fun toggleSelection(manga: LibraryManga) {
         mutableState.update { state ->

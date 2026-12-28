@@ -131,6 +131,9 @@ fun MangaScreen(
     onEditCategoryClicked: (() -> Unit)?,
     onEditFetchIntervalClicked: (() -> Unit)?,
     onMigrateClicked: (() -> Unit)?,
+    // FOX --> custom manga info edit dialog
+    onEditManga: (() -> Unit)?,
+    // FOX <--
 
     // For bottom action menu
     onMultiBookmarkClicked: (List<Chapter>, bookmarked: Boolean) -> Unit,
@@ -196,6 +199,9 @@ fun MangaScreen(
             onEditCategoryClicked = onEditCategoryClicked,
             onEditIntervalClicked = onEditFetchIntervalClicked,
             onMigrateClicked = onMigrateClicked,
+            // FOX --> custom manga info edit dialog
+            onEditManga = onEditManga,
+            // FOX <--
             onMultiBookmarkClicked = onMultiBookmarkClicked,
             onMultiMarkAsReadClicked = onMultiMarkAsReadClicked,
             onMarkPreviousAsReadClicked = onMarkPreviousAsReadClicked,
@@ -241,6 +247,9 @@ fun MangaScreen(
             onEditCategoryClicked = onEditCategoryClicked,
             onEditIntervalClicked = onEditFetchIntervalClicked,
             onMigrateClicked = onMigrateClicked,
+            // FOX --> custom manga info edit dialog
+            onEditManga = onEditManga,
+            // FOX <--
             onMultiBookmarkClicked = onMultiBookmarkClicked,
             onMultiMarkAsReadClicked = onMultiMarkAsReadClicked,
             onMarkPreviousAsReadClicked = onMarkPreviousAsReadClicked,
@@ -296,6 +305,9 @@ private fun MangaScreenSmallImpl(
     onEditCategoryClicked: (() -> Unit)?,
     onEditIntervalClicked: (() -> Unit)?,
     onMigrateClicked: (() -> Unit)?,
+    // FOX --> custom manga info edit dialog
+    onEditManga: (() -> Unit)?,
+    // FOX <--
     onSettingsClicked: (() -> Unit)?,
 
     // For bottom action menu
@@ -379,6 +391,9 @@ private fun MangaScreenSmallImpl(
                 titleAlphaProvider = { titleAlpha },
                 backgroundAlphaProvider = { backgroundAlpha },
                 isManga = true,
+                // FOX --> custom manga info edit dialog
+                onClickEditInfo = onEditManga,
+                // FOX <--
                 // FOX --> related manga suggestions, ported from Komikku/Anikku
                 onClickRelatedMangas = onRelatedMangasScreenClick.takeIf {
                     relatedMangasEnabled &&
@@ -598,6 +613,9 @@ fun MangaScreenLargeImpl(
     onEditCategoryClicked: (() -> Unit)?,
     onEditIntervalClicked: (() -> Unit)?,
     onMigrateClicked: (() -> Unit)?,
+    // FOX --> custom manga info edit dialog
+    onEditManga: (() -> Unit)?,
+    // FOX <--
     onSettingsClicked: (() -> Unit)?,
 
     // For bottom action menu
@@ -674,6 +692,9 @@ fun MangaScreenLargeImpl(
                 titleAlphaProvider = { 1f },
                 backgroundAlphaProvider = { 1f },
                 isManga = true,
+                // FOX --> custom manga info edit dialog
+                onClickEditInfo = onEditManga,
+                // FOX <--
                 // FOX --> related manga suggestions, ported from Komikku/Anikku
                 onClickRelatedMangas = onRelatedMangasScreenClick.takeIf {
                     relatedMangasEnabled &&

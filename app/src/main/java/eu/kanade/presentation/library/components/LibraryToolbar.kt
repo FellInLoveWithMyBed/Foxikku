@@ -28,6 +28,7 @@ import tachiyomi.i18n.action_select_inverse
 import tachiyomi.i18n.action_update_category
 import tachiyomi.i18n.action_update_library
 import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.action_clean_titles
 import tachiyomi.i18n.fox.mass_migration_library_action
 import tachiyomi.presentation.core.components.Pill
 import tachiyomi.presentation.core.i18n.stringResource
@@ -51,6 +52,7 @@ fun LibraryToolbar(
     navigateUp: (() -> Unit)? = null,
     // FOX -->
     onClickMigrateSelected: (() -> Unit)? = null,
+    onClickCleanTitles: (() -> Unit)? = null,
     // FOX <--
 ) = when {
     selectedCount > 0 -> LibrarySelectionToolbar(
@@ -60,6 +62,7 @@ fun LibraryToolbar(
         onClickInvertSelection = onClickInvertSelection,
         // FOX -->
         onClickMigrateSelected = onClickMigrateSelected,
+        onClickCleanTitles = onClickCleanTitles,
         // FOX <--
     )
 
@@ -149,6 +152,7 @@ private fun LibrarySelectionToolbar(
     onClickInvertSelection: () -> Unit,
     // FOX -->
     onClickMigrateSelected: (() -> Unit)? = null,
+    onClickCleanTitles: (() -> Unit)? = null,
     // FOX <--
 ) {
     AppBar(
@@ -168,16 +172,24 @@ private fun LibrarySelectionToolbar(
                     onClick = onClickInvertSelection,
                 ),
             ).let { list ->
+                var result = list
+                if (onClickCleanTitles != null) {
+                    result = result.add(
+                        AppBar.OverflowAction(
+                            title = stringResource(FXMR.strings.action_clean_titles),
+                            onClick = onClickCleanTitles,
+                        ),
+                    )
+                }
                 if (onClickMigrateSelected != null) {
-                    list.add(
+                    result = result.add(
                         AppBar.OverflowAction(
                             title = stringResource(FXMR.strings.mass_migration_library_action),
                             onClick = onClickMigrateSelected,
                         ),
                     )
-                } else {
-                    list
                 }
+                result
             }
             AppBarActions(actions)
             // FOX <--

@@ -5,7 +5,6 @@ import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.systemBarsPadding
-import eu.kanade.presentation.theme.TachiyomiTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -36,8 +35,10 @@ import eu.kanade.presentation.entries.components.SetIntervalDialog
 import eu.kanade.presentation.entries.manga.ChapterSettingsDialog
 import eu.kanade.presentation.entries.manga.DuplicateMangaDialog
 import eu.kanade.presentation.entries.manga.MangaScreen
+import eu.kanade.presentation.entries.manga.components.EditMangaDialog
 import eu.kanade.presentation.entries.manga.components.MangaCoverDialog
 import eu.kanade.presentation.entries.manga.components.ScanlatorFilterDialog
+import eu.kanade.presentation.theme.TachiyomiTheme
 import eu.kanade.presentation.util.AssistContentScreen
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.isTabletUi
@@ -59,6 +60,7 @@ import eu.kanade.tachiyomi.ui.webview.WebViewScreen
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import eu.kanade.tachiyomi.util.system.toShareIntent
 import eu.kanade.tachiyomi.util.system.toast
+import exh.recs.RecommendsScreen
 import kotlinx.coroutines.launch
 import logcat.LogPriority
 import tachiyomi.core.common.i18n.stringResource
@@ -67,7 +69,6 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.items.chapter.model.Chapter
 import tachiyomi.i18n.MR
-import exh.recs.RecommendsScreen
 import tachiyomi.i18n.action_share
 import tachiyomi.presentation.core.screens.LoadingScreen
 
@@ -117,83 +118,95 @@ class MangaScreen(
             }
         }
 
+        // FOX --> keep the fetch interval argument under the line length limit
+        val onEditFetchInterval = if (successState.manga.favorite) {
+            screenModel::showSetMangaFetchIntervalDialog
+        } else {
+            null
+        }
+        fun openMangaMigrationSearch() {
+            navigator.push(MigrateMangaSearchScreen(successState.manga.id))
+        }
+        // FOX <--
+
         // FOX --> cover based theme, ported from Komikku/Anikku
         TachiyomiTheme(
             seedColor = successState.seedColor.takeIf { screenModel.themeCoverBased },
         ) {
             MangaScreen(
                 state = successState,
-            snackbarHostState = screenModel.snackbarHostState,
-            nextUpdate = successState.manga.expectedNextUpdate,
-            isTabletUi = isTabletUi(),
-            chapterSwipeStartAction = screenModel.chapterSwipeStartAction,
-            chapterSwipeEndAction = screenModel.chapterSwipeEndAction,
-            navigateUp = navigator::pop,
-            onChapterClicked = { openChapter(context, it) },
-            // FOX --> wrap the long line so spotlessKotlinApply passes.
-            onDownloadChapter = screenModel::runChapterDownloadActions
-                .takeIf { !successState.source.isLocalOrStub() },
-            // FOX <--
-            onAddToLibraryClicked = {
-                screenModel.toggleFavorite()
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            },
-            onWebViewClicked = {
-                openMangaInWebView(
-                    navigator,
-                    screenModel.manga,
-                    screenModel.source,
-                )
-            }.takeIf { isHttpSource },
-            onWebViewLongClicked = {
-                copyMangaUrl(
-                    context,
-                    screenModel.manga,
-                    screenModel.source,
-                )
-            }.takeIf { isHttpSource },
-            onTrackingClicked = {
-                if (!successState.hasLoggedInTrackers) {
-                    navigator.push(SettingsScreen(SettingsScreen.Destination.Tracking))
-                } else {
-                    screenModel.showTrackDialog()
-                }
-            },
-            onTagSearch = { scope.launch { performGenreSearch(navigator, it, screenModel.source!!) } },
-            onFilterButtonClicked = screenModel::showSettingsDialog,
-            onRefresh = screenModel::fetchAllFromSource,
-            onContinueReading = { continueReading(context, screenModel.getNextUnreadChapter()) },
-            onSearch = { query, global -> scope.launch { performSearch(navigator, query, global) } },
-            onCoverClicked = screenModel::showCoverDialog,
-            onShareClicked = { shareManga(context, screenModel.manga, screenModel.source) }.takeIf { isHttpSource },
-            onDownloadActionClicked = screenModel::runDownloadAction.takeIf { !successState.source.isLocalOrStub() },
-            onEditCategoryClicked = screenModel::showChangeCategoryDialog.takeIf { successState.manga.favorite },
-            onEditFetchIntervalClicked = screenModel::showSetMangaFetchIntervalDialog.takeIf {
-                successState.manga.favorite
-            },
-            onMigrateClicked = {
-                navigator.push(MigrateMangaSearchScreen(successState.manga.id))
-            }.takeIf { successState.manga.favorite },
-            onMultiBookmarkClicked = screenModel::bookmarkChapters,
-            onMultiMarkAsReadClicked = screenModel::markChaptersRead,
-            onMarkPreviousAsReadClicked = screenModel::markPreviousChapterRead,
-            onMultiDeleteClicked = screenModel::showDeleteChapterDialog,
-            onChapterSwipe = screenModel::chapterSwipe,
-            onChapterSelected = screenModel::toggleSelection,
-            onAllChapterSelected = screenModel::toggleAllSelection,
-            onInvertSelection = screenModel::invertSelection,
-            // FOX --> related manga suggestions, ported from Komikku/Anikku
-            getMangaState = { screenModel.getManga(it) },
-            onRelatedMangaClick = { navigator.push(MangaScreen(it.id)) },
-            onRelatedMangasScreenClick = { navigator.push(RelatedMangasScreen(successState.manga.id)) },
-            onRecommendationsScreenClick = {
-                navigator.push(
-                    RecommendsScreen(
-                        RecommendsScreen.Args.SingleSourceManga(successState.manga.id, successState.source.id),
-                    ),
-                )
-            },
-            // FOX <--
+                snackbarHostState = screenModel.snackbarHostState,
+                nextUpdate = successState.manga.expectedNextUpdate,
+                isTabletUi = isTabletUi(),
+                chapterSwipeStartAction = screenModel.chapterSwipeStartAction,
+                chapterSwipeEndAction = screenModel.chapterSwipeEndAction,
+                navigateUp = navigator::pop,
+                onChapterClicked = { openChapter(context, it) },
+                // FOX --> wrap the long line so spotlessKotlinApply passes.
+                onDownloadChapter = screenModel::runChapterDownloadActions
+                    .takeIf { !successState.source.isLocalOrStub() },
+                // FOX <--
+                onAddToLibraryClicked = {
+                    screenModel.toggleFavorite()
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                },
+                onWebViewClicked = {
+                    openMangaInWebView(
+                        navigator,
+                        screenModel.manga,
+                        screenModel.source,
+                    )
+                }.takeIf { isHttpSource },
+                onWebViewLongClicked = {
+                    copyMangaUrl(
+                        context,
+                        screenModel.manga,
+                        screenModel.source,
+                    )
+                }.takeIf { isHttpSource },
+                onTrackingClicked = {
+                    if (!successState.hasLoggedInTrackers) {
+                        navigator.push(SettingsScreen(SettingsScreen.Destination.Tracking))
+                    } else {
+                        screenModel.showTrackDialog()
+                    }
+                },
+                onTagSearch = { scope.launch { performGenreSearch(navigator, it, screenModel.source!!) } },
+                onFilterButtonClicked = screenModel::showSettingsDialog,
+                onRefresh = screenModel::fetchAllFromSource,
+                onContinueReading = { continueReading(context, screenModel.getNextUnreadChapter()) },
+                onSearch = { query, global -> scope.launch { performSearch(navigator, query, global) } },
+                onCoverClicked = screenModel::showCoverDialog,
+                onShareClicked = { shareManga(context, screenModel.manga, screenModel.source) }.takeIf { isHttpSource },
+                onDownloadActionClicked = screenModel::runDownloadAction.takeIf {
+                    !successState.source.isLocalOrStub()
+                },
+                onEditCategoryClicked = screenModel::showChangeCategoryDialog.takeIf { successState.manga.favorite },
+                onEditFetchIntervalClicked = onEditFetchInterval,
+                // FOX --> custom manga info edit dialog
+                onEditManga = screenModel::showEditMangaDialog,
+                // FOX <--
+                onMigrateClicked = ::openMangaMigrationSearch.takeIf { successState.manga.favorite },
+                onMultiBookmarkClicked = screenModel::bookmarkChapters,
+                onMultiMarkAsReadClicked = screenModel::markChaptersRead,
+                onMarkPreviousAsReadClicked = screenModel::markPreviousChapterRead,
+                onMultiDeleteClicked = screenModel::showDeleteChapterDialog,
+                onChapterSwipe = screenModel::chapterSwipe,
+                onChapterSelected = screenModel::toggleSelection,
+                onAllChapterSelected = screenModel::toggleAllSelection,
+                onInvertSelection = screenModel::invertSelection,
+                // FOX --> related manga suggestions, ported from Komikku/Anikku
+                getMangaState = { screenModel.getManga(it) },
+                onRelatedMangaClick = { navigator.push(MangaScreen(it.id)) },
+                onRelatedMangasScreenClick = { navigator.push(RelatedMangasScreen(successState.manga.id)) },
+                onRecommendationsScreenClick = {
+                    navigator.push(
+                        RecommendsScreen(
+                            RecommendsScreen.Args.SingleSourceManga(successState.manga.id, successState.source.id),
+                        ),
+                    )
+                },
+                // FOX <--
             )
         }
 
@@ -244,6 +257,18 @@ class MangaScreen(
                     },
                 )
             }
+
+            // FOX --> custom manga info edit dialog
+            is MangaScreenModel.Dialog.EditManga -> {
+                EditMangaDialog(
+                    manga = dialog.manga,
+                    onDismissRequest = onDismissRequest,
+                    onSave = screenModel::saveCustomMangaInfo,
+                    onReset = screenModel::resetCustomMangaInfo,
+                )
+            }
+
+            // FOX <--
 
             is MangaScreenModel.Dialog.Migrate -> {
                 MigrateMangaDialog(
