@@ -38,6 +38,7 @@ import eu.kanade.tachiyomi.data.coil.MangaCoverKeyer
 import eu.kanade.tachiyomi.data.coil.MangaKeyer
 import eu.kanade.tachiyomi.data.coil.TachiyomiImageDecoder
 import eu.kanade.tachiyomi.data.notification.Notifications
+import eu.kanade.tachiyomi.data.sync.SyncTriggers
 import eu.kanade.tachiyomi.di.AppModule
 import eu.kanade.tachiyomi.di.PreferenceModule
 import eu.kanade.tachiyomi.network.NetworkHelper
@@ -170,6 +171,10 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         }
 
         initializeMigrator()
+
+        // FOX --> sync on app start (process start, as in Anikku), if the trigger is on
+        SyncTriggers.onAppStart(this)
+        // FOX <--
     }
 
     private fun initializeMigrator() {
@@ -224,6 +229,12 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
         // FOX --> Discord Rich Presence
         eu.kanade.tachiyomi.data.connections.discord.DiscordRPCService.start(applicationContext)
+        // FOX <--
+    }
+
+    override fun onResume(owner: LifecycleOwner) {
+        // FOX --> sync on app resume, when the user turned the trigger on
+        SyncTriggers.onAppResume(applicationContext)
         // FOX <--
     }
 

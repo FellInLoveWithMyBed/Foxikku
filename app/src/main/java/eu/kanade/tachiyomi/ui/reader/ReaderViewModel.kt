@@ -23,6 +23,7 @@ import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
 import eu.kanade.tachiyomi.data.saver.Image
 import eu.kanade.tachiyomi.data.saver.ImageSaver
 import eu.kanade.tachiyomi.data.saver.Location
+import eu.kanade.tachiyomi.data.sync.SyncTriggers
 import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.reader.loader.ChapterLoader
@@ -241,6 +242,9 @@ class ReaderViewModel @JvmOverloads constructor(
                     currentChapter.requestedPage = currentChapter.chapter.last_page_read
                 }
                 chapterId = currentChapter.chapter.id!!
+                // FOX --> sync on chapter open, when the user turned the trigger on
+                SyncTriggers.onChapterOpen(Injekt.get<Application>())
+                // FOX <--
             }
             .launchIn(viewModelScope)
     }
@@ -556,6 +560,10 @@ class ReaderViewModel @JvmOverloads constructor(
 
     private suspend fun updateChapterProgressOnComplete(readerChapter: ReaderChapter) {
         readerChapter.chapter.read = true
+        // FOX --> sync on chapter seen. The reader marks the chapter read directly, not through
+        // SetReadStatus, so the trigger is called here too
+        SyncTriggers.onChapterSeen(Injekt.get<Application>())
+        // FOX <--
         updateTrackChapterRead(readerChapter)
         deleteChapterIfNeeded(readerChapter)
 
