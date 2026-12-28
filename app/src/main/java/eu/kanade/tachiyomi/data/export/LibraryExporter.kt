@@ -2,16 +2,12 @@ package eu.kanade.tachiyomi.data.export
 
 import android.content.Context
 import android.net.Uri
-// FOX --> export replace guard (Komikku and Anikku, 27 Dec 2026)
 import com.hippo.unifile.UniFile
-// FOX <--
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-// FOX --> export replace guard
 import okio.buffer
 import okio.source
 import tachiyomi.core.common.util.system.logcat
-// FOX <--
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.manga.model.Manga
 
@@ -70,6 +66,7 @@ object LibraryExporter {
     }
 
     // FOX --> export replace guard (Komikku and Anikku, 27 Dec 2026)
+
     /** Kept in memory while exporting, since the storage may be full. */
     private const val MAX_RESTORABLE_SIZE = 8L * 1024 * 1024
 

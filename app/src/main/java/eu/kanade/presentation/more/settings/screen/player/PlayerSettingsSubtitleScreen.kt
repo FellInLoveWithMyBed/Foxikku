@@ -15,10 +15,8 @@ import tachiyomi.i18n.aniyomi.pref_player_subtitle_lang
 import tachiyomi.i18n.aniyomi.pref_player_subtitle_lang_info
 import tachiyomi.i18n.aniyomi.pref_player_subtitle_whitelist
 import tachiyomi.i18n.aniyomi.pref_player_subtitle_whitelist_info
-// FOX --> include system fonts (Anikku v0.2.1)
 import tachiyomi.i18n.fox.FXMR
 import tachiyomi.i18n.fox.player_pref_subtitle_system_fonts
-// FOX <--
 import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
