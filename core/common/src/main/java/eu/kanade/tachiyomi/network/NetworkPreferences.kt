@@ -1,7 +1,10 @@
 package eu.kanade.tachiyomi.network
 
+// FOX --> installed WebView Chrome version in the default user agent (Anikku, 26 Dec 2026)
+import eu.kanade.tachiyomi.util.system.WebViewUtil
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
+// FOX <--
 
 class NetworkPreferences(
     private val preferenceStore: PreferenceStore,
@@ -16,10 +19,17 @@ class NetworkPreferences(
         return preferenceStore.getInt("doh_provider", -1)
     }
 
+    // FOX --> read it once: the function runs for every request, and asking Android for the WebView version can be
+    // a call to another process (Anikku, 26 Dec 2026)
+    private val defaultUserAgentValue by lazy { WebViewUtil.getDefaultUserAgent() }
+    // FOX <--
+
     fun defaultUserAgent(): Preference<String> {
         return preferenceStore.getString(
             "default_user_agent",
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:136.0) Gecko/20100101 Firefox/136.0",
+            // FOX --> installed WebView Chrome version in the default user agent (Anikku, 26 Dec 2026)
+            defaultUserAgentValue,
+            // FOX <--
         )
     }
 }
