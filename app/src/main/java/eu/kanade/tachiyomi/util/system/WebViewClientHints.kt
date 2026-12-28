@@ -1,6 +1,8 @@
 // FOX --> WebView client hints, ported from Anikku (26 Dec 2026).
-// The helper lives in the app module because androidx.webkit is an app dependency. Move it to
-// core/common WebViewUtil and call it from WebViewInterceptor when core/common has androidx.webkit.
+// The helper lives in the app module because androidx.webkit is an app dependency. App.onCreate
+// installs setUserAgent in WebViewUtil.userAgentSetter, so the Cloudflare WebView in core/common
+// WebViewInterceptor gets the hints too. Move it to core/common WebViewUtil when core/common has
+// androidx.webkit.
 package eu.kanade.tachiyomi.util.system
 
 import android.webkit.WebView

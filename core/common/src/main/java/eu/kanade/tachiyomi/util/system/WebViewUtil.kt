@@ -17,6 +17,11 @@ object WebViewUtil {
 
     const val MINIMUM_WEBVIEW_VERSION = 118
 
+    // FOX --> WebView client hints (Anikku, 26 Dec 2026). androidx.webkit is an app dependency, so the
+    // app installs this setter at start (app WebViewClientHints.kt) and WebViewInterceptor calls it.
+    var userAgentSetter: ((WebView, String) -> Unit)? = null
+    // FOX <--
+
     // FOX --> installed WebView Chrome version in the default user agent (Anikku, 26 Dec 2026)
     private const val MINIMUM_USER_AGENT_CHROME_VERSION = 149
 

@@ -87,7 +87,15 @@ abstract class WebViewInterceptor(
         return WebView(context).apply {
             setDefaultSettings()
             // Avoid sending empty User-Agent, Chromium WebView will reset to default if empty
-            settings.userAgentString = request.header("User-Agent") ?: defaultUserAgentProvider()
+            // FOX --> set the client hints to match the user agent (Anikku, 26 Dec 2026)
+            val userAgent = request.header("User-Agent") ?: defaultUserAgentProvider()
+            val setUserAgent = WebViewUtil.userAgentSetter
+            if (setUserAgent != null) {
+                setUserAgent(this, userAgent)
+            } else {
+                settings.userAgentString = userAgent
+            }
+            // FOX <--
         }
     }
 }
