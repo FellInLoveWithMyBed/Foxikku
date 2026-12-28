@@ -188,7 +188,7 @@ enum class DiscordScreen(
     BROWSE(R.string.label_sources, R.string.discord_status_browsing, BROWSE_IMAGE_URL),
     MORE(R.string.label_settings, R.string.discord_status_messing, MORE_IMAGE_URL),
     WEBVIEW(R.string.action_web_view, R.string.discord_status_browsing, WEBVIEW_IMAGE_URL),
-    VIDEO(R.string.app_name, R.string.app_name, VIDEO_IMAGE_URL),
+    VIDEO(R.string.video_entry, R.string.watching, VIDEO_IMAGE_URL),
 }
 
 // Rich Presence image urls, taken from the Anikku Discord application
