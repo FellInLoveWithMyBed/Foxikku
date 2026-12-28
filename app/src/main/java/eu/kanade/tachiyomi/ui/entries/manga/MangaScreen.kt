@@ -130,7 +130,10 @@ class MangaScreen(
             chapterSwipeEndAction = screenModel.chapterSwipeEndAction,
             navigateUp = navigator::pop,
             onChapterClicked = { openChapter(context, it) },
-            onDownloadChapter = screenModel::runChapterDownloadActions.takeIf { !successState.source.isLocalOrStub() },
+            // FOX --> wrap the long line so spotlessKotlinApply passes.
+            onDownloadChapter = screenModel::runChapterDownloadActions
+                .takeIf { !successState.source.isLocalOrStub() },
+            // FOX <--
             onAddToLibraryClicked = {
                 screenModel.toggleFavorite()
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)

@@ -34,8 +34,8 @@ class BrowseRecommendsScreenModel(
     private val networkToLocalManga: NetworkToLocalManga = Injekt.get(),
 ) : StateScreenModel<BrowseRecommendsScreenModel.State>(State()) {
 
-    private val _mangas = MutableStateFlow<Flow<PagingData<Manga>>>(emptyFlow())
-    val mangaPagerFlowFlow: StateFlow<Flow<PagingData<Manga>>> = _mangas
+    private val mangas = MutableStateFlow<Flow<PagingData<Manga>>>(emptyFlow())
+    val mangaPagerFlowFlow: StateFlow<Flow<PagingData<Manga>>> = mangas
 
     init {
         screenModelScope.launch {
@@ -64,7 +64,7 @@ class BrowseRecommendsScreenModel(
                 }
                 .cachedIn(screenModelScope)
 
-            _mangas.value = pagerFlow
+            mangas.value = pagerFlow
         }
     }
 
