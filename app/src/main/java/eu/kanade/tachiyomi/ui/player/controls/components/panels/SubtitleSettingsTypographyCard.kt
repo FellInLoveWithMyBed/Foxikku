@@ -70,9 +70,7 @@ import eu.kanade.tachiyomi.ui.player.settings.SubtitlePreferences
 import `is`.xyz.mpv.MPVLib
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
-// FOX --> include system fonts (Anikku v0.2.1)
 import kotlinx.coroutines.flow.collectLatest
-// FOX <--
 import kotlinx.coroutines.withContext
 import tachiyomi.core.common.preference.deleteAndGet
 import tachiyomi.domain.storage.service.StorageManager
@@ -92,9 +90,7 @@ import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
-// FOX --> include system fonts
 import java.io.File
-// FOX <--
 
 @SuppressLint("MutableCollectionMutableState")
 @Composable
@@ -106,7 +102,6 @@ fun SubtitleSettingsTypographyCard(
     var isExpanded by remember { mutableStateOf(true) }
 
     val fontsDir = storageManager.getFontsDirectory()
-    val fonts by remember { mutableStateOf(mutableListOf(preferences.subtitleFont().defaultValue())) }
     var fontsLoadingIndicator: (@Composable () -> Unit)? by remember {
         val indicator: (@Composable () -> Unit) = {
             CircularProgressIndicator(Modifier.size(32.dp))
@@ -114,17 +109,20 @@ fun SubtitleSettingsTypographyCard(
         mutableStateOf(indicator)
     }
     // FOX --> include system fonts (Anikku v0.2.1)
+    // A new list is assigned on each change: changing a list in place does not recompose the card,
+    // so the font drop-down kept the old list when the switch was turned off or on.
+    var fonts by remember { mutableStateOf(listOf(preferences.subtitleFont().defaultValue())) }
     LaunchedEffect(Unit) {
         preferences.subtitleSystemFonts.changes().collectLatest { includeSystemFonts ->
-            withContext(Dispatchers.IO) {
-                val fontFamilies = mutableListOf(preferences.subtitleFont().defaultValue())
+            val fontFamilies = withContext(Dispatchers.IO) {
+                val families = mutableListOf(preferences.subtitleFont().defaultValue())
                 fontsDir?.listFiles()?.filter { file ->
                     file.name?.lowercase()?.matches(FONT_EXTENSION_REGEX) == true
                 }?.mapNotNull {
                     runCatching {
                         it.openInputStream().use { s -> TTFFile.open(s) }.families.values.first()
                     }.getOrNull()
-                }?.let { fontFamilies.addAll(it) }
+                }?.let { families.addAll(it) }
                 if (includeSystemFonts) {
                     SYSTEM_FONT_DIRECTORIES.forEach { directory ->
                         File(directory).listFiles()?.filter { file ->
@@ -132,14 +130,14 @@ fun SubtitleSettingsTypographyCard(
                         }?.forEach { file ->
                             runCatching {
                                 file.inputStream().use { s -> TTFFile.open(s) }.families.values.first()
-                            }.getOrNull()?.let(fontFamilies::add)
+                            }.getOrNull()?.let(families::add)
                         }
                     }
                 }
-                fonts.clear()
-                fonts.addAll(fontFamilies.distinct())
-                fontsLoadingIndicator = null
+                families.distinct()
             }
+            fonts = fontFamilies
+            fontsLoadingIndicator = null
         }
     }
     // FOX <--
