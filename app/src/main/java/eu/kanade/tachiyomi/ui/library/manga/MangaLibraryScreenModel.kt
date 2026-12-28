@@ -28,7 +28,9 @@ import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.util.chapter.getNextUnread
 import eu.kanade.tachiyomi.util.removeCovers
+import exh.util.isEhBasedManga
 import exh.util.isLewd
+import exh.util.nHentaiSourceIds
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.mutate
@@ -644,26 +646,29 @@ class MangaLibraryScreenModel(
         val regex4 = ".*\\|".toRegex()
         val selectedManga = state.value.selection.map { it.manga }
         screenModelScope.launchIO {
-            selectedManga.forEach { manga ->
-                val editedTitle = manga.title
-                    .replace(regex1, "").trim()
-                    .replace(regex2, "").trim()
-                    .replace(regex3, "").trim()
-                    .let { if (it.contains("|")) it.replace(regex4, "").trim() else it }
-                if (editedTitle == manga.title || editedTitle.isBlank()) return@forEach
-                setCustomMangaInfo.set(
-                    CustomMangaInfo(
-                        id = manga.id,
-                        title = editedTitle,
-                        author = manga.author.takeUnless { it == manga.ogAuthor },
-                        artist = manga.artist.takeUnless { it == manga.ogArtist },
-                        thumbnailUrl = manga.thumbnailUrl.takeUnless { it == manga.ogThumbnailUrl },
-                        description = manga.description.takeUnless { it == manga.ogDescription },
-                        genre = manga.genre.takeUnless { it == manga.ogGenre },
-                        status = manga.status.takeUnless { it == manga.ogStatus },
-                    ),
-                )
-            }
+            // Only E-Hentai and NHentai based manga, like Komikku. isEhBasedManga() needs IO.
+            selectedManga
+                .filter { it.isEhBasedManga() || it.source in nHentaiSourceIds }
+                .forEach { manga ->
+                    val editedTitle = manga.title
+                        .replace(regex1, "").trim()
+                        .replace(regex2, "").trim()
+                        .replace(regex3, "").trim()
+                        .let { if (it.contains("|")) it.replace(regex4, "").trim() else it }
+                    if (editedTitle == manga.title || editedTitle.isBlank()) return@forEach
+                    setCustomMangaInfo.set(
+                        CustomMangaInfo(
+                            id = manga.id,
+                            title = editedTitle,
+                            author = manga.author.takeUnless { it == manga.ogAuthor },
+                            artist = manga.artist.takeUnless { it == manga.ogArtist },
+                            thumbnailUrl = manga.thumbnailUrl.takeUnless { it == manga.ogThumbnailUrl },
+                            description = manga.description.takeUnless { it == manga.ogDescription },
+                            genre = manga.genre.takeUnless { it == manga.ogGenre },
+                            status = manga.status.takeUnless { it == manga.ogStatus },
+                        ),
+                    )
+                }
             clearSelection()
         }
     }
