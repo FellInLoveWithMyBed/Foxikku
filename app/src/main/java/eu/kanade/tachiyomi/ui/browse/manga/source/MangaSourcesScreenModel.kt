@@ -91,8 +91,12 @@ class MangaSourcesScreenModel(
         allSources = sources
         // FOX <--
         mutableState.update { state ->
-            // FOX --> source categories
-            val filteredSources = filterSourcesByCategory(sources, state.selectedCategory)
+            // FOX --> source categories. A category renamed or deleted in the category screen must not stay
+            // selected, or the list shows nothing behind the wrong tab.
+            val selectedCategory = state.selectedCategory.takeIf {
+                it == CATEGORY_ALL || it == CATEGORY_DEFAULT || it in categories
+            } ?: CATEGORY_ALL
+            val filteredSources = filterSourcesByCategory(sources, selectedCategory)
             // FOX <--
             val map = TreeMap<String, MutableList<Source>> { d1, d2 ->
                 // Sources without a lang defined will be placed at the end
@@ -120,6 +124,7 @@ class MangaSourcesScreenModel(
                 isLoading = false,
                 // FOX --> source categories
                 categories = categories.toImmutableList(),
+                selectedCategory = selectedCategory,
                 // FOX <--
                 items = byLang
                     .flatMap {

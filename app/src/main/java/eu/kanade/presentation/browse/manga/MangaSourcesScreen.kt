@@ -62,13 +62,8 @@ fun MangaSourcesScreen(
     when {
         state.isLoading -> LoadingScreen(Modifier.padding(contentPadding))
 
-        state.isEmpty -> EmptyScreen(
-            stringRes = MR.strings.source_empty_screen,
-            modifier = Modifier.padding(contentPadding),
-        )
-
         else -> {
-            // FOX --> source categories
+            // FOX --> source categories. The tabs stay when the chosen category has no sources.
             Column(modifier = Modifier.padding(contentPadding)) {
                 if (state.categories.isNotEmpty()) {
                     SourceCategoryTabs(
@@ -79,40 +74,47 @@ fun MangaSourcesScreen(
                         onSelectCategory = onSelectCategory,
                     )
                 }
-                ScrollbarLazyColumn(
-                    modifier = Modifier.weight(1f),
-                    contentPadding = topSmallPaddingValues,
-                ) {
-                    items(
-                        items = state.items,
-                        contentType = {
-                            when (it) {
-                                is MangaSourceUiModel.Header -> "header"
-                                is MangaSourceUiModel.Item -> "item"
-                            }
-                        },
-                        key = {
-                            when (it) {
-                                is MangaSourceUiModel.Header -> it.hashCode()
-                                is MangaSourceUiModel.Item -> "source-${it.source.key()}"
-                            }
-                        },
-                    ) { model ->
-                        when (model) {
-                            is MangaSourceUiModel.Header -> {
-                                SourceHeader(
+                if (state.items.isEmpty()) {
+                    EmptyScreen(
+                        stringRes = MR.strings.source_empty_screen,
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    ScrollbarLazyColumn(
+                        modifier = Modifier.weight(1f),
+                        contentPadding = topSmallPaddingValues,
+                    ) {
+                        items(
+                            items = state.items,
+                            contentType = {
+                                when (it) {
+                                    is MangaSourceUiModel.Header -> "header"
+                                    is MangaSourceUiModel.Item -> "item"
+                                }
+                            },
+                            key = {
+                                when (it) {
+                                    is MangaSourceUiModel.Header -> it.hashCode()
+                                    is MangaSourceUiModel.Item -> "source-${it.source.key()}"
+                                }
+                            },
+                        ) { model ->
+                            when (model) {
+                                is MangaSourceUiModel.Header -> {
+                                    SourceHeader(
+                                        modifier = Modifier.animateItem(),
+                                        language = model.language,
+                                    )
+                                }
+
+                                is MangaSourceUiModel.Item -> SourceItem(
                                     modifier = Modifier.animateItem(),
-                                    language = model.language,
+                                    source = model.source,
+                                    onClickItem = onClickItem,
+                                    onLongClickItem = onLongClickItem,
+                                    onClickPin = onClickPin,
                                 )
                             }
-
-                            is MangaSourceUiModel.Item -> SourceItem(
-                                modifier = Modifier.animateItem(),
-                                source = model.source,
-                                onClickItem = onClickItem,
-                                onLongClickItem = onLongClickItem,
-                                onClickPin = onClickPin,
-                            )
                         }
                     }
                 }

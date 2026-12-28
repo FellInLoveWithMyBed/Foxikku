@@ -59,13 +59,8 @@ fun AnimeSourcesScreen(
     when {
         state.isLoading -> LoadingScreen(Modifier.padding(contentPadding))
 
-        state.isEmpty -> EmptyScreen(
-            stringRes = MR.strings.source_empty_screen,
-            modifier = Modifier.padding(contentPadding),
-        )
-
         else -> {
-            // FOX --> source categories
+            // FOX --> source categories. The tabs stay when the chosen category has no sources.
             Column(modifier = Modifier.padding(contentPadding)) {
                 if (state.categories.isNotEmpty()) {
                     SourceCategoryTabs(
@@ -76,40 +71,47 @@ fun AnimeSourcesScreen(
                         onSelectCategory = onSelectCategory,
                     )
                 }
-                ScrollbarLazyColumn(
-                    modifier = Modifier.weight(1f),
-                    contentPadding = topSmallPaddingValues,
-                ) {
-                    items(
-                        items = state.items,
-                        contentType = {
-                            when (it) {
-                                is AnimeSourceUiModel.Header -> "header"
-                                is AnimeSourceUiModel.Item -> "item"
-                            }
-                        },
-                        key = {
-                            when (it) {
-                                is AnimeSourceUiModel.Header -> it.hashCode()
-                                is AnimeSourceUiModel.Item -> "source-${it.source.key()}"
-                            }
-                        },
-                    ) { model ->
-                        when (model) {
-                            is AnimeSourceUiModel.Header -> {
-                                AnimeSourceHeader(
+                if (state.items.isEmpty()) {
+                    EmptyScreen(
+                        stringRes = MR.strings.source_empty_screen,
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    ScrollbarLazyColumn(
+                        modifier = Modifier.weight(1f),
+                        contentPadding = topSmallPaddingValues,
+                    ) {
+                        items(
+                            items = state.items,
+                            contentType = {
+                                when (it) {
+                                    is AnimeSourceUiModel.Header -> "header"
+                                    is AnimeSourceUiModel.Item -> "item"
+                                }
+                            },
+                            key = {
+                                when (it) {
+                                    is AnimeSourceUiModel.Header -> it.hashCode()
+                                    is AnimeSourceUiModel.Item -> "source-${it.source.key()}"
+                                }
+                            },
+                        ) { model ->
+                            when (model) {
+                                is AnimeSourceUiModel.Header -> {
+                                    AnimeSourceHeader(
+                                        modifier = Modifier.animateItem(),
+                                        language = model.language,
+                                    )
+                                }
+
+                                is AnimeSourceUiModel.Item -> AnimeSourceItem(
                                     modifier = Modifier.animateItem(),
-                                    language = model.language,
+                                    source = model.source,
+                                    onClickItem = onClickItem,
+                                    onLongClickItem = onLongClickItem,
+                                    onClickPin = onClickPin,
                                 )
                             }
-
-                            is AnimeSourceUiModel.Item -> AnimeSourceItem(
-                                modifier = Modifier.animateItem(),
-                                source = model.source,
-                                onClickItem = onClickItem,
-                                onLongClickItem = onLongClickItem,
-                                onClickPin = onClickPin,
-                            )
                         }
                     }
                 }
