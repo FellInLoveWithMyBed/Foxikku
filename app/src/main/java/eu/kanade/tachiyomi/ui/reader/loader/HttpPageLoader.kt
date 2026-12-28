@@ -55,11 +55,16 @@ internal class HttpPageLoader(
         scope.launchIO {
             flow {
                 while (true) {
-                    emit(runInterruptible { queue.take() }.page)
+                    // FOX --> retry downloads the image again (Komikku v1.14.3)
+                    // The priority travels with the page so a retry can bypass the image cache.
+                    emit(runInterruptible { queue.take() })
+                    // FOX <--
                 }
             }
-                .filter { it.status == Page.State.QUEUE }
-                .collect(::internalLoadPage)
+                // FOX --> retry downloads the image again (Komikku v1.14.3)
+                .filter { it.page.status == Page.State.QUEUE }
+                .collect { internalLoadPage(it.page, force = it.priority == PriorityPage.RETRY) }
+            // FOX <--
         }
     }
 
@@ -126,10 +131,13 @@ internal class HttpPageLoader(
      * Retries a page. This method is only called from user interaction on the viewer.
      */
     override fun retryPage(page: ReaderPage) {
-        if (page.status == Page.State.ERROR) {
+        // FOX --> retry downloads the image again (Komikku v1.14.3). A page whose image failed to decode
+        // is still READY, so it is queued too, and the retry skips the cached image.
+        if (page.status == Page.State.ERROR || page.status == Page.State.READY) {
             page.status = Page.State.QUEUE
         }
-        queue.offer(PriorityPage(page, 2))
+        queue.offer(PriorityPage(page, PriorityPage.RETRY))
+        // FOX <--
     }
 
     override fun recycle() {
@@ -183,7 +191,8 @@ internal class HttpPageLoader(
      *
      * @param page the page whose source image has to be downloaded.
      */
-    private suspend fun internalLoadPage(page: ReaderPage) {
+    // FOX --> retry downloads the image again (Komikku v1.14.3)
+    private suspend fun internalLoadPage(page: ReaderPage, force: Boolean = false) {
         try {
             if (page.imageUrl.isNullOrEmpty()) {
                 page.status = Page.State.LOAD_PAGE
@@ -191,7 +200,8 @@ internal class HttpPageLoader(
             }
             val imageUrl = page.imageUrl!!
 
-            if (!chapterCache.isImageInCache(imageUrl)) {
+            if (force || !chapterCache.isImageInCache(imageUrl)) {
+                // FOX <--
                 page.status = Page.State.DOWNLOAD_IMAGE
                 val imageResponse = source.getImage(page, dataSaver)
                 chapterCache.putImageToCache(imageUrl, imageResponse)
@@ -217,6 +227,10 @@ private class PriorityPage(
 ) : Comparable<PriorityPage> {
     companion object {
         private val idGenerator = AtomicInteger()
+
+        // FOX --> retry downloads the image again (Komikku v1.14.3)
+        const val RETRY = 2
+        // FOX <--
     }
 
     private val identifier = idGenerator.incrementAndGet()
