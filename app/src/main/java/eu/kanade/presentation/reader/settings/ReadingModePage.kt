@@ -8,10 +8,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
@@ -120,8 +122,15 @@ private fun ColumnScope.AutoscrollSettings(screenModel: ReaderSettingsScreenMode
     val parsed = text.toDoubleOrNull()
     val isValid = parsed != null && parsed > 0.0 && parsed <= 9999.0
     val save = {
-        parsed?.takeIf { isValid }?.let { intervalPref.set(it.toFloat()) }
+        parsed?.takeIf { isValid }?.let { value ->
+            if (value.toFloat() != intervalPref.get()) intervalPref.set(value.toFloat())
+        }
         Unit
+    }
+    // FOX --> also save when the screen closes with the field still focused (back before Done)
+    val latestSave by rememberUpdatedState(save)
+    DisposableEffect(Unit) {
+        onDispose { latestSave() }
     }
 
     OutlinedTextField(
