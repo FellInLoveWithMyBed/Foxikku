@@ -1,0 +1,170 @@
+// FOX -->
+// Ported from Komikku exh/recs/RecommendsScreenModel.kt (single manga only).
+package exh.recs
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.produceState
+import cafe.adriel.voyager.core.model.StateScreenModel
+import cafe.adriel.voyager.core.model.screenModelScope
+import eu.kanade.domain.entries.manga.model.toDomainManga
+import exh.recs.sources.RECOMMENDS_SOURCE
+import exh.recs.sources.RecommendationPagingSource
+import exh.recs.sources.RecommendationSource
+import kotlinx.collections.immutable.PersistentMap
+import kotlinx.collections.immutable.mutate
+import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.toImmutableMap
+import kotlinx.collections.immutable.toPersistentMap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import tachiyomi.domain.entries.manga.interactor.GetManga
+import tachiyomi.domain.entries.manga.interactor.NetworkToLocalManga
+import tachiyomi.domain.entries.manga.model.Manga
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
+
+@OptIn(ExperimentalCoroutinesApi::class)
+open class RecommendsScreenModel(
+    private val mangaId: Long,
+    private val sourceId: Long,
+    private val getManga: GetManga = Injekt.get(),
+    private val networkToLocalManga: NetworkToLocalManga = Injekt.get(),
+) : StateScreenModel<RecommendsScreenModel.State>(State()) {
+
+    private val coroutineDispatcher = Dispatchers.IO.limitedParallelism(5)
+
+    private val sortComparator = { map: Map<RecommendationPagingSource, RecommendationItemResult> ->
+        compareBy<RecommendationPagingSource>(
+            { (map[it] as? RecommendationItemResult.Success)?.isEmpty ?: true },
+            { it.name },
+            { it.category.resourceId },
+        )
+    }
+
+    init {
+        screenModelScope.launch {
+            val manga = getManga.await(mangaId) ?: return@launch
+            mutableState.update { it.copy(title = manga.title) }
+
+            val recommendationSources = RecommendationPagingSource.createSources(
+                manga,
+                RecommendationSource(sourceId),
+            )
+
+            updateItems(
+                recommendationSources
+                    .associateWith { RecommendationItemResult.Loading }
+                    .toPersistentMap(),
+            )
+
+            recommendationSources.map { recSource ->
+                async {
+                    if (state.value.items[recSource] !is RecommendationItemResult.Loading) {
+                        return@async
+                    }
+
+                    try {
+                        val page = withContext(coroutineDispatcher) {
+                            recSource.requestNextPage(1)
+                        }
+
+                        val recSourceId = recSource.associatedSourceId
+                        val titles = if (recSourceId != null) {
+                            // If the recommendation is associated with a source, resolve it
+                            page.mangas.map { it.toDomainManga(recSourceId) }
+                                .map { networkToLocalManga.await(it) }
+                        } else {
+                            // Otherwise the entry has no source yet. It opens in the web view.
+                            page.mangas.map { it.toDomainManga(RECOMMENDS_SOURCE) }
+                        }
+                            .distinctBy { it.url }
+
+                        if (isActive) {
+                            updateItem(recSource, RecommendationItemResult.Success(titles))
+                        }
+                    } catch (e: Throwable) {
+                        // Throwable, not Exception: an Error from an extension must not crash the screen.
+                        if (isActive) {
+                            updateItem(recSource, RecommendationItemResult.Error(e))
+                        }
+                    }
+                }
+            }.awaitAll()
+        }
+    }
+
+    @Composable
+    fun getManga(initialManga: Manga): androidx.compose.runtime.State<Manga> {
+        return produceState(initialValue = initialManga) {
+            getManga.subscribe(initialManga.url, initialManga.source)
+                .filterNotNull()
+                .collectLatest { manga ->
+                    value = manga
+                }
+        }
+    }
+
+    private fun updateItems(items: PersistentMap<RecommendationPagingSource, RecommendationItemResult>) {
+        mutableState.update {
+            it.copy(
+                items = items
+                    .toSortedMap(sortComparator(items))
+                    .toPersistentMap(),
+            )
+        }
+    }
+
+    private fun updateItem(source: RecommendationPagingSource, result: RecommendationItemResult) {
+        // Read the items inside update {} so results that finish together do not overwrite each other
+        mutableState.update { currentState ->
+            val newItems = currentState.items.mutate {
+                it[source] = result
+            }
+            currentState.copy(
+                items = newItems
+                    .toSortedMap(sortComparator(newItems))
+                    .toPersistentMap(),
+            )
+        }
+    }
+
+    @Immutable
+    data class State(
+        val title: String? = null,
+        val items: PersistentMap<RecommendationPagingSource, RecommendationItemResult> = persistentMapOf(),
+    ) {
+        val progress: Int = items.count { it.value !is RecommendationItemResult.Loading }
+        val total: Int = items.size
+        val filteredItems = items.filter { (_, result) -> result.isVisible(false) }
+            .toImmutableMap()
+    }
+}
+
+sealed interface RecommendationItemResult {
+    data object Loading : RecommendationItemResult
+
+    data class Error(
+        val throwable: Throwable,
+    ) : RecommendationItemResult
+
+    data class Success(
+        val result: List<Manga>,
+    ) : RecommendationItemResult {
+        val isEmpty: Boolean
+            get() = result.isEmpty()
+    }
+
+    fun isVisible(onlyShowHasResults: Boolean): Boolean {
+        return !onlyShowHasResults || (this is Success && !this.isEmpty)
+    }
+}
+// FOX <--

@@ -67,6 +67,7 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.items.chapter.model.Chapter
 import tachiyomi.i18n.MR
+import exh.recs.RecommendsScreen
 import tachiyomi.i18n.action_share
 import tachiyomi.presentation.core.screens.LoadingScreen
 
@@ -182,6 +183,13 @@ class MangaScreen(
             getMangaState = { screenModel.getManga(it) },
             onRelatedMangaClick = { navigator.push(MangaScreen(it.id)) },
             onRelatedMangasScreenClick = { navigator.push(RelatedMangasScreen(successState.manga.id)) },
+            onRecommendationsScreenClick = {
+                navigator.push(
+                    RecommendsScreen(
+                        RecommendsScreen.Args.SingleSourceManga(successState.manga.id, successState.source.id),
+                    ),
+                )
+            },
             // FOX <--
             )
         }

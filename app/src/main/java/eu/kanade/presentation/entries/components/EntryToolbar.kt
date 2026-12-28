@@ -35,6 +35,7 @@ import tachiyomi.i18n.aniyomi.action_change_intro_length
 import tachiyomi.i18n.aniyomi.settings
 import tachiyomi.i18n.fox.FXMR
 import tachiyomi.i18n.fox.pref_source_related_mangas
+import tachiyomi.i18n.fox.recommendations
 import tachiyomi.i18n.manga_download
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.theme.active
@@ -63,6 +64,7 @@ fun EntryToolbar(
     isManga: Boolean,
     // FOX --> related manga suggestions, ported from Komikku/Anikku
     onClickRelatedMangas: (() -> Unit)? = null,
+    onClickRecommendations: (() -> Unit)? = null,
     // FOX <--
     modifier: Modifier = Modifier,
 ) {
@@ -182,6 +184,16 @@ fun EntryToolbar(
                             AppBar.OverflowAction(
                                 title = stringResource(FXMR.strings.pref_source_related_mangas),
                                 onClick = onClickRelatedMangas,
+                            ),
+                        )
+                    }
+                    // FOX <--
+                    // FOX --> recommendations screen
+                    if (onClickRecommendations != null) {
+                        add(
+                            AppBar.OverflowAction(
+                                title = stringResource(FXMR.strings.recommendations),
+                                onClick = onClickRecommendations,
                             ),
                         )
                     }

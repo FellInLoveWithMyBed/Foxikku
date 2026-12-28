@@ -149,6 +149,7 @@ fun MangaScreen(
     getMangaState: @Composable (Manga) -> State<Manga>,
     onRelatedMangaClick: (Manga) -> Unit,
     onRelatedMangasScreenClick: () -> Unit,
+    onRecommendationsScreenClick: () -> Unit,
     // FOX <--
 ) {
     val context = LocalContext.current
@@ -208,6 +209,7 @@ fun MangaScreen(
             getMangaState = getMangaState,
             onRelatedMangaClick = onRelatedMangaClick,
             onRelatedMangasScreenClick = onRelatedMangasScreenClick,
+            onRecommendationsScreenClick = onRecommendationsScreenClick,
             // FOX <--
         )
     } else {
@@ -252,6 +254,7 @@ fun MangaScreen(
             getMangaState = getMangaState,
             onRelatedMangaClick = onRelatedMangaClick,
             onRelatedMangasScreenClick = onRelatedMangasScreenClick,
+            onRecommendationsScreenClick = onRecommendationsScreenClick,
             // FOX <--
         )
     }
@@ -312,6 +315,7 @@ private fun MangaScreenSmallImpl(
     getMangaState: @Composable (Manga) -> State<Manga>,
     onRelatedMangaClick: (Manga) -> Unit,
     onRelatedMangasScreenClick: () -> Unit,
+    onRecommendationsScreenClick: () -> Unit,
     // FOX <--
 ) {
     // FOX --> related manga suggestions, ported from Komikku/Anikku
@@ -380,6 +384,12 @@ private fun MangaScreenSmallImpl(
                     relatedMangasEnabled &&
                         relatedMangasInOverflow &&
                         state.source is CatalogueSource &&
+                        !state.source.isLocalOrStub()
+                },
+                // FOX <--
+                // FOX --> recommendations screen
+                onClickRecommendations = onRecommendationsScreenClick.takeIf {
+                    state.source is CatalogueSource &&
                         !state.source.isLocalOrStub()
                 },
                 // FOX <--
@@ -607,6 +617,7 @@ fun MangaScreenLargeImpl(
     getMangaState: @Composable (Manga) -> State<Manga>,
     onRelatedMangaClick: (Manga) -> Unit,
     onRelatedMangasScreenClick: () -> Unit,
+    onRecommendationsScreenClick: () -> Unit,
     // FOX <--
 ) {
     // FOX --> related manga suggestions, ported from Komikku/Anikku
@@ -668,6 +679,12 @@ fun MangaScreenLargeImpl(
                     relatedMangasEnabled &&
                         relatedMangasInOverflow &&
                         state.source is CatalogueSource &&
+                        !state.source.isLocalOrStub()
+                },
+                // FOX <--
+                // FOX --> recommendations screen
+                onClickRecommendations = onRecommendationsScreenClick.takeIf {
+                    state.source is CatalogueSource &&
                         !state.source.isLocalOrStub()
                 },
                 // FOX <--
