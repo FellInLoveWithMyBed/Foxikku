@@ -62,6 +62,8 @@ import tachiyomi.i18n.aniyomi.action_sort_total_episodes
 import tachiyomi.i18n.aniyomi.action_sort_unseen_count
 import tachiyomi.i18n.aniyomi.pref_library_rows
 import tachiyomi.i18n.completed
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.action_display_comfortable_grid_panorama
 import tachiyomi.i18n.label_auto
 import tachiyomi.i18n.label_downloaded
 import tachiyomi.i18n.label_started
@@ -270,6 +272,9 @@ private fun ColumnScope.SortPage(
 private val displayModes = listOf(
     MR.strings.action_display_grid to LibraryDisplayMode.CompactGrid,
     MR.strings.action_display_comfortable_grid to LibraryDisplayMode.ComfortableGrid,
+    // FOX --> panorama cover, ported from Komikku/Anikku
+    FXMR.strings.action_display_comfortable_grid_panorama to LibraryDisplayMode.ComfortableGridPanorama,
+    // FOX <--
     MR.strings.action_display_cover_only_grid to LibraryDisplayMode.CoverOnlyGrid,
     MR.strings.action_display_list to LibraryDisplayMode.List,
 )

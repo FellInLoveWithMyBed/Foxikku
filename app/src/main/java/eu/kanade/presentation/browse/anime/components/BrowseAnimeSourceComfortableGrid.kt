@@ -30,6 +30,9 @@ fun BrowseAnimeSourceComfortableGrid(
     // FOX --> bulk favourite, ported from Komikku
     selectionIds: Set<Long> = emptySet(),
     // FOX <--
+    // FOX --> panorama cover, ported from Komikku/Anikku
+    usePanoramaCover: Boolean = false,
+    // FOX <--
 ) {
     LazyVerticalGrid(
         columns = columns,
@@ -50,6 +53,9 @@ fun BrowseAnimeSourceComfortableGrid(
                 onClick = { onAnimeClick(anime) },
                 onLongClick = { onAnimeLongClick(anime) },
                 isSelected = anime.id in selectionIds,
+                // FOX --> panorama cover, ported from Komikku/Anikku
+                usePanoramaCover = usePanoramaCover,
+                // FOX <--
             )
         }
 
@@ -69,6 +75,9 @@ private fun BrowseAnimeSourceComfortableGridItem(
     // FOX --> bulk favourite, ported from Komikku
     isSelected: Boolean = false,
     // FOX <--
+    // FOX --> panorama cover, ported from Komikku/Anikku
+    usePanoramaCover: Boolean = false,
+    // FOX <--
 ) {
     EntryComfortableGridItem(
         isSelected = isSelected,
@@ -84,6 +93,9 @@ private fun BrowseAnimeSourceComfortableGridItem(
         coverBadgeStart = {
             InLibraryBadge(enabled = anime.favorite)
         },
+        // FOX --> panorama cover, ported from Komikku/Anikku
+        usePanoramaCover = usePanoramaCover,
+        // FOX <--
         onLongClick = onLongClick,
         onClick = onClick,
     )

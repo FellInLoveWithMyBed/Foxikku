@@ -27,6 +27,9 @@ internal fun AnimeLibraryComfortableGrid(
     onClickContinueWatching: ((LibraryAnime) -> Unit)?,
     searchQuery: String?,
     onGlobalSearchClicked: () -> Unit,
+    // FOX --> panorama cover, ported from Komikku/Anikku
+    usePanoramaCover: Boolean = false,
+    // FOX <--
 ) {
     LazyLibraryGrid(
         modifier = Modifier.fillMaxSize(),
@@ -60,6 +63,9 @@ internal fun AnimeLibraryComfortableGrid(
                         sourceLanguage = libraryItem.sourceLanguage,
                     )
                 },
+                // FOX --> panorama cover, ported from Komikku/Anikku
+                usePanoramaCover = usePanoramaCover,
+                // FOX <--
                 onLongClick = { onLongClick(libraryItem.libraryAnime) },
                 onClick = { onClick(libraryItem.libraryAnime) },
                 onClickContinueViewing = if (onClickContinueWatching != null && libraryItem.unseenCount > 0) {

@@ -137,6 +137,9 @@ fun BrowseAnimeSourceContent(
                 onAnimeClick = onAnimeClick,
                 onAnimeLongClick = onAnimeLongClick,
                 selectionIds = selectionIds,
+                // FOX --> the display mode pref is shared with the manga browse screen
+                usePanoramaCover = displayMode == LibraryDisplayMode.ComfortableGridPanorama,
+                // FOX <--
             )
         }
 

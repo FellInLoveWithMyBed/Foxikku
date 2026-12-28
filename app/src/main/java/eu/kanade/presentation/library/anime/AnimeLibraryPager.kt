@@ -120,6 +120,9 @@ fun AnimeLibraryPager(
                         onClickContinueWatching = onClickContinueWatching,
                         searchQuery = searchQuery,
                         onGlobalSearchClicked = onGlobalSearchClicked,
+                        // FOX --> the display mode pref is shared with the manga library
+                        usePanoramaCover = displayMode == LibraryDisplayMode.ComfortableGridPanorama,
+                        // FOX <--
                     )
                 }
             }

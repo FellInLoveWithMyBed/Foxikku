@@ -29,6 +29,8 @@ import tachiyomi.i18n.action_display_mode
 import tachiyomi.i18n.action_open_in_web_view
 import tachiyomi.i18n.action_settings
 import tachiyomi.i18n.add_to_library
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.action_display_comfortable_grid_panorama
 import tachiyomi.i18n.label_help
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.source.local.entries.anime.LocalAnimeSource
@@ -128,6 +130,16 @@ fun BrowseAnimeSourceToolbar(
                     selectingDisplayMode = false
                     onDisplayModeChange(LibraryDisplayMode.ComfortableGrid)
                 }
+                // FOX --> panorama cover, ported from Komikku/Anikku. The display mode pref is shared
+                // with the manga browse screen, so this option must be here too
+                RadioMenuItem(
+                    text = { Text(text = stringResource(FXMR.strings.action_display_comfortable_grid_panorama)) },
+                    isChecked = displayMode == LibraryDisplayMode.ComfortableGridPanorama,
+                ) {
+                    selectingDisplayMode = false
+                    onDisplayModeChange(LibraryDisplayMode.ComfortableGridPanorama)
+                }
+                // FOX <--
                 RadioMenuItem(
                     text = { Text(text = stringResource(MR.strings.action_display_grid)) },
                     isChecked = displayMode == LibraryDisplayMode.CompactGrid,
