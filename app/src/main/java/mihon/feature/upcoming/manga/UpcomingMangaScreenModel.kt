@@ -23,6 +23,7 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.manga.model.Manga
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -45,14 +46,20 @@ class UpcomingMangaScreenModel(
         }
     }
 
-    private fun List<Manga>.toUpcomingMangaUIModels(): ImmutableList<UpcomingMangaUIModel> {
+    private fun List<Manga>.toUpcomingMangaUIModels(
+        // FOX --> the updating list can hold completed entries, and their expectedNextUpdate is null
+        dateOf: (Manga) -> LocalDate? = { it.expectedNextUpdate?.toLocalDate() },
+        // FOX <--
+    ): ImmutableList<UpcomingMangaUIModel> {
         var mangaCount = 0
         return fastMap { UpcomingMangaUIModel.Item(it) }
             .insertSeparatorsReversed { before, after ->
                 if (after != null) mangaCount++
 
-                val beforeDate = before?.manga?.expectedNextUpdate?.toLocalDate()
-                val afterDate = after?.manga?.expectedNextUpdate?.toLocalDate()
+                // FOX -->
+                val beforeDate = before?.manga?.let(dateOf)
+                val afterDate = after?.manga?.let(dateOf)
+                // FOX <--
 
                 if (beforeDate != afterDate && afterDate != null) {
                     UpcomingMangaUIModel.Header(afterDate, mangaCount).also { mangaCount = 0 }
@@ -95,8 +102,18 @@ class UpcomingMangaScreenModel(
             it.copy(isShowingUpdatingMangas = true, isLoadingUpdating = true, updatingItems = persistentListOf())
         }
         screenModelScope.launchIO {
+            // FOX --> a completed entry has no expected update, but the update job still checks it at
+            // nextUpdate, so the updating list groups it by that date instead of null
+            val dateOf: (Manga) -> LocalDate? = { manga ->
+                (
+                    manga.expectedNextUpdate
+                        ?: manga.nextUpdate.takeIf { it > 0 }?.let(Instant::ofEpochMilli)
+                    )
+                    ?.toLocalDate()
+            }
+            // FOX <--
             val updatingItems = try {
-                getUpcomingManga.updatingMangas().toUpcomingMangaUIModels()
+                getUpcomingManga.updatingMangas().toUpcomingMangaUIModels(dateOf)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
