@@ -76,6 +76,10 @@ class BackupCreator(
     private val animeSourcesBackupCreator: AnimeSourcesBackupCreator = AnimeSourcesBackupCreator(),
     private val mangaSourcesBackupCreator: MangaSourcesBackupCreator = MangaSourcesBackupCreator(),
     private val extensionsBackupCreator: ExtensionsBackupCreator = ExtensionsBackupCreator(context),
+    // FOX --> seams for the JVM unit tests; the defaults are the app behavior
+    private val backupFileValidator: BackupFileValidator = BackupFileValidator(context),
+    private val getUniFile: (Context, Uri) -> UniFile? = { ctx, fileUri -> UniFile.fromUri(ctx, fileUri) },
+    // FOX <--
 ) {
 
     suspend fun backup(uri: Uri, options: BackupOptions): String {
@@ -83,7 +87,7 @@ class BackupCreator(
         try {
             file = if (isAutoBackup) {
                 // Get dir of file and create
-                val dir = UniFile.fromUri(context, uri)
+                val dir = getUniFile(context, uri)
                 // Delete older backups
                 dir?.listFiles { _, filename -> FILENAME_REGEX.matches(filename) }
                     .orEmpty()
@@ -93,7 +97,7 @@ class BackupCreator(
                 // Create new file to place backup
                 dir?.createFile(getFilename())
             } else {
-                UniFile.fromUri(context, uri)
+                getUniFile(context, uri)
             }
 
             if (file == null || !file.isFile) {
@@ -146,7 +150,7 @@ class BackupCreator(
             val fileUri = file.uri
 
             // Make sure it's a valid backup file
-            BackupFileValidator(context).validate(fileUri)
+            backupFileValidator.validate(fileUri)
 
             if (isAutoBackup) {
                 backupPreferences.lastAutoBackupTimestamp().set(Instant.now().toEpochMilli())

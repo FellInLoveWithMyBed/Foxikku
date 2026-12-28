@@ -56,10 +56,13 @@ class SyncManager(
         encodeDefaults = true
         ignoreUnknownKeys = true
     },
+    // FOX --> seams for the JVM unit tests; the defaults are the app behavior
+    private val notifier: SyncNotifier = SyncNotifier(context),
+    private val protoBuf: ProtoBuf = Injekt.get(),
+    private val localBackupProvider: (suspend (BackupOptions) -> Backup)? = null,
+    private val restoreStarter: ((File, RestoreOptions) -> Unit)? = null,
+    // FOX <--
 ) {
-    private val notifier: SyncNotifier = SyncNotifier(context)
-    private val protoBuf: ProtoBuf = Injekt.get()
-
     enum class SyncService(val value: Int) {
         NONE(0),
         SYNCYOMI(1),
@@ -78,7 +81,7 @@ class SyncManager(
      * It builds a backup of the local library, merges it with the remote one and
      * restores the entries that are new or changed on the other device.
      */
-    suspend fun syncData() {
+    suspend fun syncData(onProgress: (Float) -> Unit = {}) {
         // FOX --> ported from Komikku: reset isSyncing in case it was left over or failed syncing during restore
         mangaHandler.await(inTransaction = true) {
             mangasQueries.resetIsSyncing()
@@ -106,8 +109,11 @@ class SyncManager(
         )
 
         logcat(LogPriority.DEBUG) { "Begin create backup" }
-        val localBackup = createLocalBackup(backupOptions)
+        val localBackup = localBackupProvider?.invoke(backupOptions) ?: createLocalBackup(backupOptions)
         logcat(LogPriority.DEBUG) { "End create backup" }
+        // FOX --> in-app progress banner
+        onProgress(0.25f)
+        // FOX <--
 
         val syncData = SyncData(
             deviceId = syncPreferences.uniqueDeviceID(),
@@ -116,11 +122,11 @@ class SyncManager(
 
         val syncService = when (val service = SyncService.fromInt(syncPreferences.syncService().get())) {
             SyncService.SYNCYOMI -> {
-                SyncYomiSyncService(context, json, syncPreferences, notifier)
+                SyncYomiSyncService(context, json, syncPreferences, notifier, protoBuf)
             }
 
             SyncService.WEBDAV -> {
-                WebDavSyncService(context, json, syncPreferences, notifier)
+                WebDavSyncService(context, json, syncPreferences, notifier, protoBuf)
             }
 
             else -> {
@@ -135,17 +141,22 @@ class SyncManager(
             logcat(LogPriority.DEBUG) { "Skip restore due to network issues" }
             return
         }
+        // FOX --> in-app progress banner
+        onProgress(0.5f)
+        // FOX <--
 
         if (remoteBackup === localBackup) {
             // nothing changed
             syncPreferences.lastSyncTimestamp().set(Date().time)
             notifier.showSyncSuccess(null)
+            onProgress(1f)
             return
         }
 
         // Stop the sync early if the remote backup is empty
         if (remoteBackup.backupManga.isEmpty() && remoteBackup.backupAnime.isEmpty()) {
             notifier.showSyncError(null)
+            onProgress(1f)
             return
         }
 
@@ -156,6 +167,7 @@ class SyncManager(
             // First sync: no need to restore data, the remote data was just written
             syncPreferences.lastSyncTimestamp().set(Date().time)
             notifier.showSyncSuccess(null)
+            onProgress(1f)
             return
         }
 
@@ -179,6 +191,7 @@ class SyncManager(
         if (changedManga.isEmpty() && changedAnime.isEmpty()) {
             syncPreferences.lastSyncTimestamp().set(Date().time)
             notifier.showSyncSuccess(null)
+            onProgress(1f)
             return
         }
 
@@ -202,20 +215,26 @@ class SyncManager(
             backupCustomButton = remoteBackup.backupCustomButton,
         )
 
-        val backupUri = writeSyncDataToCache(restoreBackup)
-        logcat(LogPriority.DEBUG) { "Got Backup Uri: $backupUri" }
-        if (backupUri != null) {
-            BackupRestoreJob.start(
-                context,
-                backupUri,
-                sync = true,
-                // FOX --> the restore follows the sync settings
-                options = syncOptions.toRestoreOptions(),
-                // FOX <--
-            )
+        val restoreFile = writeSyncDataToCache(restoreBackup)
+        logcat(LogPriority.DEBUG) { "Got Backup file: $restoreFile" }
+        if (restoreFile != null) {
+            // FOX --> the restore follows the sync settings
+            val options = syncOptions.toRestoreOptions()
+            // FOX <--
+            if (restoreStarter != null) {
+                restoreStarter.invoke(restoreFile, options)
+            } else {
+                BackupRestoreJob.start(
+                    context,
+                    Uri.fromFile(restoreFile),
+                    sync = true,
+                    options = options,
+                )
+            }
 
             // update the sync timestamp
             syncPreferences.lastSyncTimestamp().set(Date().time)
+            onProgress(1f)
         } else {
             logcat(LogPriority.ERROR) { "Failed to write sync data to file" }
         }
@@ -230,13 +249,13 @@ class SyncManager(
         return BackupDecoder(context).decode(uri)
     }
 
-    private fun writeSyncDataToCache(backup: Backup): Uri? {
+    private fun writeSyncDataToCache(backup: Backup): File? {
         val cacheFile = File(context.cacheDir, RESTORE_BACKUP_FILE_NAME)
         return try {
             cacheFile.outputStream().use { output ->
                 output.write(protoBuf.encodeToByteArray(Backup.serializer(), backup))
-                Uri.fromFile(cacheFile)
             }
+            cacheFile
         } catch (e: IOException) {
             logcat(LogPriority.ERROR, throwable = e) { "Failed to write sync data to cache" }
             null

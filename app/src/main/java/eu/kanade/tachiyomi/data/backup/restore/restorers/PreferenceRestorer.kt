@@ -39,6 +39,18 @@ class PreferenceRestorer(
         preferences: List<BackupPreference>,
         backupCategories: List<BackupCategory>?,
     ) {
+        restoreAppPreferences(preferences, backupCategories)
+
+        AnimeLibraryUpdateJob.setupTask(context)
+        MangaLibraryUpdateJob.setupTask(context)
+        BackupCreateJob.setupTask(context)
+    }
+
+    // FOX --> the restore steps without the Android jobs, so the JVM unit tests can call them
+    internal suspend fun restoreAppPreferences(
+        preferences: List<BackupPreference>,
+        backupCategories: List<BackupCategory>?,
+    ) {
         // FOX --> ported from Anikku: secrets move to the private keys before they are stored
         val restoredPreferences = preferences.withPrivateKeys()
         clearSecretsOfReplacedServers(restoredPreferences)
@@ -49,11 +61,8 @@ class PreferenceRestorer(
             preferenceStore,
             backupCategories,
         )
-
-        AnimeLibraryUpdateJob.setupTask(context)
-        MangaLibraryUpdateJob.setupTask(context)
-        BackupCreateJob.setupTask(context)
     }
+    // FOX <--
 
     // FOX --> ported from Anikku
 

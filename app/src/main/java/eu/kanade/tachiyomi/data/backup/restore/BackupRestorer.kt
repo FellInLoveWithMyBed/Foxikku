@@ -55,6 +55,9 @@ class BackupRestorer(
     private val animeRestorer: AnimeRestorer = AnimeRestorer(),
     private val mangaRestorer: MangaRestorer = MangaRestorer(),
     private val extensionsRestorer: ExtensionsRestorer = ExtensionsRestorer(context),
+    // FOX --> seam for the JVM unit tests; the default is the app behavior
+    private val backupDecoder: BackupDecoder = BackupDecoder(context),
+    // FOX <--
 ) {
 
     private var restoreAmount = 0
@@ -86,7 +89,7 @@ class BackupRestorer(
     }
 
     private suspend fun restoreFromFile(uri: Uri, options: RestoreOptions) {
-        val backup = BackupDecoder(context).decode(uri)
+        val backup = backupDecoder.decode(uri)
 
         // Store source mapping for error messages
         val backupAnimeMaps = backup.backupAnimeSources

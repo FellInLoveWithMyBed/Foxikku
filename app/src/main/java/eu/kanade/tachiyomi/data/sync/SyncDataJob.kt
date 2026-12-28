@@ -14,11 +14,13 @@ import androidx.work.WorkInfo
 import androidx.work.WorkQuery
 import androidx.work.WorkerParameters
 import eu.kanade.domain.sync.SyncPreferences
+import eu.kanade.tachiyomi.data.SyncStatus
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.util.system.isOnline
 import eu.kanade.tachiyomi.util.system.isRunning
 import eu.kanade.tachiyomi.util.system.setForegroundSafely
 import eu.kanade.tachiyomi.util.system.workManager
+import kotlinx.coroutines.CancellationException
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 import uy.kohesive.injekt.Injekt
@@ -43,13 +45,25 @@ class SyncDataJob(private val context: Context, workerParams: WorkerParameters) 
 
         setForegroundSafely()
 
+        // FOX --> in-app progress banner
+        SyncStatus.start()
+        // FOX <--
+
         return try {
-            SyncManager(context).syncData()
+            SyncManager(context).syncData { progress ->
+                SyncStatus.updateProgress(progress)
+            }
             Result.success()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e)
             notifier.showSyncError(e.message)
             Result.success() // try again next time
+        } finally {
+            // FOX --> in-app progress banner
+            SyncStatus.stop()
+            // FOX <--
         }
     }
 
@@ -126,6 +140,9 @@ class SyncDataJob(private val context: Context, workerParams: WorkerParameters) 
                         setupTask(context)
                     }
                 }
+            // FOX --> in-app progress banner
+            SyncStatus.stop()
+            // FOX <--
         }
     }
 }
