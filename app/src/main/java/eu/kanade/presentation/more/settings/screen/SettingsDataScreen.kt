@@ -44,6 +44,10 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.hippo.unifile.UniFile
 import eu.kanade.presentation.more.settings.Preference
+// FOX -->
+import eu.kanade.presentation.more.settings.screen.data.SyncSettingsSelector
+import eu.kanade.presentation.more.settings.screen.data.SyncTriggerOptionsScreen
+// FOX <--
 import eu.kanade.presentation.more.settings.screen.data.CreateBackupScreen
 import eu.kanade.presentation.more.settings.screen.data.RestoreBackupScreen
 import eu.kanade.presentation.more.settings.screen.data.StorageInfo
@@ -62,6 +66,7 @@ import eu.kanade.tachiyomi.util.system.DeviceUtil
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
+import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import logcat.LogPriority
@@ -118,6 +123,23 @@ import tachiyomi.i18n.update_48hour
 import tachiyomi.i18n.update_6hour
 import tachiyomi.i18n.update_weekly
 import tachiyomi.i18n.used_cache
+// FOX -->
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.pref_sync_choose
+import tachiyomi.i18n.fox.pref_sync_interval
+import tachiyomi.i18n.fox.pref_sync_now
+import tachiyomi.i18n.fox.pref_sync_none
+import tachiyomi.i18n.fox.pref_sync_options
+import tachiyomi.i18n.fox.pref_sync_service
+import tachiyomi.i18n.fox.pref_sync_syncyomi
+import tachiyomi.i18n.fox.pref_sync_webdav
+import tachiyomi.i18n.fox.sync_api_key
+import tachiyomi.i18n.fox.sync_host
+import tachiyomi.i18n.fox.webdav_folder
+import tachiyomi.i18n.fox.webdav_password
+import tachiyomi.i18n.fox.webdav_url
+import tachiyomi.i18n.fox.webdav_username
+// FOX <--
 import tachiyomi.presentation.core.components.material.TextButton
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
@@ -153,6 +175,9 @@ object SettingsDataScreen : SearchableSettings {
             getStorageLocationPref(storagePreferences = storagePreferences),
             Preference.PreferenceItem.InfoPreference(stringResource(MR.strings.pref_storage_location_info)),
 
+            // FOX -->
+            getSyncGroup(),
+            // FOX <--
             getBackupAndRestoreGroup(backupPreferences = backupPreferences),
             getDataGroup(),
             getExportGroup(),
@@ -248,6 +273,101 @@ object SettingsDataScreen : SearchableSettings {
             },
         )
     }
+
+    // FOX -->
+    @Composable
+    private fun getSyncGroup(): Preference.PreferenceGroup {
+        val context = LocalContext.current
+        val navigator = LocalNavigator.currentOrThrow
+        val syncPreferences = remember { Injekt.get<eu.kanade.domain.sync.SyncPreferences>() }
+        val syncService by syncPreferences.syncService().collectAsState()
+
+        val serviceFields = when (syncService) {
+            1 -> persistentListOf<Preference.PreferenceItem<out Any>>(
+                Preference.PreferenceItem.EditTextPreference(
+                    preference = syncPreferences.clientHost(),
+                    title = stringResource(FXMR.strings.sync_host),
+                ),
+                Preference.PreferenceItem.EditTextPreference(
+                    preference = syncPreferences.clientAPIKey(),
+                    title = stringResource(FXMR.strings.sync_api_key),
+                ),
+            )
+            3 -> persistentListOf<Preference.PreferenceItem<out Any>>(
+                Preference.PreferenceItem.EditTextPreference(
+                    preference = syncPreferences.webDavUrl(),
+                    title = stringResource(FXMR.strings.webdav_url),
+                ),
+                Preference.PreferenceItem.EditTextPreference(
+                    preference = syncPreferences.webDavUsername(),
+                    title = stringResource(FXMR.strings.webdav_username),
+                ),
+                Preference.PreferenceItem.EditTextPreference(
+                    preference = syncPreferences.webDavPassword(),
+                    title = stringResource(FXMR.strings.webdav_password),
+                ),
+                Preference.PreferenceItem.EditTextPreference(
+                    preference = syncPreferences.webDavFolder(),
+                    title = stringResource(FXMR.strings.webdav_folder),
+                ),
+            )
+            else -> persistentListOf<Preference.PreferenceItem<out Any>>()
+        }
+
+        return Preference.PreferenceGroup(
+            title = stringResource(FXMR.strings.pref_sync_service),
+            preferenceItems = (
+                persistentListOf<Preference.PreferenceItem<out Any>>(
+                    Preference.PreferenceItem.ListPreference(
+                        preference = syncPreferences.syncService(),
+                        entries = persistentMapOf(
+                            0 to stringResource(FXMR.strings.pref_sync_none),
+                            1 to stringResource(FXMR.strings.pref_sync_syncyomi),
+                            3 to stringResource(FXMR.strings.pref_sync_webdav),
+                        ),
+                        title = stringResource(FXMR.strings.pref_sync_service),
+                        onValueChanged = {
+                            eu.kanade.tachiyomi.data.sync.SyncDataJob.setupTask(context)
+                            true
+                        },
+                    ),
+                    Preference.PreferenceItem.ListPreference(
+                        preference = syncPreferences.syncInterval(),
+                        entries = persistentMapOf(
+                            0 to stringResource(MR.strings.off),
+                            360 to stringResource(MR.strings.update_6hour),
+                            720 to stringResource(MR.strings.update_12hour),
+                            1440 to stringResource(MR.strings.update_24hour),
+                            2880 to stringResource(MR.strings.update_48hour),
+                            10080 to stringResource(MR.strings.update_weekly),
+                        ),
+                        title = stringResource(FXMR.strings.pref_sync_interval),
+                        onValueChanged = {
+                            eu.kanade.tachiyomi.data.sync.SyncDataJob.setupTask(context, it)
+                            true
+                        },
+                    ),
+                ) + serviceFields + persistentListOf(
+                    Preference.PreferenceItem.TextPreference(
+                        title = stringResource(FXMR.strings.pref_sync_choose),
+                        onClick = { navigator.push(SyncSettingsSelector()) },
+                    ),
+                    Preference.PreferenceItem.TextPreference(
+                        title = stringResource(FXMR.strings.pref_sync_options),
+                        onClick = { navigator.push(SyncTriggerOptionsScreen()) },
+                    ),
+                    Preference.PreferenceItem.TextPreference(
+                        title = stringResource(FXMR.strings.pref_sync_now),
+                        enabled = syncService != 0,
+                        onClick = {
+                            eu.kanade.tachiyomi.data.sync.SyncDataJob.startNow(context, manual = true)
+                        },
+                    ),
+                )
+                ).toPersistentList(),
+        )
+    }
+    // FOX <--
 
     @Composable
     private fun getBackupAndRestoreGroup(backupPreferences: BackupPreferences): Preference.PreferenceGroup {

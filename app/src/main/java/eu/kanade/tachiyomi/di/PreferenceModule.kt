@@ -81,6 +81,11 @@ class PreferenceModule(val app: Application) : InjektModule {
         addSingletonFactory {
             BackupPreferences(get())
         }
+        // FOX -->
+        addSingletonFactory {
+            eu.kanade.domain.sync.SyncPreferences(get())
+        }
+        // FOX <--
         addSingletonFactory {
             StoragePreferences(
                 folderProvider = get<AndroidStorageFolderProvider>(),

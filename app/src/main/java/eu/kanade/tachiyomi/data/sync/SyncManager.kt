@@ -1,0 +1,232 @@
+// FOX -->
+package eu.kanade.tachiyomi.data.sync
+
+import android.content.Context
+import android.net.Uri
+import androidx.core.net.toUri
+import eu.kanade.domain.sync.SyncPreferences
+import eu.kanade.tachiyomi.data.backup.BackupDecoder
+import eu.kanade.tachiyomi.data.backup.create.BackupCreator
+import eu.kanade.tachiyomi.data.backup.create.BackupOptions
+import eu.kanade.tachiyomi.data.backup.models.Backup
+import eu.kanade.tachiyomi.data.backup.models.BackupAnime
+import eu.kanade.tachiyomi.data.backup.models.BackupManga
+import eu.kanade.tachiyomi.data.backup.restore.BackupRestoreJob
+import eu.kanade.tachiyomi.data.backup.restore.RestoreOptions
+import eu.kanade.tachiyomi.data.sync.service.SyncData
+import eu.kanade.tachiyomi.data.sync.service.SyncYomiSyncService
+import eu.kanade.tachiyomi.data.sync.service.WebDavSyncService
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.protobuf.ProtoBuf
+import logcat.LogPriority
+import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.entries.anime.interactor.GetAnimeByUrlAndSourceId
+import tachiyomi.domain.entries.manga.interactor.GetMangaByUrlAndSourceId
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
+import java.io.File
+import java.io.IOException
+import java.util.Date
+
+/**
+ * A manager to handle synchronization tasks in the app, such as updating
+ * sync preferences and performing synchronization with a remote server.
+ */
+class SyncManager(
+    private val context: Context,
+    private val syncPreferences: SyncPreferences = Injekt.get(),
+    private val getMangaByUrlAndSourceId: GetMangaByUrlAndSourceId = Injekt.get(),
+    private val getAnimeByUrlAndSourceId: GetAnimeByUrlAndSourceId = Injekt.get(),
+    private var json: Json = Json {
+        encodeDefaults = true
+        ignoreUnknownKeys = true
+    },
+) {
+    private val notifier: SyncNotifier = SyncNotifier(context)
+    private val protoBuf: ProtoBuf = Injekt.get()
+
+    enum class SyncService(val value: Int) {
+        NONE(0),
+        SYNCYOMI(1),
+        GOOGLE_DRIVE(2),
+        WEBDAV(3),
+        ;
+
+        companion object {
+            fun fromInt(value: Int) = entries.firstOrNull { it.value == value } ?: NONE
+        }
+    }
+
+    /**
+     * Syncs data with a sync service.
+     *
+     * It builds a backup of the local library, merges it with the remote one and
+     * restores the entries that are new or changed on the other device.
+     */
+    suspend fun syncData() {
+        val syncOptions = syncPreferences.getSyncSettings()
+        val backupOptions = BackupOptions(
+            libraryEntries = syncOptions.libraryEntries,
+            categories = syncOptions.categories,
+            chapters = syncOptions.chapters,
+            tracking = syncOptions.tracking,
+            history = syncOptions.history,
+            readEntries = syncOptions.readEntries,
+            appSettings = syncOptions.appSettings,
+            extensionStores = syncOptions.extensionStores,
+            customButton = syncOptions.customButtons,
+            sourceSettings = syncOptions.sourceSettings,
+            privateSettings = syncOptions.privateSettings,
+        )
+
+        logcat(LogPriority.DEBUG) { "Begin create backup" }
+        val localBackup = createLocalBackup(backupOptions)
+        logcat(LogPriority.DEBUG) { "End create backup" }
+
+        val syncData = SyncData(
+            deviceId = syncPreferences.uniqueDeviceID(),
+            backup = localBackup,
+        )
+
+        val syncService = when (val service = SyncService.fromInt(syncPreferences.syncService().get())) {
+            SyncService.SYNCYOMI -> {
+                SyncYomiSyncService(context, json, syncPreferences, notifier)
+            }
+
+            SyncService.WEBDAV -> {
+                WebDavSyncService(context, json, syncPreferences, notifier)
+            }
+
+            else -> {
+                logcat(LogPriority.ERROR) { "Invalid sync service type: $service" }
+                null
+            }
+        }
+
+        val remoteBackup = syncService?.doSync(syncData)
+
+        if (remoteBackup == null) {
+            logcat(LogPriority.DEBUG) { "Skip restore due to network issues" }
+            return
+        }
+
+        if (remoteBackup === localBackup) {
+            // nothing changed
+            syncPreferences.lastSyncTimestamp().set(Date().time)
+            notifier.showSyncSuccess(null)
+            return
+        }
+
+        // Stop the sync early if the remote backup is empty
+        if (remoteBackup.backupManga.isEmpty() && remoteBackup.backupAnime.isEmpty()) {
+            notifier.showSyncError(null)
+            return
+        }
+
+        val localHasEntries = localBackup.backupManga.isNotEmpty() || localBackup.backupAnime.isNotEmpty()
+
+        // Check if it's the first sync based on lastSyncTimestamp
+        if (syncPreferences.lastSyncTimestamp().get() == 0L && localHasEntries) {
+            // First sync: no need to restore data, the remote data was just written
+            syncPreferences.lastSyncTimestamp().set(Date().time)
+            notifier.showSyncSuccess(null)
+            return
+        }
+
+        val (changedManga, changedAnime) = findChangedFavorites(remoteBackup)
+
+        // Nothing to restore, the remote data was updated only
+        if (changedManga.isEmpty() && changedAnime.isEmpty()) {
+            syncPreferences.lastSyncTimestamp().set(Date().time)
+            notifier.showSyncSuccess(null)
+            return
+        }
+
+        val restoreBackup = localBackup.copy(
+            backupManga = changedManga,
+            backupAnime = changedAnime,
+            backupCategories = remoteBackup.backupCategories,
+            backupAnimeCategories = remoteBackup.backupAnimeCategories,
+            backupSources = remoteBackup.backupSources,
+            backupAnimeSources = remoteBackup.backupAnimeSources,
+            backupPreferences = localBackup.backupPreferences,
+            backupSourcePreferences = remoteBackup.backupSourcePreferences,
+            backupMangaExtensionRepo = remoteBackup.backupMangaExtensionRepo,
+            backupExtensions = remoteBackup.backupExtensions,
+            backupAnimeExtensionStores = remoteBackup.backupAnimeExtensionStores,
+            backupCustomButton = remoteBackup.backupCustomButton,
+        )
+
+        val backupUri = writeSyncDataToCache(restoreBackup)
+        logcat(LogPriority.DEBUG) { "Got Backup Uri: $backupUri" }
+        if (backupUri != null) {
+            BackupRestoreJob.start(
+                context,
+                backupUri,
+                sync = true,
+                options = RestoreOptions(
+                    libraryEntries = syncOptions.libraryEntries,
+                    categories = syncOptions.categories,
+                    appSettings = syncOptions.appSettings,
+                    extensionStores = syncOptions.extensionStores,
+                    customButtons = syncOptions.customButtons,
+                    sourceSettings = syncOptions.sourceSettings,
+                ),
+            )
+
+            // update the sync timestamp
+            syncPreferences.lastSyncTimestamp().set(Date().time)
+        } else {
+            logcat(LogPriority.ERROR) { "Failed to write sync data to file" }
+        }
+    }
+
+    private suspend fun createLocalBackup(options: BackupOptions): Backup {
+        val cacheFile = File(context.cacheDir, LOCAL_BACKUP_FILE_NAME)
+        // The backup creator writes into an existing file
+        cacheFile.createNewFile()
+        val uri = cacheFile.toUri()
+        BackupCreator(context, false).backup(uri, options)
+        return BackupDecoder(context).decode(uri)
+    }
+
+    private fun writeSyncDataToCache(backup: Backup): Uri? {
+        val cacheFile = File(context.cacheDir, RESTORE_BACKUP_FILE_NAME)
+        return try {
+            cacheFile.outputStream().use { output ->
+                output.write(protoBuf.encodeToByteArray(Backup.serializer(), backup))
+                Uri.fromFile(cacheFile)
+            }
+        } catch (e: IOException) {
+            logcat(LogPriority.ERROR, throwable = e) { "Failed to write sync data to cache" }
+            null
+        }
+    }
+
+    /**
+     * Finds the remote favorites that are new or changed on this device.
+     */
+    private suspend fun findChangedFavorites(backup: Backup): Pair<List<BackupManga>, List<BackupAnime>> {
+        val manga = backup.backupManga.filter { it.favorite && isMangaDifferent(it) }
+        val anime = backup.backupAnime.filter { it.favorite && isAnimeDifferent(it) }
+        return Pair(manga, anime)
+    }
+
+    private suspend fun isMangaDifferent(remoteManga: BackupManga): Boolean {
+        val localManga = getMangaByUrlAndSourceId.await(remoteManga.url, remoteManga.source) ?: return true
+        return localManga.version != remoteManga.version ||
+            localManga.favorite != remoteManga.favorite
+    }
+
+    private suspend fun isAnimeDifferent(remoteAnime: BackupAnime): Boolean {
+        val localAnime = getAnimeByUrlAndSourceId.await(remoteAnime.url, remoteAnime.source) ?: return true
+        return localAnime.version != remoteAnime.version ||
+            localAnime.favorite != remoteAnime.favorite
+    }
+
+    companion object {
+        private const val LOCAL_BACKUP_FILE_NAME = "foxikku_sync_local.proto.gz"
+        private const val RESTORE_BACKUP_FILE_NAME = "foxikku_sync_data.proto"
+    }
+}
+// FOX <--
