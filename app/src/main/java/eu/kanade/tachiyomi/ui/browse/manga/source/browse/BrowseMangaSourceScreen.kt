@@ -83,6 +83,9 @@ import tachiyomi.source.local.entries.manga.LocalMangaSource
 data class BrowseMangaSourceScreen(
     val sourceId: Long,
     private val listingQuery: String?,
+    // FOX --> saved search to apply when the screen opens (Feed saved search click)
+    private val savedSearchId: Long? = null,
+    // FOX <--
 ) : Screen(), AssistContentScreen {
 
     private var assistUrl: String? = null
@@ -96,7 +99,9 @@ data class BrowseMangaSourceScreen(
             return
         }
 
-        val screenModel = rememberScreenModel { BrowseMangaSourceScreenModel(sourceId, listingQuery) }
+        val screenModel = rememberScreenModel {
+            BrowseMangaSourceScreenModel(sourceId, listingQuery, savedSearchId = savedSearchId)
+        }
         val state by screenModel.state.collectAsState()
         // FOX --> bulk favourite, ported from Komikku
         val bulkFavoriteScreenModel = rememberScreenModel { BulkFavoriteMangaScreenModel() }

@@ -122,6 +122,9 @@ fun Screen.feedTab(
                                 BrowseMangaSourceScreen(
                                     source.id,
                                     listingQuery = null,
+                                    // FOX --> open the source with this saved search applied
+                                    savedSearchId = savedSearch.id,
+                                    // FOX <--
                                 ),
                             )
                         },

@@ -60,6 +60,7 @@ import tachiyomi.domain.items.chapter.interactor.SetMangaDefaultChapterFlags
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.manga.interactor.DeleteSavedSearchById
 import tachiyomi.domain.source.manga.interactor.GetRemoteManga
+import tachiyomi.domain.source.manga.interactor.GetSavedSearchById
 import tachiyomi.domain.source.manga.interactor.GetSavedSearchBySourceId
 import tachiyomi.domain.source.manga.interactor.InsertSavedSearch
 import tachiyomi.domain.source.manga.model.SavedSearch
@@ -72,6 +73,9 @@ import eu.kanade.tachiyomi.source.model.Filter as SourceModelFilter
 class BrowseMangaSourceScreenModel(
     private val sourceId: Long,
     listingQuery: String?,
+    // FOX --> saved search to apply when the screen opens (Feed saved search click)
+    savedSearchId: Long? = null,
+    // FOX <--
     sourceManager: MangaSourceManager = Injekt.get(),
     sourcePreferences: SourcePreferences = Injekt.get(),
     private val libraryPreferences: LibraryPreferences = Injekt.get(),
@@ -89,6 +93,7 @@ class BrowseMangaSourceScreenModel(
     private val getSavedSearchBySourceId: GetSavedSearchBySourceId = Injekt.get(),
     private val insertSavedSearch: InsertSavedSearch = Injekt.get(),
     private val deleteSavedSearchById: DeleteSavedSearchById = Injekt.get(),
+    private val getSavedSearchById: GetSavedSearchById = Injekt.get(),
 ) : StateScreenModel<BrowseMangaSourceScreenModel.State>(State(Listing.valueOf(listingQuery))) {
 
     var displayMode by sourcePreferences.sourceDisplayMode().asState(screenModelScope)
@@ -113,6 +118,14 @@ class BrowseMangaSourceScreenModel(
                 )
             }
         }
+
+        // FOX --> apply the saved search passed in the route, with its query and filters
+        if (savedSearchId != null) {
+            screenModelScope.launchIO {
+                getSavedSearchById.awaitOrNull(savedSearchId)?.let { onSavedSearch(it) {} }
+            }
+        }
+        // FOX <--
 
         if (!getIncognitoState.await(source.id)) {
             sourcePreferences.lastUsedMangaSource().set(source.id)
