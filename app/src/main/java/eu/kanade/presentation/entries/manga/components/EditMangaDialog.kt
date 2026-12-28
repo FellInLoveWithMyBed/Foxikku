@@ -3,7 +3,7 @@ package eu.kanade.presentation.entries.manga.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -111,9 +111,11 @@ fun EditMangaDialog(
                     singleLine = true,
                 )
                 Text(text = stringResource(MR.strings.status))
-                Row(
+                // FOX --> FlowRow: seven chips do not fit in one Row on a phone, so the last ones were off screen.
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     val statusOptions = listOf(
                         null to MR.strings.label_default,
