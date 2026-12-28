@@ -84,12 +84,10 @@ import tachiyomi.data.items.episode.EpisodeRepositoryImpl
 import tachiyomi.data.release.ReleaseServiceImpl
 import tachiyomi.data.source.anime.AnimeSourceRepositoryImpl
 import tachiyomi.data.source.anime.AnimeStubSourceRepositoryImpl
-// FOX --> Feed tab and saved searches.
 import tachiyomi.data.source.manga.FeedSavedSearchRepositoryImpl
-import tachiyomi.data.source.manga.SavedSearchRepositoryImpl
-// FOX <--
 import tachiyomi.data.source.manga.MangaSourceRepositoryImpl
 import tachiyomi.data.source.manga.MangaStubSourceRepositoryImpl
+import tachiyomi.data.source.manga.SavedSearchRepositoryImpl
 import tachiyomi.data.track.anime.AnimeTrackRepositoryImpl
 import tachiyomi.data.track.manga.MangaTrackRepositoryImpl
 import tachiyomi.data.updates.anime.AnimeUpdatesRepositoryImpl
@@ -190,15 +188,14 @@ import tachiyomi.domain.source.anime.interactor.GetAnimeSourcesWithNonLibraryAni
 import tachiyomi.domain.source.anime.interactor.GetRemoteAnime
 import tachiyomi.domain.source.anime.repository.AnimeSourceRepository
 import tachiyomi.domain.source.anime.repository.AnimeStubSourceRepository
-import tachiyomi.domain.source.manga.interactor.GetMangaSourcesWithNonLibraryManga
-import tachiyomi.domain.source.manga.interactor.GetRemoteManga
-// FOX --> Feed tab and saved searches.
 import tachiyomi.domain.source.manga.interactor.CountFeedSavedSearchBySourceId
 import tachiyomi.domain.source.manga.interactor.CountFeedSavedSearchGlobal
 import tachiyomi.domain.source.manga.interactor.DeleteFeedSavedSearchById
 import tachiyomi.domain.source.manga.interactor.DeleteSavedSearchById
 import tachiyomi.domain.source.manga.interactor.GetFeedSavedSearchBySourceId
 import tachiyomi.domain.source.manga.interactor.GetFeedSavedSearchGlobal
+import tachiyomi.domain.source.manga.interactor.GetMangaSourcesWithNonLibraryManga
+import tachiyomi.domain.source.manga.interactor.GetRemoteManga
 import tachiyomi.domain.source.manga.interactor.GetSavedSearchById
 import tachiyomi.domain.source.manga.interactor.GetSavedSearchBySourceId
 import tachiyomi.domain.source.manga.interactor.GetSavedSearchBySourceIdFeed
@@ -207,10 +204,9 @@ import tachiyomi.domain.source.manga.interactor.InsertFeedSavedSearch
 import tachiyomi.domain.source.manga.interactor.InsertSavedSearch
 import tachiyomi.domain.source.manga.interactor.ReorderFeed
 import tachiyomi.domain.source.manga.repository.FeedSavedSearchRepository
-import tachiyomi.domain.source.manga.repository.SavedSearchRepository
-// FOX <--
 import tachiyomi.domain.source.manga.repository.MangaSourceRepository
 import tachiyomi.domain.source.manga.repository.MangaStubSourceRepository
+import tachiyomi.domain.source.manga.repository.SavedSearchRepository
 import tachiyomi.domain.track.anime.interactor.DeleteAnimeTrack
 import tachiyomi.domain.track.anime.interactor.GetAnimeTracks
 import tachiyomi.domain.track.anime.interactor.GetTracksPerAnime

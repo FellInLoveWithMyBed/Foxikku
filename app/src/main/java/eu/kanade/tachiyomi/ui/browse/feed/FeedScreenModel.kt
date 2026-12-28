@@ -8,6 +8,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.util.fastAny
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
+import eu.kanade.domain.entries.manga.model.toDomainManga
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.presentation.browse.FeedItemUI
 import eu.kanade.tachiyomi.source.CatalogueSource
@@ -31,19 +32,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import eu.kanade.domain.entries.manga.model.toDomainManga
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.launchNonCancellable
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.domain.entries.manga.interactor.GetManga
 import tachiyomi.domain.entries.manga.interactor.NetworkToLocalManga
-import tachiyomi.domain.source.manga.interactor.CountFeedSavedSearchGlobal as CountFeedSavedSearchGlobalManga
-import tachiyomi.domain.source.manga.interactor.DeleteFeedSavedSearchById as DeleteFeedSavedSearchByIdManga
-import tachiyomi.domain.source.manga.interactor.GetFeedSavedSearchGlobal as GetFeedSavedSearchGlobalManga
-import tachiyomi.domain.source.manga.interactor.GetSavedSearchBySourceId as GetSavedSearchBySourceIdManga
-import tachiyomi.domain.source.manga.interactor.GetSavedSearchGlobalFeed as GetSavedSearchGlobalFeedManga
-import tachiyomi.domain.source.manga.interactor.InsertFeedSavedSearch as InsertFeedSavedSearchManga
-import tachiyomi.domain.source.manga.interactor.ReorderFeed as ReorderFeedManga
 import tachiyomi.domain.source.manga.model.FeedSavedSearch
 import tachiyomi.domain.source.manga.model.SavedSearch
 import tachiyomi.domain.source.manga.service.MangaSourceManager
@@ -51,6 +44,13 @@ import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.util.concurrent.Executors
 import tachiyomi.domain.entries.manga.model.Manga as DomainManga
+import tachiyomi.domain.source.manga.interactor.CountFeedSavedSearchGlobal as CountFeedSavedSearchGlobalManga
+import tachiyomi.domain.source.manga.interactor.DeleteFeedSavedSearchById as DeleteFeedSavedSearchByIdManga
+import tachiyomi.domain.source.manga.interactor.GetFeedSavedSearchGlobal as GetFeedSavedSearchGlobalManga
+import tachiyomi.domain.source.manga.interactor.GetSavedSearchBySourceId as GetSavedSearchBySourceIdManga
+import tachiyomi.domain.source.manga.interactor.GetSavedSearchGlobalFeed as GetSavedSearchGlobalFeedManga
+import tachiyomi.domain.source.manga.interactor.InsertFeedSavedSearch as InsertFeedSavedSearchManga
+import tachiyomi.domain.source.manga.interactor.ReorderFeed as ReorderFeedManga
 
 open class FeedScreenModel(
     val sourceManager: MangaSourceManager = Injekt.get(),
@@ -211,7 +211,9 @@ open class FeedScreenModel(
         }
     }
 
-    private suspend fun getSourcesToGetFeed(feedSavedSearch: List<FeedSavedSearch>): List<Pair<FeedSavedSearch, SavedSearch?>> {
+    private suspend fun getSourcesToGetFeed(
+        feedSavedSearch: List<FeedSavedSearch>,
+    ): List<Pair<FeedSavedSearch, SavedSearch?>> {
         val savedSearches = getSavedSearchGlobalFeed.await()
             .associateBy { it.id }
         return feedSavedSearch

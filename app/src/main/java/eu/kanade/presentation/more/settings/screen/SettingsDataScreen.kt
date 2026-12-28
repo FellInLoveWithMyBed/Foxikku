@@ -44,13 +44,11 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import com.hippo.unifile.UniFile
 import eu.kanade.presentation.more.settings.Preference
-// FOX -->
-import eu.kanade.presentation.more.settings.screen.data.SyncSettingsSelector
-import eu.kanade.presentation.more.settings.screen.data.SyncTriggerOptionsScreen
-// FOX <--
 import eu.kanade.presentation.more.settings.screen.data.CreateBackupScreen
 import eu.kanade.presentation.more.settings.screen.data.RestoreBackupScreen
 import eu.kanade.presentation.more.settings.screen.data.StorageInfo
+import eu.kanade.presentation.more.settings.screen.data.SyncSettingsSelector
+import eu.kanade.presentation.more.settings.screen.data.SyncTriggerOptionsScreen
 import eu.kanade.presentation.more.settings.widget.BasePreferenceWidget
 import eu.kanade.presentation.more.settings.widget.PrefsHorizontalPadding
 import eu.kanade.presentation.util.relativeTimeSpanString
@@ -98,6 +96,21 @@ import tachiyomi.i18n.file_null_uri_error
 import tachiyomi.i18n.file_picker_error
 import tachiyomi.i18n.file_picker_uri_permission_unsupported
 import tachiyomi.i18n.file_select_backup
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.pref_sync_choose
+import tachiyomi.i18n.fox.pref_sync_interval
+import tachiyomi.i18n.fox.pref_sync_none
+import tachiyomi.i18n.fox.pref_sync_now
+import tachiyomi.i18n.fox.pref_sync_options
+import tachiyomi.i18n.fox.pref_sync_service
+import tachiyomi.i18n.fox.pref_sync_syncyomi
+import tachiyomi.i18n.fox.pref_sync_webdav
+import tachiyomi.i18n.fox.sync_api_key
+import tachiyomi.i18n.fox.sync_host
+import tachiyomi.i18n.fox.webdav_folder
+import tachiyomi.i18n.fox.webdav_password
+import tachiyomi.i18n.fox.webdav_url
+import tachiyomi.i18n.fox.webdav_username
 import tachiyomi.i18n.invalid_location
 import tachiyomi.i18n.label_backup
 import tachiyomi.i18n.label_data_storage
@@ -123,23 +136,6 @@ import tachiyomi.i18n.update_48hour
 import tachiyomi.i18n.update_6hour
 import tachiyomi.i18n.update_weekly
 import tachiyomi.i18n.used_cache
-// FOX -->
-import tachiyomi.i18n.fox.FXMR
-import tachiyomi.i18n.fox.pref_sync_choose
-import tachiyomi.i18n.fox.pref_sync_interval
-import tachiyomi.i18n.fox.pref_sync_now
-import tachiyomi.i18n.fox.pref_sync_none
-import tachiyomi.i18n.fox.pref_sync_options
-import tachiyomi.i18n.fox.pref_sync_service
-import tachiyomi.i18n.fox.pref_sync_syncyomi
-import tachiyomi.i18n.fox.pref_sync_webdav
-import tachiyomi.i18n.fox.sync_api_key
-import tachiyomi.i18n.fox.sync_host
-import tachiyomi.i18n.fox.webdav_folder
-import tachiyomi.i18n.fox.webdav_password
-import tachiyomi.i18n.fox.webdav_url
-import tachiyomi.i18n.fox.webdav_username
-// FOX <--
 import tachiyomi.presentation.core.components.material.TextButton
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
@@ -293,6 +289,7 @@ object SettingsDataScreen : SearchableSettings {
                     title = stringResource(FXMR.strings.sync_api_key),
                 ),
             )
+
             3 -> persistentListOf<Preference.PreferenceItem<out Any>>(
                 Preference.PreferenceItem.EditTextPreference(
                     preference = syncPreferences.webDavUrl(),
@@ -311,6 +308,7 @@ object SettingsDataScreen : SearchableSettings {
                     title = stringResource(FXMR.strings.webdav_folder),
                 ),
             )
+
             else -> persistentListOf<Preference.PreferenceItem<out Any>>()
         }
 
