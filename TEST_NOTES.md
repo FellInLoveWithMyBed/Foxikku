@@ -49,6 +49,7 @@ One line per check. Tick only after you see it on the phone.
 - [ ] Settings > Player > Subtitles: the switch "Include system fonts" exists. Turn it on, open a video, open the subtitle typography card and the font list: system font names such as Roboto or Noto Sans show and a picked font applies to subtitles.
 - [ ] Turn the switch off: the font list changes without reopening the player.
 - [ ] Reader: open a chapter with a page whose cached image is broken (error plus Retry shows). Tap Retry: the page downloads again and shows. The same for a page that failed to download.
+- [ ] Settings > Reader: the switch "Skip queue on retry" exists and is on by default. With it on, a chapter with several pages still downloading: tap Retry on a failed page and the page starts downloading at once, without waiting for the pages ahead in the queue. With it off, the retry waits its turn in the queue.
 - [ ] Restore a backup where an entry is in the library on one side only: after restore, the date added is the one from the side that had it in the library.
 - [ ] Settings > Data > Export library list: an earlier .csv file can be picked (not greyed out) and is replaced by the new export. With full storage the export fails and the old file is still there, not empty.
 - [ ] Browse a source: the request User-Agent is Chrome with the installed WebView version (149 or higher), not Firefox.
@@ -61,6 +62,7 @@ One line per check. Tick only after you see it on the phone.
 - [ ] Player: open the subtitle typography card and its font list. Open Settings > Player > Subtitles, turn "Include system fonts" on and off, go back to the typography card: the font list changes without closing the player.
 - [ ] WebView screen (source "Open in web view" or a WebViewActivity link): open a page that shows client hints (for example browserleaks.com/client-hints). Sec-CH-UA shows "Google Chrome" and "Chromium" with the same major version as the User-Agent, not "Android WebView".
 - [ ] WebView screen with a Firefox User-Agent (a source whose headers set one): the client hints do not name Chromium or Google Chrome.
+- [ ] Source behind a Cloudflare challenge: the WebView still solves the challenge, and its client hints match its User-Agent (not "Android WebView").
 
 ## Later beta check ports (Fixer, 28 Dec 2026)
 - [ ] Settings > Data and storage > Sync with private settings OFF. Make a backup and open it with a proto viewer: there is no `connection_webdav_password` and no `connection_sync_client_api_key` under a plain key, and no private copy of either.
