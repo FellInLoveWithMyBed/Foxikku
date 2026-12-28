@@ -40,6 +40,10 @@ dependencies {
 
     api(libs.preferencektx)
 
+    // FOX --> WebView client hints for WebViewUtil.setUserAgent
+    implementation(androidx.webkit)
+    // FOX <--
+
     implementation(libs.jsoup)
 
     // Sort

@@ -8,6 +8,7 @@ import android.widget.Toast
 import eu.kanade.tachiyomi.util.system.DeviceUtil
 import eu.kanade.tachiyomi.util.system.WebViewUtil
 import eu.kanade.tachiyomi.util.system.setDefaultSettings
+import eu.kanade.tachiyomi.util.system.setUserAgent
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.DelicateCoroutinesApi
 import okhttp3.Headers
@@ -89,12 +90,7 @@ abstract class WebViewInterceptor(
             // Avoid sending empty User-Agent, Chromium WebView will reset to default if empty
             // FOX --> set the client hints to match the user agent (Anikku, 26 Dec 2026)
             val userAgent = request.header("User-Agent") ?: defaultUserAgentProvider()
-            val setUserAgent = WebViewUtil.userAgentSetter
-            if (setUserAgent != null) {
-                setUserAgent(this, userAgent)
-            } else {
-                settings.userAgentString = userAgent
-            }
+            setUserAgent(userAgent)
             // FOX <--
         }
     }

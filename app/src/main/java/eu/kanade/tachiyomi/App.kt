@@ -50,7 +50,6 @@ import eu.kanade.tachiyomi.util.system.WebViewUtil
 import eu.kanade.tachiyomi.util.system.animatorDurationScale
 import eu.kanade.tachiyomi.util.system.cancelNotification
 import eu.kanade.tachiyomi.util.system.notify
-import eu.kanade.tachiyomi.util.system.setUserAgent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
@@ -88,11 +87,6 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         patchInjekt()
 
         GlobalExceptionHandler.initialize(applicationContext, CrashActivity::class.java)
-
-        // FOX --> WebView client hints (Anikku, 26 Dec 2026). The setter is in the app module because
-        // androidx.webkit is an app dependency; the Cloudflare WebView in core/common calls it.
-        WebViewUtil.userAgentSetter = { webView, userAgent -> webView.setUserAgent(userAgent) }
-        // FOX <--
 
         // TLS 1.3 support for Android < 10
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
