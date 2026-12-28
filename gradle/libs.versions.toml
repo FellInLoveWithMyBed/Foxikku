@@ -70,6 +70,10 @@ reorderable = { module = "sh.calvin.reorderable:reorderable", version = "3.1.0" 
 
 swipe = "me.saket.swipe:swipe:1.3.0"
 palette-ktx = "androidx.palette:palette-ktx:1.0.0"
+
+# FOX --> Chromecast
+mediarouter = "androidx.mediarouter:mediarouter:1.7.0"
+cast-play-services = "com.google.android.gms:play-services-cast-framework:22.3.1"
 materialKolor = { module = "com.materialkolor:material-kolor", version.ref = "materialKolor" }
 
 moko-core = { module = "dev.icerock.moko:resources", version.ref = "moko" }
@@ -108,6 +112,8 @@ sqldelight = { id = "app.cash.sqldelight", version.ref = "sqldelight" }
 moko = { id = "dev.icerock.mobile.multiplatform-resources", version.ref = "moko" }
 
 [bundles]
+# FOX --> Chromecast
+cast = ["mediarouter", "cast-play-services"]
 okhttp = ["okhttp-core", "okhttp-logging", "okhttp-brotli", "okhttp-dnsoverhttps", "okhttp-zstd"]
 js-engine = ["quickjs-android"]
 sqlite = ["sqlite-framework", "sqlite-ktx", "sqlite-android"]

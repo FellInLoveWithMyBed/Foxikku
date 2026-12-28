@@ -42,6 +42,11 @@ import android.os.Bundle
 import android.util.Rational
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.mediarouter.app.MediaRouteButton
+import com.google.android.gms.cast.framework.CastButtonFactory
 import android.view.WindowManager
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -154,6 +159,11 @@ class PlayerActivity : BaseActivity() {
     private var pipReceiver: BroadcastReceiver? = null
     private var httpServer: HttpServer? = null
 
+    // FOX --> Chromecast
+    private val castManager by lazy { CastManager(this) }
+    private var castRouteButton: MediaRouteButton? = null
+    // FOX <--
+
     private val noisyReceiver = object : BroadcastReceiver() {
         var initialized = false
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -246,6 +256,10 @@ class PlayerActivity : BaseActivity() {
         super.onCreate(savedInstanceState)
         setContentView(binding.root)
 
+        // FOX --> Chromecast
+        setupCast()
+        // FOX <--
+
         setupPlayerMPV()
         setupPlayerAudio()
         setupMediaSession()
@@ -279,8 +293,15 @@ class PlayerActivity : BaseActivity() {
 
         binding.controls.setContent {
             TachiyomiTheme {
+                // FOX --> Chromecast
+                val castState by castManager.castState.collectAsState()
+                // FOX <--
                 PlayerControls(
                     viewModel = viewModel,
+                    // FOX --> Chromecast
+                    castState = castState,
+                    onCastClick = { castRouteButton?.performClick() },
+                    // FOX <--
                     onBackPress = {
                         if (isPipSupportedAndEnabled && player.paused == false && playerPreferences.pipOnExit().get()) {
                             enterPictureInPictureMode(createPipParams())
@@ -306,8 +327,45 @@ class PlayerActivity : BaseActivity() {
         onNewIntent(this.intent)
     }
 
+    // FOX --> Chromecast
+    private fun setupCast() {
+        if (!castManager.isAvailable) return
+
+        // The route button is what opens the device list. It is kept here, 1 dp big and see-through,
+        // and the cast icon of the player controls presses it.
+        val routeButton = MediaRouteButton(this).apply {
+            visibility = View.VISIBLE
+            alpha = 0f
+        }
+        CastButtonFactory.setUpMediaRouteButton(this, routeButton)
+        (binding.root as? ViewGroup)?.addView(routeButton, ViewGroup.LayoutParams(1, 1))
+        castRouteButton = routeButton
+
+        castManager.mediaProvider = {
+            val video = viewModel.currentVideo.value
+            if (video == null) {
+                null
+            } else {
+                CastManager.CastRequest(
+                    video = video,
+                    title = viewModel.currentAnime.value?.title.orEmpty(),
+                    subtitle = viewModel.currentEpisode.value?.name.orEmpty(),
+                    thumbnailUrl = viewModel.currentAnime.value?.thumbnailUrl,
+                    durationMs = (viewModel.duration.value * 1000).toLong(),
+                    positionMs = viewModel.pos.value.toLong(),
+                )
+            }
+        }
+        castManager.registerListener()
+    }
+    // FOX <--
+
     override fun onDestroy() {
         player.isExiting = true
+
+        // FOX --> Chromecast
+        castManager.release()
+        // FOX <--
 
         httpServer?.stop()
         httpServer = null

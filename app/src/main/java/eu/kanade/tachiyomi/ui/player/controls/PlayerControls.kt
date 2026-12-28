@@ -58,6 +58,7 @@ import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
 import eu.kanade.presentation.more.settings.screen.player.custombutton.getButtons
 import eu.kanade.presentation.theme.playerRippleConfiguration
+import eu.kanade.tachiyomi.ui.player.CastManager
 import eu.kanade.tachiyomi.ui.player.Dialogs
 import eu.kanade.tachiyomi.ui.player.Panels
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
@@ -95,6 +96,10 @@ val LocalPlayerButtonsClickEvent = staticCompositionLocalOf { {} }
 fun PlayerControls(
     viewModel: PlayerViewModel,
     onBackPress: () -> Unit,
+    // FOX --> Chromecast
+    castState: CastManager.CastState = CastManager.CastState.DISCONNECTED,
+    onCastClick: () -> Unit = {},
+    // FOX <--
     modifier: Modifier = Modifier,
 ) {
     val spacing = MaterialTheme.padding
@@ -476,6 +481,10 @@ fun PlayerControls(
                         isEpisodeOnline = isEpisodeOnline,
                         onMoreClick = { viewModel.showSheet(Sheets.More) },
                         onMoreLongClick = { viewModel.showPanel(Panels.VideoFilters) },
+                        // FOX --> Chromecast
+                        castState = castState,
+                        onCastClick = onCastClick,
+                        // FOX <--
                     )
                 }
                 // Bottom right controls

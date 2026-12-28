@@ -268,6 +268,8 @@ dependencies {
     implementation(aniyomilibs.compose.constraintlayout)
     implementation(androidx.corektx)
     implementation(androidx.localbroadcastmanager)
+    // FOX --> Chromecast
+    implementation(libs.bundles.cast)
     implementation(androidx.splashscreen)
     implementation(androidx.recyclerview)
     implementation(androidx.viewpager)
