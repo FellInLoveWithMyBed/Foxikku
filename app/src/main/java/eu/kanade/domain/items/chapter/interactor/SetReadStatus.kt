@@ -1,6 +1,7 @@
 package eu.kanade.domain.items.chapter.interactor
 
 import eu.kanade.domain.download.manga.interactor.DeleteChapterDownload
+import eu.kanade.tachiyomi.data.sync.SyncTriggers
 import logcat.LogPriority
 import tachiyomi.core.common.util.lang.withNonCancellableContext
 import tachiyomi.core.common.util.system.logcat
@@ -45,6 +46,12 @@ class SetReadStatus(
             logcat(LogPriority.ERROR, e)
             return@withNonCancellableContext Result.InternalError(e)
         }
+
+        // FOX --> sync on chapter seen, when the user turned the trigger on
+        if (read) {
+            SyncTriggers.onChapterSeen()
+        }
+        // FOX <--
 
         if (read && downloadPreferences.removeAfterMarkedAsRead().get()) {
             chaptersToUpdate

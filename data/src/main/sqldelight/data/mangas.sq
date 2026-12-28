@@ -61,44 +61,92 @@ BEGIN
 END;
 
 getMangaById:
-SELECT *
-FROM mangas
-WHERE _id = :id;
+SELECT M.*,
+    CMI.title AS custom_title,
+    CMI.author AS custom_author,
+    CMI.artist AS custom_artist,
+    CMI.thumbnail_url AS custom_thumbnail_url,
+    CMI.description AS custom_description,
+    CMI.genre AS custom_genre,
+    CMI.status AS custom_status
+FROM mangas M
+LEFT JOIN custom_manga_info AS CMI ON CMI.manga_id = M._id
+WHERE M._id = :id;
 
 -- TODO: this should ideally never really have more than 1 result
 getMangaByUrlAndSource:
-SELECT *
-FROM mangas
-WHERE url = :url
-AND source = :source
+SELECT M.*,
+    CMI.title AS custom_title,
+    CMI.author AS custom_author,
+    CMI.artist AS custom_artist,
+    CMI.thumbnail_url AS custom_thumbnail_url,
+    CMI.description AS custom_description,
+    CMI.genre AS custom_genre,
+    CMI.status AS custom_status
+FROM mangas M
+LEFT JOIN custom_manga_info AS CMI ON CMI.manga_id = M._id
+WHERE M.url = :url
+AND M.source = :source
 LIMIT 1;
 
 getFavorites:
-SELECT *
-FROM mangas
-WHERE favorite = 1;
+SELECT M.*,
+    CMI.title AS custom_title,
+    CMI.author AS custom_author,
+    CMI.artist AS custom_artist,
+    CMI.thumbnail_url AS custom_thumbnail_url,
+    CMI.description AS custom_description,
+    CMI.genre AS custom_genre,
+    CMI.status AS custom_status
+FROM mangas M
+LEFT JOIN custom_manga_info AS CMI ON CMI.manga_id = M._id
+WHERE M.favorite = 1;
 
 getReadMangaNotInLibrary:
-SELECT *
-FROM mangas
-WHERE favorite = 0 AND _id IN (
+SELECT M.*,
+    CMI.title AS custom_title,
+    CMI.author AS custom_author,
+    CMI.artist AS custom_artist,
+    CMI.thumbnail_url AS custom_thumbnail_url,
+    CMI.description AS custom_description,
+    CMI.genre AS custom_genre,
+    CMI.status AS custom_status
+FROM mangas M
+LEFT JOIN custom_manga_info AS CMI ON CMI.manga_id = M._id
+WHERE M.favorite = 0 AND M._id IN (
     SELECT DISTINCT chapters.manga_id
     FROM chapters
     WHERE read = 1 OR last_page_read != 0
 );
 
 getAllManga:
-SELECT *
-FROM mangas;
+SELECT M.*,
+    CMI.title AS custom_title,
+    CMI.author AS custom_author,
+    CMI.artist AS custom_artist,
+    CMI.thumbnail_url AS custom_thumbnail_url,
+    CMI.description AS custom_description,
+    CMI.genre AS custom_genre,
+    CMI.status AS custom_status
+FROM mangas M
+LEFT JOIN custom_manga_info AS CMI ON CMI.manga_id = M._id;
 
 getAllMangaSourceAndUrl:
 SELECT source, url
 FROM mangas;
 
 getMangasWithFavoriteTimestamp:
-SELECT *
-FROM mangas
-WHERE favorite_modified_at IS NOT NULL;
+SELECT M.*,
+    CMI.title AS custom_title,
+    CMI.author AS custom_author,
+    CMI.artist AS custom_artist,
+    CMI.thumbnail_url AS custom_thumbnail_url,
+    CMI.description AS custom_description,
+    CMI.genre AS custom_genre,
+    CMI.status AS custom_status
+FROM mangas M
+LEFT JOIN custom_manga_info AS CMI ON CMI.manga_id = M._id
+WHERE M.favorite_modified_at IS NOT NULL;
 
 getSourceIdWithFavoriteCount:
 SELECT
@@ -109,25 +157,49 @@ WHERE favorite = 1
 GROUP BY source;
 
 getFavoriteBySourceId:
-SELECT *
-FROM mangas
-WHERE favorite = 1
-AND source = :sourceId;
+SELECT M.*,
+    CMI.title AS custom_title,
+    CMI.author AS custom_author,
+    CMI.artist AS custom_artist,
+    CMI.thumbnail_url AS custom_thumbnail_url,
+    CMI.description AS custom_description,
+    CMI.genre AS custom_genre,
+    CMI.status AS custom_status
+FROM mangas M
+LEFT JOIN custom_manga_info AS CMI ON CMI.manga_id = M._id
+WHERE M.favorite = 1
+AND M.source = :sourceId;
 
 getDuplicateLibraryManga:
-SELECT *
-FROM mangas
-WHERE favorite = 1
-AND LOWER(title) = :title
-AND _id != :id;
+SELECT M.*,
+    CMI.title AS custom_title,
+    CMI.author AS custom_author,
+    CMI.artist AS custom_artist,
+    CMI.thumbnail_url AS custom_thumbnail_url,
+    CMI.description AS custom_description,
+    CMI.genre AS custom_genre,
+    CMI.status AS custom_status
+FROM mangas M
+LEFT JOIN custom_manga_info AS CMI ON CMI.manga_id = M._id
+WHERE M.favorite = 1
+AND LOWER(M.title) = :title
+AND M._id != :id;
 
 getUpcomingManga:
-SELECT *
-FROM mangas
-WHERE next_update >= :startOfDay
-AND favorite = 1
-AND status IN :statuses
-ORDER BY next_update ASC;
+SELECT M.*,
+    CMI.title AS custom_title,
+    CMI.author AS custom_author,
+    CMI.artist AS custom_artist,
+    CMI.thumbnail_url AS custom_thumbnail_url,
+    CMI.description AS custom_description,
+    CMI.genre AS custom_genre,
+    CMI.status AS custom_status
+FROM mangas M
+LEFT JOIN custom_manga_info AS CMI ON CMI.manga_id = M._id
+WHERE M.next_update >= :startOfDay
+AND M.favorite = 1
+AND M.status IN :statuses
+ORDER BY M.next_update ASC;
 
 resetViewerFlags:
 UPDATE mangas

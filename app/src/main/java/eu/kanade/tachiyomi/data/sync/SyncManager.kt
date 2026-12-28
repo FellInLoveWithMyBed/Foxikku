@@ -153,8 +153,13 @@ class SyncManager(
             return
         }
 
-        // Stop the sync early if the remote backup is empty
-        if (remoteBackup.backupManga.isEmpty() && remoteBackup.backupAnime.isEmpty()) {
+        // Stop the sync early if the remote backup is empty. With library entries off, the backup has no
+        // entries on purpose, so the other synced settings can still sync.
+        if (
+            syncOptions.libraryEntries &&
+            remoteBackup.backupManga.isEmpty() &&
+            remoteBackup.backupAnime.isEmpty()
+        ) {
             notifier.showSyncError(null)
             onProgress(1f)
             return

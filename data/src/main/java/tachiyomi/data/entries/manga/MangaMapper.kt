@@ -1,16 +1,19 @@
 package tachiyomi.data.entries.manga
 
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
 import tachiyomi.domain.entries.manga.model.CustomMangaInfo
 import tachiyomi.domain.entries.manga.model.Manga
-import tachiyomi.domain.entries.manga.repository.CustomMangaRepository
 import tachiyomi.domain.library.manga.LibraryManga
-import uy.kohesive.injekt.injectLazy
+
+// FOX --> custom manga info comes from the query row itself, so it cannot be a cold cache.
+private val genreSerializer = ListSerializer(String.serializer())
+private val json = Json
+// FOX <--
 
 object MangaMapper {
-    // FOX --> custom manga info. The edited values win over the values of the source.
-    private val customMangaRepository: CustomMangaRepository by injectLazy()
-    // FOX <--
 
     fun mapManga(
         id: Long,
@@ -38,9 +41,27 @@ object MangaMapper {
         version: Long,
         @Suppress("UNUSED_PARAMETER")
         isSyncing: Long,
+        // FOX --> custom manga info columns of the same query row
+        customTitle: String? = null,
+        customAuthor: String? = null,
+        customArtist: String? = null,
+        customThumbnailUrl: String? = null,
+        customDescription: String? = null,
+        customGenre: String? = null,
+        customStatus: Long? = null,
+        // FOX <--
     ): Manga {
         // FOX --> custom manga info. An edited value wins over the value of the source.
-        val customInfo = customMangaRepository.get(id)
+        val customInfo = customMangaInfo(
+            id = id,
+            title = customTitle,
+            author = customAuthor,
+            artist = customArtist,
+            thumbnailUrl = customThumbnailUrl,
+            description = customDescription,
+            genre = customGenre,
+            status = customStatus,
+        )
         // FOX <--
         return Manga(
             id = id,
@@ -110,6 +131,15 @@ object MangaMapper {
         lastRead: Long,
         bookmarkCount: Double,
         category: Long,
+        // FOX --> custom manga info columns of the same view row
+        customTitle: String? = null,
+        customAuthor: String? = null,
+        customArtist: String? = null,
+        customThumbnailUrl: String? = null,
+        customDescription: String? = null,
+        customGenre: String? = null,
+        customStatus: Long? = null,
+        // FOX <--
     ): LibraryManga = LibraryManga(
         manga = mapManga(
             id,
@@ -136,6 +166,13 @@ object MangaMapper {
             favoriteModifiedAt,
             version,
             isSyncing,
+            customTitle,
+            customAuthor,
+            customArtist,
+            customThumbnailUrl,
+            customDescription,
+            customGenre,
+            customStatus,
         ),
         category = category,
         totalChapters = totalCount,
@@ -159,6 +196,39 @@ fun Manga.applyCustomMangaInfo(customInfo: CustomMangaInfo?): Manga {
         genre = customInfo.genre ?: genre,
         status = customInfo.status ?: status,
         thumbnailUrl = customInfo.thumbnailUrl ?: thumbnailUrl,
+    )
+}
+
+private fun customMangaInfo(
+    id: Long,
+    title: String?,
+    author: String?,
+    artist: String?,
+    thumbnailUrl: String?,
+    description: String?,
+    genre: String?,
+    status: Long?,
+): CustomMangaInfo? {
+    if (
+        title == null &&
+        author == null &&
+        artist == null &&
+        thumbnailUrl == null &&
+        description == null &&
+        genre == null &&
+        status == null
+    ) {
+        return null
+    }
+    return CustomMangaInfo(
+        id = id,
+        title = title,
+        author = author,
+        artist = artist,
+        thumbnailUrl = thumbnailUrl,
+        description = description,
+        genre = genre?.let { runCatching { json.decodeFromString(genreSerializer, it) }.getOrNull() },
+        status = status,
     )
 }
 // FOX <--

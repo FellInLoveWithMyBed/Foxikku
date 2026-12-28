@@ -202,6 +202,29 @@ class SyncManagerTest {
         }
 
     @Test
+    fun `sync with entries off and an empty remote library marks success`(@TempDir cacheDir: File) =
+        withServer(webDavHandler(remote = Backup(isLegacy = false))) { server ->
+            val fixture = fixture(
+                server,
+                cacheDir,
+                localBackup = Backup(
+                    backupPreferences = listOf(BackupPreference("theme", StringPreferenceValue("local"))),
+                    isLegacy = false,
+                ),
+                lastSyncTimestamp = 0L,
+                settings = SyncSettings(libraryEntries = false),
+            )
+
+            fixture.manager.syncData { fixture.progress += it }
+
+            fixture.restores.shouldBeEmpty()
+            fixture.preferences.lastSyncTimestamp().get() shouldBeGreaterThan 50L
+            verify(exactly = 1) { fixture.notifier.showSyncSuccess(null) }
+            verify(exactly = 0) { fixture.notifier.showSyncError(null) }
+            fixture.progress shouldBe listOf(0.25f, 0.5f, 1f)
+        }
+
+    @Test
     fun `failed upload does not restore or update the timestamp`(@TempDir cacheDir: File) =
         withServer(webDavHandler(uploadCode = 500)) { server ->
             val fixture = fixture(server, cacheDir, localBackup = localBackup())

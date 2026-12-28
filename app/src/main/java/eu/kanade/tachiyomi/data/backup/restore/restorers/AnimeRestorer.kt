@@ -104,6 +104,9 @@ class AnimeRestorer(
     private fun Anime.copyFrom(newer: Anime): Anime {
         return this.copy(
             favorite = this.favorite || newer.favorite,
+            // FOX --> keep the date added when a restore merges an existing entry
+            dateAdded = restoredDateAdded(this, newer),
+            // FOX <--
             author = newer.author,
             artist = newer.artist,
             description = newer.description,
@@ -450,3 +453,9 @@ class AnimeRestorer(
 
     private fun AnimeTrack.forComparison() = this.copy(id = 0L, animeId = 0L)
 }
+
+// FOX --> keep the date added when a restore merges an existing entry (same rule as MangaRestorer)
+internal fun restoredDateAdded(base: Anime, newer: Anime): Long {
+    return if (!base.favorite && newer.favorite) newer.dateAdded else base.dateAdded
+}
+// FOX <--

@@ -7,7 +7,14 @@ SELECT
     coalesce(C.fetchedAt, 0) AS chapterFetchedAt,
     coalesce(C.lastRead, 0) AS lastRead,
     coalesce(C.bookmarkCount, 0) AS bookmarkCount,
-    coalesce(MC.category_id, 0) AS category
+    coalesce(MC.category_id, 0) AS category,
+    CMI.title AS custom_title,
+    CMI.author AS custom_author,
+    CMI.artist AS custom_artist,
+    CMI.thumbnail_url AS custom_thumbnail_url,
+    CMI.description AS custom_description,
+    CMI.genre AS custom_genre,
+    CMI.status AS custom_status
 FROM mangas M
 LEFT JOIN(
     SELECT
@@ -30,6 +37,8 @@ LEFT JOIN(
 ON M._id = C.manga_id
 LEFT JOIN mangas_categories AS MC
 ON MC.manga_id = M._id
+LEFT JOIN custom_manga_info AS CMI
+ON CMI.manga_id = M._id
 WHERE M.favorite = 1;
 
 library:

@@ -22,6 +22,7 @@ import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.track.manga.interactor.AddMangaTracks
 import eu.kanade.presentation.util.ioCoroutineScope
 import eu.kanade.tachiyomi.data.cache.MangaCoverCache
+import eu.kanade.tachiyomi.data.source.manga.SavedSearchFilters
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.util.removeCovers
@@ -385,13 +386,16 @@ class BrowseMangaSourceScreenModel(
             val query = state.value.toolbarQuery?.takeUnless {
                 it.isBlank() || it == GetRemoteManga.QUERY_POPULAR || it == GetRemoteManga.QUERY_LATEST
             }?.trim()
+            // FOX --> save the filters of the filter sheet with the search
+            val filters = state.value.filters.let { if (it.isEmpty()) source.getFilterList() else it }
+            // FOX <--
             insertSavedSearch.await(
                 SavedSearch(
                     id = -1,
                     source = source.id,
                     name = name.trim(),
                     query = query,
-                    filtersJson = null,
+                    filtersJson = SavedSearchFilters.encode(filters),
                 ),
             )
             // FOX --> read the list again so the new chip shows even if the flow misses the change
@@ -405,14 +409,17 @@ class BrowseMangaSourceScreenModel(
             val source = source
             if (source !is CatalogueSource) return@launchIO
             setDialog(null)
+            // FOX --> restore the saved filters, or the source defaults without saved filters
+            val filters = SavedSearchFilters.decode(savedSearch.filtersJson) { source.getFilterList() }
+            // FOX <--
             mutableState.update {
                 it.copy(
                     listing = Listing.Search(
                         query = savedSearch.query,
-                        filters = source.getFilterList(),
+                        filters = filters,
                         savedSearchId = savedSearch.id,
                     ),
-                    filters = source.getFilterList(),
+                    filters = filters,
                     toolbarQuery = savedSearch.query,
                 )
             }

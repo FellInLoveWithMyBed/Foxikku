@@ -11,6 +11,7 @@ import cafe.adriel.voyager.core.model.screenModelScope
 import eu.kanade.domain.entries.manga.model.toDomainManga
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.presentation.browse.FeedItemUI
+import eu.kanade.tachiyomi.data.source.manga.SavedSearchFilters
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.model.FilterList
 import eu.kanade.tachiyomi.util.system.LocaleHelper
@@ -31,7 +32,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.launchNonCancellable
 import tachiyomi.core.common.util.lang.withIOContext
@@ -289,11 +289,11 @@ open class FeedScreenModel(
         }
     }
 
-    private val filterSerializer = null
-
+    // FOX --> restore the filters saved with the search
     private fun getFilterList(savedSearch: SavedSearch, source: CatalogueSource): FilterList {
-        return FilterList()
+        return SavedSearchFilters.decode(savedSearch.filtersJson) { source.getFilterList() }
     }
+    // FOX <--
 
     @Composable
     fun getManga(initialManga: DomainManga): State<DomainManga> {

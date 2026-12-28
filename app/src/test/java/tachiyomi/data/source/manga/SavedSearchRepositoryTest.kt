@@ -34,14 +34,14 @@ class SavedSearchRepositoryTest {
         val repository = SavedSearchRepositoryImpl(handler)
 
         val id = repository.insert(
-            SavedSearch(id = 0L, source = 7L, name = "Title", query = "q", filtersJson = null),
+            SavedSearch(id = 0L, source = 7L, name = "Title", query = "q", filtersJson = "[\"filter\"]"),
         )
 
         id shouldBe 42L
         handler.awaitTransactions shouldBe listOf(true)
         handler.awaitListTransactions shouldBe listOf(false)
         handler.awaitOneExecutableCalls shouldBe 0
-        verify(exactly = 1) { savedSearchQueries.insert(7L, "Title", "q", null) }
+        verify(exactly = 1) { savedSearchQueries.insert(7L, "Title", "q", "[\"filter\"]") }
         verify(exactly = 1) { lastId.executeAsOne() }
     }
 
@@ -81,6 +81,11 @@ class SavedSearchRepositoryTest {
         id shouldBe 43L
         verify(exactly = 1) { savedSearchQueries.insert(7L, "Title", "new query", null) }
         verify(exactly = 1) { savedSearchQueries.selectLastInsertedRowId() }
+    }
+
+    @Test
+    fun `saved search mapper keeps the filters json`() {
+        SavedSearchMapper.map(1L, 2L, "name", "q", "[\"filter\"]").filtersJson shouldBe "[\"filter\"]"
     }
 
     @Test

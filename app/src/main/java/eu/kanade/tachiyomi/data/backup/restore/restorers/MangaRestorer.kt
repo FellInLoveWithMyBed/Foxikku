@@ -10,6 +10,7 @@ import tachiyomi.data.handlers.manga.MangaDatabaseHandler
 import tachiyomi.domain.category.manga.interactor.GetMangaCategories
 import tachiyomi.domain.entries.manga.interactor.GetMangaByUrlAndSourceId
 import tachiyomi.domain.entries.manga.interactor.MangaFetchInterval
+import tachiyomi.domain.entries.manga.interactor.ResetCustomMangaInfo
 import tachiyomi.domain.entries.manga.interactor.SetCustomMangaInfo
 import tachiyomi.domain.entries.manga.model.CustomMangaInfo
 import tachiyomi.domain.entries.manga.model.Manga
@@ -34,6 +35,7 @@ class MangaRestorer(
     private val insertTrack: InsertMangaTrack = Injekt.get(),
     // FOX --> custom manga info
     private val setCustomMangaInfo: SetCustomMangaInfo = Injekt.get(),
+    private val resetCustomMangaInfo: ResetCustomMangaInfo = Injekt.get(),
     // FOX <--
     fetchInterval: MangaFetchInterval = Injekt.get(),
 ) {
@@ -88,17 +90,15 @@ class MangaRestorer(
         }
         // FOX -->
         restoredMangaId?.let { mangaId ->
-            restoreEditedInfo(backupManga.getCustomMangaInfo(mangaId))
+            restoreCustomMangaInfo(
+                mangaId = mangaId,
+                customMangaInfo = backupManga.getCustomMangaInfo(mangaId),
+                setCustomMangaInfo = setCustomMangaInfo,
+                resetCustomMangaInfo = resetCustomMangaInfo,
+            )
         }
         // FOX <--
     }
-
-    // FOX --> custom manga info
-    private suspend fun restoreEditedInfo(customMangaInfo: CustomMangaInfo?) {
-        customMangaInfo ?: return
-        setCustomMangaInfo.set(customMangaInfo)
-    }
-    // FOX <--
 
     private suspend fun findExistingManga(backupManga: BackupManga): Manga? {
         return getMangaByUrlAndSourceId.await(backupManga.url, backupManga.source)
@@ -489,6 +489,21 @@ internal fun BackupManga.getCustomMangaInfo(mangaId: Long): CustomMangaInfo? {
         )
     }
     return null
+}
+// FOX <--
+
+// FOX --> restore or remove the custom manga info of a restored entry. A backup without custom info clears the local edit.
+internal suspend fun restoreCustomMangaInfo(
+    mangaId: Long,
+    customMangaInfo: CustomMangaInfo?,
+    setCustomMangaInfo: SetCustomMangaInfo,
+    resetCustomMangaInfo: ResetCustomMangaInfo,
+) {
+    if (customMangaInfo != null) {
+        setCustomMangaInfo.set(customMangaInfo)
+    } else {
+        resetCustomMangaInfo.reset(mangaId)
+    }
 }
 // FOX <--
 

@@ -7,6 +7,7 @@ import eu.kanade.tachiyomi.data.backup.BackupDecoder
 import eu.kanade.tachiyomi.data.backup.BackupNotifier
 import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.data.backup.models.BackupAnime
+import eu.kanade.tachiyomi.data.backup.models.BackupAnimeSource
 import eu.kanade.tachiyomi.data.backup.models.BackupCategory
 import eu.kanade.tachiyomi.data.backup.models.BackupCustomButtons
 import eu.kanade.tachiyomi.data.backup.models.BackupExtension
@@ -34,6 +35,7 @@ import io.mockk.verify
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.protobuf.ProtoBuf
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
@@ -135,6 +137,36 @@ class BackupRestorerTest {
         coVerify(exactly = 1) {
             preferenceRestorer.restoreApp(any(), match { it?.names() == listOf("Manga cat") })
         }
+        file.delete()
+    }
+
+    @Test
+    fun `restore logs the anime source name for an anime restore error`(@TempDir cacheDir: File): Unit = runBlocking {
+        val backup = Backup(
+            backupAnime = listOf(BackupAnime(source = 2L, url = "anime", title = "Anime", favorite = true)),
+            backupAnimeSources = listOf(BackupAnimeSource(name = "AnimeSource", sourceId = 2L)),
+            isLegacy = false,
+        )
+        val file = backupFile(backup)
+        every { context.externalCacheDir } returns cacheDir
+        val restorer = restorer()
+        coEvery { animeRestorer.restore(any(), any(), any()) } throws IllegalStateException("boom")
+
+        restorer.restore(
+            uri,
+            RestoreOptions(
+                libraryEntries = true,
+                categories = false,
+                appSettings = false,
+                extensionStores = false,
+                customButtons = false,
+                sourceSettings = false,
+                extensions = false,
+            ),
+        )
+
+        File(cacheDir, "aniyomi_restore_error.txt").readText().contains("[AnimeSource]") shouldBe true
+        verify(exactly = 1) { notifier.showRestoreComplete(any(), 1, any(), "aniyomi_restore_error.txt", true) }
         file.delete()
     }
 
