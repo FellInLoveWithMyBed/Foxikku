@@ -44,6 +44,16 @@ One line per check. Tick only after you see it on the phone.
 ## Cast (Courier, feature 3)
 - [ ] Open the player, tap the cast icon top-right. The device list opens. Cast an http(s) stream to a Chromecast. Torrent or local files are skipped (no crash).
 
+## Later beta check ports (Quill, 28 Dec 2026)
+- [ ] Settings > Downloads: the switch "Skip broken external tracks" exists. With it on, download an episode whose subtitle or audio track link is broken: the episode downloads without that track and does not fail.
+- [ ] Settings > Player > Subtitles: the switch "Include system fonts" exists. Turn it on, open a video, open the subtitle typography card and the font list: system font names such as Roboto or Noto Sans show and a picked font applies to subtitles.
+- [ ] Turn the switch off: the font list changes without reopening the player.
+- [ ] Reader: open a chapter with a page whose cached image is broken (error plus Retry shows). Tap Retry: the page downloads again and shows. The same for a page that failed to download.
+- [ ] Restore a backup where an entry is in the library on one side only: after restore, the date added is the one from the side that had it in the library.
+- [ ] Settings > Data > Export library list: an earlier .csv file can be picked (not greyed out) and is replaced by the new export. With full storage the export fails and the old file is still there, not empty.
+- [ ] Browse a source: the request User-Agent is Chrome with the installed WebView version (149 or higher), not Firefox.
+- [ ] Simkl tracker: refresh a Simkl entry. The last watched time comes from Simkl after the fix.
+
 ## Later beta check ports (Fixer, 28 Dec 2026)
 - [ ] Settings > Data and storage > Sync with private settings OFF. Make a backup and open it with a proto viewer: there is no `connection_webdav_password` and no `connection_sync_client_api_key` under a plain key, and no private copy of either.
 - [ ] Sync once with private settings OFF: the data on the WebDAV folder or the SyncYomi server has no secret under the plain keys either.
