@@ -1245,7 +1245,7 @@ class MangaScreenModel(
             } else {
                 setCustomMangaInfo.set(info)
             }
-            updateSuccessState { it.copy(dialog = null) }
+            refreshCustomMangaState(info.id)
         }
     }
 
@@ -1253,8 +1253,15 @@ class MangaScreenModel(
         val manga = successState?.manga ?: return
         screenModelScope.launchIO {
             resetCustomMangaInfo.reset(manga.id)
-            updateSuccessState { it.copy(dialog = null) }
+            refreshCustomMangaState(manga.id)
         }
+    }
+
+    // The manga query does not watch custom_manga_info, so it does not re-emit after a save or reset.
+    // Read the manga again to show the edited values without leaving the screen.
+    private suspend fun refreshCustomMangaState(mangaId: Long) {
+        val updatedManga = mangaRepository.getMangaById(mangaId)
+        updateSuccessState { it.copy(manga = updatedManga, dialog = null) }
     }
     // FOX <--
 
