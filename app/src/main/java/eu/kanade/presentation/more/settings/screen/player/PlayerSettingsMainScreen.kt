@@ -202,6 +202,9 @@ class PlayerSettingsMainScreen(private val mainSettings: Boolean) : Screen() {
         val screen: VoyagerScreen,
     )
 
+    // FOX --> not saved with the screen state: the item lambdas are not Serializable, and
+    // Voyager saves the screen, so a process kill in Settings > Player threw BadParcelableException
+    @Transient
     private val items = listOf(
         Item(
             titleRes = AYMR.strings.pref_player_internal,
