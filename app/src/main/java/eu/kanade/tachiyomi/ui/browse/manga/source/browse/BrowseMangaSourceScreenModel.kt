@@ -18,10 +18,6 @@ import eu.kanade.core.preference.asState
 import eu.kanade.domain.entries.manga.interactor.UpdateManga
 import eu.kanade.domain.entries.manga.model.toDomainManga
 import eu.kanade.domain.source.manga.interactor.GetMangaIncognitoState
-import tachiyomi.domain.source.manga.interactor.DeleteSavedSearchById
-import tachiyomi.domain.source.manga.interactor.GetSavedSearchBySourceId
-import tachiyomi.domain.source.manga.interactor.InsertSavedSearch
-import tachiyomi.domain.source.manga.model.SavedSearch
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.track.manga.interactor.AddMangaTracks
 import eu.kanade.presentation.util.ioCoroutineScope
@@ -61,7 +57,11 @@ import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.entries.manga.model.toMangaUpdate
 import tachiyomi.domain.items.chapter.interactor.SetMangaDefaultChapterFlags
 import tachiyomi.domain.library.service.LibraryPreferences
+import tachiyomi.domain.source.manga.interactor.DeleteSavedSearchById
 import tachiyomi.domain.source.manga.interactor.GetRemoteManga
+import tachiyomi.domain.source.manga.interactor.GetSavedSearchBySourceId
+import tachiyomi.domain.source.manga.interactor.InsertSavedSearch
+import tachiyomi.domain.source.manga.model.SavedSearch
 import tachiyomi.domain.source.manga.service.MangaSourceManager
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -469,6 +469,7 @@ class BrowseMangaSourceScreenModel(
             val initialSelection: ImmutableList<CheckboxState.State<Category>>,
         ) : Dialog
         data class Migrate(val newManga: Manga, val oldManga: Manga) : Dialog
+
         // FOX --> saved searches, ported from Anikku
         data class CreateSavedSearch(val currentSavedSearches: ImmutableList<String>) : Dialog
         data class DeleteSavedSearch(val idToDelete: Long, val name: String) : Dialog
