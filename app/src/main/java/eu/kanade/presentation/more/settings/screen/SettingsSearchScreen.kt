@@ -344,6 +344,9 @@ private val settingScreens = listOf(
     SettingsBrowseScreen,
     SettingsDataScreen,
     SettingsSecurityScreen,
+    // FOX --> Discord Rich Presence
+    SettingsDiscordScreen,
+    // FOX <--
     SettingsAdvancedScreen,
 )
 

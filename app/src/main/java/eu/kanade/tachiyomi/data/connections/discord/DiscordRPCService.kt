@@ -355,7 +355,9 @@ class DiscordRPCService : Service() {
             /** Set by the player when its episode can't be shown, so the screen replaces an earlier episode. */
             insteadOfEpisode: Boolean = false,
         ) {
-            presenceLock.withLock { showScreen(context, discordScreen, playerData, sinceTime, update, insteadOfEpisode) }
+            presenceLock.withLock {
+                showScreen(context, discordScreen, playerData, sinceTime, update, insteadOfEpisode)
+            }
         }
 
         private suspend fun showScreen(
@@ -394,6 +396,7 @@ class DiscordRPCService : Service() {
                     playerData.episodeNumber.takeIf { showProgress },
                     playerData.thumbnailUrl ?: discordScreen.imageUrl,
                 )
+
                 else -> Triple(
                     null,
                     context.getString(discordScreen.text),
@@ -407,6 +410,7 @@ class DiscordRPCService : Service() {
                         start = playerData.startTimestamp ?: since,
                         end = playerData.endTimestamp,
                     )
+
                     else -> Activity.Timestamps(start = sinceTime)
                 }
             } else {
@@ -568,9 +572,11 @@ class DiscordRPCService : Service() {
 
             return when {
                 useChapterTitles || episodeNumberDouble == null -> episodeNumber
+
                 ceil(episodeNumberDouble) == floor(episodeNumberDouble) -> {
                     context.stringResource(AYMR.strings.notification_episodes_single, episodeNumberDouble.toInt())
                 }
+
                 else -> context.stringResource(AYMR.strings.notification_episodes_single, episodeNumber)
             }
         }

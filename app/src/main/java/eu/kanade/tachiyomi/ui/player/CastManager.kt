@@ -67,7 +67,9 @@ class CastManager(private val context: Context) {
 
     init {
         castContext = try {
-            if (GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) == ConnectionResult.SUCCESS) {
+            if (GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context) ==
+                ConnectionResult.SUCCESS
+            ) {
                 CastContext.getSharedInstance(context)
             } else {
                 null

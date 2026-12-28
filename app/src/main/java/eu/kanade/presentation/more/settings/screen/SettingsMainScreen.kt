@@ -55,6 +55,9 @@ import tachiyomi.i18n.aniyomi.pref_library_summary
 import tachiyomi.i18n.aniyomi.pref_player_settings_summary
 import tachiyomi.i18n.app_name
 import tachiyomi.i18n.browse
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.connections_discord
+import tachiyomi.i18n.fox.pref_category_connections
 import tachiyomi.i18n.label_data_storage
 import tachiyomi.i18n.label_settings
 import tachiyomi.i18n.pref_advanced_summary
@@ -248,6 +251,15 @@ object SettingsMainScreen : Screen() {
             icon = Icons.Outlined.Storage,
             screen = SettingsDataScreen,
         ),
+        // FOX --> Discord Rich Presence
+        Item(
+            titleRes = FXMR.strings.pref_category_connections,
+            formatSubtitle = { stringResource(FXMR.strings.connections_discord) },
+            icon = Icons.Outlined.Sync,
+            screen = SettingsDiscordScreen,
+        ),
+        // FOX <--
+
         Item(
             titleRes = MR.strings.pref_category_security,
             subtitleRes = MR.strings.pref_security_summary,

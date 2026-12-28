@@ -43,13 +43,11 @@ import android.util.Rational
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.mediarouter.app.MediaRouteButton
-import com.google.android.gms.cast.framework.CastButtonFactory
 import android.view.WindowManager
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -62,8 +60,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.media.AudioAttributesCompat
 import androidx.media.AudioFocusRequestCompat
 import androidx.media.AudioManagerCompat
+import androidx.mediarouter.app.MediaRouteButton
 import aniyomi.core.common.torrent.TorrentServerApi
 import aniyomi.core.common.torrent.TorrentServerUtils
+import com.google.android.gms.cast.framework.CastButtonFactory
 import com.hippo.unifile.UniFile
 import eu.kanade.presentation.theme.TachiyomiTheme
 import eu.kanade.tachiyomi.animesource.model.ChapterType
@@ -72,6 +72,8 @@ import eu.kanade.tachiyomi.animesource.model.HttpServer
 import eu.kanade.tachiyomi.animesource.model.SerializableHoster.Companion.serialize
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
+import eu.kanade.tachiyomi.data.connections.discord.DiscordRPCService
+import eu.kanade.tachiyomi.data.connections.discord.PlayerData
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.data.torrent.service.TorrentServerService
@@ -260,6 +262,10 @@ class PlayerActivity : BaseActivity() {
         setupCast()
         // FOX <--
 
+        // FOX --> Discord Rich Presence
+        setupDiscordPresence()
+        // FOX <--
+
         setupPlayerMPV()
         setupPlayerAudio()
         setupMediaSession()
@@ -326,6 +332,39 @@ class PlayerActivity : BaseActivity() {
 
         onNewIntent(this.intent)
     }
+
+    // FOX --> Discord Rich Presence
+    private fun setupDiscordPresence() {
+        lifecycleScope.launch {
+            viewModel.currentEpisode.collect { episode ->
+                if (episode == null) {
+                    DiscordRPCService.requestScreen(applicationContext)
+                    return@collect
+                }
+                val anime = viewModel.currentAnime.value
+                val position = viewModel.pos.value.toLong()
+                val durationMs = (viewModel.duration.value * 1000).toLong()
+                val playerData = PlayerData(
+                    animeId = anime?.id,
+                    animeTitle = anime?.title,
+                    episodeNumber = episode.name,
+                    thumbnailUrl = anime?.thumbnailUrl,
+                    startTimestamp = System.currentTimeMillis() - position,
+                    endTimestamp = if (durationMs > 0) {
+                        System.currentTimeMillis() - position + durationMs
+                    } else {
+                        null
+                    },
+                )
+                DiscordRPCService.setPlayerActivity(
+                    applicationContext,
+                    playerData,
+                    update = DiscordRPCService.newPlayerUpdate(playerData),
+                )
+            }
+        }
+    }
+    // FOX <--
 
     // FOX --> Chromecast
     private fun setupCast() {
