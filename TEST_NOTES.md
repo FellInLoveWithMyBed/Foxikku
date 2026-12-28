@@ -1,0 +1,50 @@
+# Phone test notes (all agents, 28 Dec 2026)
+
+One line per check. Tick only after you see it on the phone.
+
+## Library sync (Fixer, feature 6)
+- [ ] Settings > Data > Sync: configure a WebDAV or Google Drive server. Tap "Sync now". The library syncs without a crash.
+- [ ] After sync, entries, categories, history and tracking match the other device.
+
+## Related manga suggestions (Quill, item 7)
+- [ ] Open a manga from a source with related support. The detail screen shows a "Suggestions" row under the description while loading (spinner).
+- [ ] Tap a card in the row: the manga detail screen opens.
+- [ ] Tap the "Suggestions" title or arrow: the suggestions screen opens with groups and a grid.
+- [ ] Settings > Browse > Suggestions: turn "Show source suggestions" off. The row and overflow action do not show.
+
+## Recommendations (Quill, item 8)
+- [ ] Open a manga from a catalogue source. The top bar overflow menu has "Recommendations".
+- [ ] Tap it. The screen opens with groups (AniList, MangaUpdates, MyAnimeList). Tap a group header to open the full list screen.
+- [ ] Tap a card: the manga detail opens (or the tracker page in a web view).
+
+## Reader autoscroll (Quill, item 22)
+- [ ] In a reader chapter, tap the reader menu, then the Play button in the bottom bar. Pages scroll on their own; the button shows Pause. Tap Pause to stop.
+- [ ] Reader settings > Reading mode tab: "Interval in seconds" field shows 3.0. Set 5 and autoscroll waits 5 seconds. Clear or 0: "Invalid frequency" shows and the old interval stays.
+- [ ] Webtoon mode: "Smooth Auto Scroll" on glides; off jumps one screen.
+
+## Discord Rich Presence (Courier, feature 2)
+- [ ] Settings > Connections: the entry opens and shows the switches.
+- [ ] Tap "+", log in to Discord. The account appears with avatar and "Active Account".
+- [ ] Turn Rich Presence on. On a PC with Discord open, the profile shows Foxikku and the current screen.
+- [ ] Open Library, Updates, History, Browse, More: the profile text changes for each tab.
+- [ ] Open a WebView page: Discord shows the web view, then returns to the tab text after close.
+- [ ] Play an episode: the profile shows the episode and cover; returns to the last screen when you close the player.
+- [ ] Turn the switch off: the Foxikku notification disappears and the profile stops.
+
+## Progress banner (Courier, item 10)
+- [ ] Start a library update. The top banner shows "Updating library" with a percent.
+- [ ] Restore a backup. The top banner shows "Restoring backup" while it runs.
+- [ ] Settings > Data/Library: the three "Show ... progress banner" switches exist and turn the banners off.
+
+## Saved searches and Feed (Fixer, item 5)
+- [ ] Browse a source, save a search. The saved search appears in the Feed tab.
+- [ ] Open the Feed tab: saved-search chips show entries. Tap a chip to open the search.
+- [ ] Delete a saved search: it disappears from the Feed.
+
+## Cast (Courier, feature 3)
+- [ ] Open the player, tap the cast icon top-right. The device list opens. Cast an http(s) stream to a Chromecast. Torrent or local files are skipped (no crash).
+
+## Notes
+- Items 16 (dock Read/Resume) and 21 (fast browsing) are parked. Andrea must define them.
+- Discord uses Anikku's application id for now; Andrea decides whether to register a Foxikku one.
+- Nothing was pushed and no release was made.
