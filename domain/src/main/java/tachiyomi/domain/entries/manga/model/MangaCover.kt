@@ -11,6 +11,9 @@ data class MangaCover(
     val isMangaFavorite: Boolean,
     val url: String?,
     val lastModified: Long,
+    // FOX --> cover based theme, ported from Komikku/Anikku
+    var vibrantCoverColor: Int? = null,
+    // FOX <--
 ) : EntryCover
 
 fun Manga.asMangaCover(): MangaCover {

@@ -8,11 +8,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.util.fastAny
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.flowWithLifecycle
+import androidx.palette.graphics.Palette
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
+import coil3.ImageLoader
+import coil3.request.ImageRequest
 import eu.kanade.core.preference.asState
 import eu.kanade.core.util.addOrRemove
 import eu.kanade.core.util.insertSeparators
@@ -27,11 +31,11 @@ import eu.kanade.domain.items.chapter.interactor.GetAvailableScanlators
 import eu.kanade.domain.items.chapter.interactor.SetReadStatus
 import eu.kanade.domain.items.chapter.interactor.SyncChaptersWithSource
 import eu.kanade.domain.items.chapter.model.toSChapter
+import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.track.manga.interactor.AddMangaTracks
 import eu.kanade.domain.track.manga.interactor.RefreshMangaTracks
 import eu.kanade.domain.track.manga.interactor.TrackChapter
 import eu.kanade.domain.track.model.AutoTrackState
-import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.entries.DownloadAction
@@ -89,6 +93,8 @@ import tachiyomi.domain.entries.manga.interactor.GetMangaWithChapters
 import tachiyomi.domain.entries.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.entries.manga.interactor.SetMangaChapterFlags
 import tachiyomi.domain.entries.manga.model.Manga
+import tachiyomi.domain.entries.manga.model.MangaCover
+import tachiyomi.domain.entries.manga.model.asMangaCover
 import tachiyomi.domain.entries.manga.repository.MangaRepository
 import tachiyomi.domain.items.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.items.chapter.interactor.SetMangaDefaultChapterFlags
@@ -156,6 +162,10 @@ class MangaScreenModel(
     // FOX <--
     val snackbarHostState: SnackbarHostState = SnackbarHostState(),
 ) : StateScreenModel<MangaScreenModel.State>(State.Loading) {
+
+    // FOX --> cover based theme, ported from Komikku/Anikku
+    val themeCoverBased = uiPreferences.themeCoverBased().get()
+    // FOX <--
 
     private val successState: State.Success?
         get() = state.value as? State.Success
@@ -269,8 +279,14 @@ class MangaScreenModel(
                     excludedScanlators = getExcludedScanlators.await(mangaId),
                     isRefreshingData = needRefreshInfo || needRefreshChapter,
                     dialog = null,
+                    // FOX --> cover based theme, ported from Komikku/Anikku
+                    seedColor = manga.asMangaCover().vibrantCoverColor?.let { Color(it) },
+                    // FOX <--
                 )
             }
+            // FOX --> cover based theme, ported from Komikku/Anikku
+            if (themeCoverBased) screenModelScope.launchIO { setPaletteColor(manga) }
+            // FOX <--
 
             // Start observe tracking since it only needs mangaId
             observeTrackers()
@@ -1204,6 +1220,51 @@ class MangaScreenModel(
         updateSuccessState { it.copy(dialog = Dialog.TrackSheet) }
     }
 
+    // FOX --> cover based theme, ported from Komikku/Anikku
+    fun setPaletteColor(model: Any) {
+        if (model is ImageRequest && model.defined.sizeResolver != null) return
+        val imageRequestBuilder = if (model is ImageRequest) {
+            model.newBuilder()
+        } else {
+            ImageRequest.Builder(context).data(model)
+        }
+
+        val generatePalette: (coil3.Image) -> Unit = { image ->
+            val coilBitmap = (image as? coil3.BitmapImage)?.bitmap
+            val bitmap = coilBitmap?.let {
+                if (it.config == android.graphics.Bitmap.Config.HARDWARE) {
+                    it.copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+                } else {
+                    it
+                }
+            }
+            if (bitmap != null) {
+                Palette.from(bitmap).generate(
+                    Palette.PaletteAsyncListener { palette ->
+                        screenModelScope.launchIO {
+                            if (palette == null) return@launchIO
+                            val mangaCover = when (model) {
+                                is Manga -> model.asMangaCover()
+                                is MangaCover -> model
+                                else -> return@launchIO
+                            }
+                            val vibrantColor = palette.getBestColor() ?: return@launchIO
+                            mangaCover.vibrantCoverColor = vibrantColor
+                            updateSuccessState { it.copy(seedColor = Color(vibrantColor)) }
+                        }
+                    },
+                )
+            }
+        }
+
+        Injekt.get<ImageLoader>().enqueue(
+            imageRequestBuilder
+                .target(onSuccess = generatePalette)
+                .build(),
+        )
+    }
+    // FOX <--
+
     // FOX --> related manga suggestions, ported from Komikku/Anikku
     @Composable
     fun getManga(initialManga: Manga): androidx.compose.runtime.State<Manga> {
@@ -1304,6 +1365,9 @@ class MangaScreenModel(
             val isRelatedMangasFetched: Boolean? = null,
             val relatedMangaCollection: List<RelatedManga>? = null,
             // FOX <--
+            // FOX --> cover based theme, ported from Komikku/Anikku
+            val seedColor: Color? = null,
+            // FOX <--
         ) : State {
             // FOX --> related manga suggestions, ported from Komikku/Anikku
             val relatedMangasSorted: List<RelatedManga>?
@@ -1313,6 +1377,7 @@ class MangaScreenModel(
                     ?.filter { it.isVisible() }
                     ?.isLoading(isRelatedMangasFetched)
                     ?: if (isRelatedMangasFetched == true) emptyList() else null
+
             // FOX <--
             val processedChapters by lazy {
                 chapters.applyFilters(manga).toList()
@@ -1438,6 +1503,32 @@ sealed interface RelatedManga {
             return if (isRelatedMangaFetched == false) this + listOf(Loading) else this
         }
     }
+}
+// FOX <--
+
+// FOX --> cover based theme, ported from Komikku/Anikku
+fun Palette.getBestColor(): Int? {
+    val vibPopulation = vibrantSwatch?.population ?: -1
+    val domSat = dominantSwatch?.hsl?.get(1) ?: 0f
+    val domLum = dominantSwatch?.hsl?.get(2) ?: -1f
+    val mutedPopulation = mutedSwatch?.population ?: -1
+    val mutedSat = mutedSwatch?.hsl?.get(1) ?: 0f
+    val mutedSatMinAcceptable = if (mutedPopulation > vibPopulation * 3f) 0.1f else 0.25f
+    val dominantIsColorful = domSat >= .25f
+    val dominantBrightnessJustRight = domLum <= .8f && domLum > .2f
+    val vibrantIsConsiderableBigEnough = vibPopulation >= mutedPopulation * 0.75f
+    val mutedIsBig = mutedPopulation > vibPopulation * 1.5f
+    val mutedIsNotTooBoring = mutedSat > mutedSatMinAcceptable
+    return when {
+        dominantIsColorful && dominantBrightnessJustRight -> dominantSwatch
+
+        vibrantIsConsiderableBigEnough -> vibrantSwatch
+
+        mutedIsBig && mutedIsNotTooBoring -> mutedSwatch
+
+        else -> listOfNotNull(vibrantSwatch, lightVibrantSwatch, darkVibrantSwatch)
+            .maxByOrNull { if (it === vibrantSwatch) vibPopulation * 3 else it.population }
+    }?.rgb
 }
 // FOX <--
 
