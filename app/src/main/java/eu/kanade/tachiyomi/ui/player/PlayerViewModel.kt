@@ -52,6 +52,7 @@ import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.more.settings.screen.player.custombutton.CustomButtonFetchState
 import eu.kanade.presentation.more.settings.screen.player.custombutton.getButtons
 import eu.kanade.tachiyomi.animesource.AnimeSource
+import eu.kanade.tachiyomi.source.anime.isNsfw
 import eu.kanade.tachiyomi.animesource.model.ChapterType
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.SerializableHoster.Companion.toHosterList
@@ -209,6 +210,13 @@ class PlayerViewModel @JvmOverloads constructor(
 
     private val _currentSource = MutableStateFlow<AnimeSource?>(null)
     val currentSource = _currentSource.asStateFlow()
+
+    // FOX --> Discord Rich Presence: whether the anime's source is NSFW
+    @Volatile
+    private var discordNsfw: Pair<Long, Boolean>? = null
+
+    fun isNsfwForDiscord(animeId: Long): Boolean = discordNsfw?.takeIf { it.first == animeId }?.second ?: true
+    // FOX <--
 
     private val _isEpisodeOnline = MutableStateFlow(false)
     val isEpisodeOnline = _isEpisodeOnline.asStateFlow()
@@ -1161,7 +1169,7 @@ class PlayerViewModel @JvmOverloads constructor(
     private val eventChannel = Channel<Event>()
     val eventFlow = eventChannel.receiveAsFlow()
 
-    private val incognitoMode: Boolean by lazy { getIncognitoState.await(currentAnime.value?.source) }
+    internal val incognitoMode: Boolean by lazy { getIncognitoState.await(currentAnime.value?.source) }
     private val downloadAheadAmount = downloadPreferences.autoDownloadWhileWatching().get()
 
     internal val relativeTime = uiPreferences.relativeTime().get()
@@ -1323,6 +1331,10 @@ class PlayerViewModel @JvmOverloads constructor(
 
                 val episode = currentPlaylist.value.first { it.id == episodeId }
                 val source = sourceManager.getOrStub(anime.source)
+
+                // FOX --> Discord Rich Presence: record whether the source is NSFW before publishing the episode
+                discordNsfw = anime.id to source.isNsfw(anime.id)
+                // FOX <--
 
                 _currentEpisode.update { _ -> episode }
                 _currentSource.update { _ -> source }

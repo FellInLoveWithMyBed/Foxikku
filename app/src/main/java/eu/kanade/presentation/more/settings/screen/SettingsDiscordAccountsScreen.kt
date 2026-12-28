@@ -27,6 +27,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import android.os.SystemClock
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -74,6 +76,7 @@ object DiscordAccountsScreen : Screen {
         val state by screenModel.state.collectAsState()
         val context = LocalContext.current
         var accountToRemove by remember { mutableStateOf<DiscordAccount?>(null) }
+        var dialogClosedAt by remember { mutableLongStateOf(0L) }
 
         Scaffold(
             topBar = {
@@ -115,7 +118,11 @@ object DiscordAccountsScreen : Screen {
                             DiscordAccountItem(
                                 account = account,
                                 onRemove = { accountToRemove = account },
-                                onSetActive = { screenModel.setActiveAccount(account.id, context) },
+                                onSetActive = {
+                                    if (SystemClock.uptimeMillis() - dialogClosedAt > 500L) {
+                                        screenModel.setActiveAccount(account.id, context)
+                                    }
+                                },
                             )
                         }
                     }
@@ -125,13 +132,17 @@ object DiscordAccountsScreen : Screen {
 
         accountToRemove?.let { account ->
             AlertDialog(
-                onDismissRequest = { accountToRemove = null },
+                onDismissRequest = {
+                    accountToRemove = null
+                    dialogClosedAt = SystemClock.uptimeMillis()
+                },
                 text = { Text(stringResource(AYMR.strings.delete_confirmation, account.username)) },
                 confirmButton = {
                     TextButton(
                         onClick = {
                             screenModel.removeAccount(account.id, context)
                             accountToRemove = null
+                            dialogClosedAt = SystemClock.uptimeMillis()
                         },
                     ) {
                         Text(stringResource(MR.strings.action_delete))

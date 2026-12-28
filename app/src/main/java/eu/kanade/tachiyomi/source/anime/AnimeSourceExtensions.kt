@@ -34,6 +34,17 @@ fun AnimeSource.getNameForAnimeInfo(): String {
 
 fun AnimeSource.isLocalOrStub(): Boolean = isLocal() || this is StubAnimeSource
 
+// FOX --> Discord Rich Presence: whether the source is NSFW (hidden from Discord)
+suspend fun AnimeSource?.isNsfw(animeId: Long? = null): Boolean {
+    if (this == null || isLocal()) return false
+    if (this is StubAnimeSource) return true
+    val sourceUsed = Injekt.get<AnimeExtensionManager>().installedExtensionsFlow.value
+        .find { ext -> ext.sources.any { it.id == this.id } }
+        ?: return true
+    return sourceUsed.isNsfw
+}
+// FOX <--
+
 fun AnimeSource?.isSourceForTorrents(): Boolean {
     if (this == null || this.isLocalOrStub()) return false
     // FOX --> a missing extension is not a crash: treat it as a normal source, like Anikku

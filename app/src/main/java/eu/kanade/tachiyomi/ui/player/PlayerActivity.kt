@@ -345,6 +345,7 @@ class PlayerActivity : BaseActivity() {
                 val position = viewModel.pos.value.toLong()
                 val durationMs = (viewModel.duration.value * 1000).toLong()
                 val playerData = PlayerData(
+                    incognitoMode = viewModel.isNsfwForDiscord(anime?.id ?: -1L) || viewModel.incognitoMode,
                     animeId = anime?.id,
                     animeTitle = anime?.title,
                     episodeNumber = episode.name,
@@ -543,6 +544,9 @@ class PlayerActivity : BaseActivity() {
         copyUserFiles(mpvDir)
         copyAssets(mpvDir)
         copyFontsDirectory(mpvDir)
+        // FOX --> fonts.conf lets mpv see system fonts (Anikku v0.2.1)
+        writeFontsConf(mpvDir)
+        // FOX <--
 
         MPVLib.setOptionString("sub-ass-force-margins", "yes")
         MPVLib.setOptionString("sub-use-margins", "yes")
@@ -598,7 +602,9 @@ class PlayerActivity : BaseActivity() {
 
     private fun copyAssets(mpvDir: UniFile) {
         val assetManager = this.assets
-        val files = arrayOf("subfont.ttf", "cacert.pem")
+        // FOX --> system fonts are used now, the bundled subfont.ttf is dropped (Anikku v0.2.1)
+        val files = arrayOf("cacert.pem")
+        // FOX <--
         for (filename in files) {
             var ins: InputStream? = null
             var out: OutputStream? = null
@@ -622,6 +628,43 @@ class PlayerActivity : BaseActivity() {
             }
         }
     }
+
+    // FOX --> fonts.conf lets mpv use system fonts and the user font folder (Anikku v0.2.1)
+    private fun writeFontsConf(mpvDir: UniFile) {
+        val fontsPath = mpvDir.createDirectory(MPV_FONTS_DIR)?.filePath
+        val parts = listOfNotNull(
+            "<fontconfig>",
+            // Android system fonts reside here
+            "<dir>/system/fonts/</dir>",
+            "<dir>/product/fonts/</dir>",
+            // User provided fonts
+            fontsPath?.let { "<dir>$it</dir>" },
+            // Point fontconfig to the right cache path so that caching works
+            "<cachedir>${applicationContext.cacheDir.path}</cachedir>",
+            // Font families Android provides by default
+            "<alias><family>serif</family>",
+            "<prefer><family>Noto Serif</family></prefer>",
+            "</alias>",
+            "<alias><family>Sans Serif</family>",
+            "<prefer>",
+            "<family>Roboto</family>",
+            "<family>Noto Sans</family>",
+            "</prefer>",
+            "</alias>",
+            "<alias><family>monospace</family>",
+            "<prefer><family>Droid Sans Mono</family></prefer>",
+            "</alias>",
+            "</fontconfig>",
+        )
+        try {
+            mpvDir.createFile("fonts.conf")?.openOutputStream()?.bufferedWriter()?.use {
+                it.write(parts.joinToString("\n"))
+            }
+        } catch (e: IOException) {
+            logcat(LogPriority.ERROR, e) { "Failed to write fonts.conf" }
+        }
+    }
+    // FOX <--
 
     private fun copyFontsDirectory(mpvDir: UniFile) {
         // TODO: I think this is a bad hack.

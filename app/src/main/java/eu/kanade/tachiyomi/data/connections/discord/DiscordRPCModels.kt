@@ -11,11 +11,8 @@ import kotlinx.serialization.json.JsonElement
 // Constant for logging tag
 const val RICH_PRESENCE_TAG = "discord_rpc"
 
-// Constant for application id (Foxikku's Discord application)
-internal const val RICH_PRESENCE_APPLICATION_ID = "1587064592092369008"
-
-// Fallback: Anikku's Discord application id, kept in case the Foxikku app is unavailable
-internal const val ANIKKU_RICH_PRESENCE_APPLICATION_ID = "1424627741256585271"
+// Constant for application id (AniKku's Discord application; Foxikku uses its emoji assets)
+internal const val RICH_PRESENCE_APPLICATION_ID = "1424627741256585271"
 
 const val DOWNLOAD_BUTTON_URL = "https://anikku-app.github.io/download/"
 const val DISCORD_BUTTON_LABEL = "Discord"
@@ -184,14 +181,14 @@ enum class DiscordScreen(
     @StringRes val details: Int,
     val imageUrl: String,
 ) {
-    APP(R.string.app_name, R.string.discord_status_using, "logo"),
-    LIBRARY(R.string.label_library, R.string.discord_status_browsing, "logo"),
-    UPDATES(R.string.label_recent_updates, R.string.discord_status_scrolling, "logo"),
-    HISTORY(R.string.label_recent_manga, R.string.discord_status_scrolling, "logo"),
-    BROWSE(R.string.label_sources, R.string.discord_status_browsing, "logo"),
-    MORE(R.string.label_settings, R.string.discord_status_messing, "logo"),
-    WEBVIEW(R.string.action_web_view, R.string.discord_status_browsing, "logo"),
-    VIDEO(R.string.video_entry, R.string.watching, "logo"),
+    APP(R.string.app_name, R.string.discord_status_using, APP_IMAGE_URL),
+    LIBRARY(R.string.label_library, R.string.discord_status_browsing, LIBRARY_IMAGE_URL),
+    UPDATES(R.string.label_recent_updates, R.string.discord_status_scrolling, UPDATES_IMAGE_URL),
+    HISTORY(R.string.label_recent_manga, R.string.discord_status_scrolling, HISTORY_IMAGE_URL),
+    BROWSE(R.string.label_sources, R.string.discord_status_browsing, BROWSE_IMAGE_URL),
+    MORE(R.string.label_settings, R.string.discord_status_messing, MORE_IMAGE_URL),
+    WEBVIEW(R.string.action_web_view, R.string.discord_status_browsing, WEBVIEW_IMAGE_URL),
+    VIDEO(R.string.video_entry, R.string.watching, VIDEO_IMAGE_URL),
 }
 
 // Rich Presence image urls, taken from the Anikku Discord application
