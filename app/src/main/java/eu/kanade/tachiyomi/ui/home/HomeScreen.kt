@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,6 +39,8 @@ import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.util.Screen
 import eu.kanade.presentation.util.isTabletUi
+import eu.kanade.tachiyomi.data.connections.discord.DiscordRPCService
+import eu.kanade.tachiyomi.data.connections.discord.DiscordScreen
 import eu.kanade.tachiyomi.ui.browse.BrowseTab
 import eu.kanade.tachiyomi.ui.download.DownloadsTab
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
@@ -156,6 +159,21 @@ object HomeScreen : Screen() {
                     (tabNavigator.current != AnimeLibraryTab || defaultTab != moreTab),
                 onBack = goToStartScreen,
             )
+
+            // FOX --> Discord Rich Presence: send the tab that is on screen
+            val discordContext = LocalContext.current
+            LaunchedEffect(tabNavigator.current) {
+                val discordScreen = when (tabNavigator.current) {
+                    is AnimeLibraryTab, is MangaLibraryTab -> DiscordScreen.LIBRARY
+                    is UpdatesTab -> DiscordScreen.UPDATES
+                    is HistoriesTab -> DiscordScreen.HISTORY
+                    is BrowseTab -> DiscordScreen.BROWSE
+                    is MoreTab -> DiscordScreen.MORE
+                    else -> DiscordScreen.APP
+                }
+                DiscordRPCService.requestScreen(discordContext, discordScreen)
+            }
+            // FOX <--
 
             LaunchedEffect(Unit) {
                 launch {
