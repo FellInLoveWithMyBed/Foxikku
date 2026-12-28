@@ -194,5 +194,14 @@
     <string name="edit_info_description">Description</string>
     <string name="edit_info_tags">Tags</string>
     <string name="edit_info_reset">Reset to source</string>
+    <!-- Source categories (item 13), ported from Anikku. -->
+    <string name="source_categories_title">Source categories</string>
+    <string name="source_category_empty">No source categories</string>
+    <string name="source_category_invalid_name">Invalid category name</string>
+    <string name="source_category_set">Set category</string>
+    <string name="source_category_default">Default</string>
+    <string name="source_category_all">All</string>
+    <!-- Library lewd filter (item 12). -->
+    <string name="action_filter_lewd">Lewd</string>
     <!-- FOX <-->
 </resources>

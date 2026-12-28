@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.browse.manga.source
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.TravelExplore
 import androidx.compose.runtime.Composable
@@ -11,16 +12,19 @@ import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.presentation.browse.components.SourceCategoryDialog
 import eu.kanade.presentation.browse.manga.MangaSourceOptionsDialog
 import eu.kanade.presentation.browse.manga.MangaSourcesScreen
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.TabContent
 import eu.kanade.tachiyomi.ui.browse.manga.source.browse.BrowseMangaSourceScreen
 import eu.kanade.tachiyomi.ui.browse.manga.source.globalsearch.GlobalMangaSearchScreen
+import eu.kanade.tachiyomi.ui.category.sources.SourceCategoryScreen
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.action_edit_categories
 import tachiyomi.i18n.action_filter
 import tachiyomi.i18n.action_global_search
 import tachiyomi.i18n.aniyomi.AYMR
@@ -47,6 +51,13 @@ fun Screen.mangaSourcesTab(): TabContent {
                 icon = Icons.Outlined.FilterList,
                 onClick = { navigator.push(MangaSourcesFilterScreen()) },
             ),
+            // FOX --> source categories
+            AppBar.Action(
+                title = stringResource(MR.strings.action_edit_categories),
+                icon = Icons.Outlined.Edit,
+                onClick = { navigator.push(SourceCategoryScreen(isAnime = false)) },
+            ),
+            // FOX <--
         ),
         content = { contentPadding, snackbarHostState ->
             MangaSourcesScreen(
@@ -57,10 +68,25 @@ fun Screen.mangaSourcesTab(): TabContent {
                 },
                 onClickPin = screenModel::togglePin,
                 onLongClickItem = screenModel::showSourceDialog,
+                // FOX --> source categories
+                onSelectCategory = screenModel::selectCategory,
+                // FOX <--
             )
 
             state.dialog?.let { dialog ->
                 val source = dialog.source
+                // FOX --> source categories
+                if (dialog.showCategories) {
+                    SourceCategoryDialog(
+                        sourceName = source.visualName,
+                        currentCategory = source.category,
+                        categories = state.categories,
+                        onSelect = { screenModel.updateSourceCategory(source, it) },
+                        onDismissRequest = screenModel::closeDialog,
+                    )
+                    return@let
+                }
+                // FOX <--
                 MangaSourceOptionsDialog(
                     source = source,
                     onClickPin = {
@@ -75,6 +101,11 @@ fun Screen.mangaSourcesTab(): TabContent {
                         screenModel.toggleExcludeFromMangaDataSaver(source)
                         screenModel.closeDialog()
                     }.takeIf { state.dataSaverEnabled },
+                    // FOX --> source categories
+                    onClickSetCategories = {
+                        screenModel.showSourceCategoryDialog(source)
+                    }.takeIf { state.categories.isNotEmpty() },
+                    // FOX <--
                     onDismiss = screenModel::closeDialog,
                 )
             }

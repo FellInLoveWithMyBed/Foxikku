@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.browse.anime.components.BaseAnimeSourceItem
+import eu.kanade.presentation.browse.components.SourceCategoryTabs
 import eu.kanade.tachiyomi.ui.browse.anime.source.AnimeSourcesScreenModel
 import eu.kanade.tachiyomi.ui.browse.anime.source.browse.BrowseAnimeSourceScreenModel.Listing
 import eu.kanade.tachiyomi.util.system.LocaleHelper
@@ -30,6 +31,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.i18n.action_disable
 import tachiyomi.i18n.action_pin
 import tachiyomi.i18n.action_unpin
+import tachiyomi.i18n.categories
 import tachiyomi.i18n.latest
 import tachiyomi.i18n.source_empty_screen
 import tachiyomi.presentation.core.components.ScrollbarLazyColumn
@@ -50,6 +52,9 @@ fun AnimeSourcesScreen(
     onClickItem: (AnimeSource, Listing) -> Unit,
     onClickPin: (AnimeSource) -> Unit,
     onLongClickItem: (AnimeSource) -> Unit,
+    // FOX --> source categories
+    onSelectCategory: (String) -> Unit,
+    // FOX <--
 ) {
     when {
         state.isLoading -> LoadingScreen(Modifier.padding(contentPadding))
@@ -60,42 +65,56 @@ fun AnimeSourcesScreen(
         )
 
         else -> {
-            ScrollbarLazyColumn(
-                contentPadding = contentPadding + topSmallPaddingValues,
-            ) {
-                items(
-                    items = state.items,
-                    contentType = {
-                        when (it) {
-                            is AnimeSourceUiModel.Header -> "header"
-                            is AnimeSourceUiModel.Item -> "item"
-                        }
-                    },
-                    key = {
-                        when (it) {
-                            is AnimeSourceUiModel.Header -> it.hashCode()
-                            is AnimeSourceUiModel.Item -> "source-${it.source.key()}"
-                        }
-                    },
-                ) { model ->
-                    when (model) {
-                        is AnimeSourceUiModel.Header -> {
-                            AnimeSourceHeader(
+            // FOX --> source categories
+            Column(modifier = Modifier.padding(contentPadding)) {
+                if (state.categories.isNotEmpty()) {
+                    SourceCategoryTabs(
+                        categories = state.categories,
+                        selectedCategory = state.selectedCategory,
+                        categoryAllKey = AnimeSourcesScreenModel.CATEGORY_ALL,
+                        categoryDefaultKey = AnimeSourcesScreenModel.CATEGORY_DEFAULT,
+                        onSelectCategory = onSelectCategory,
+                    )
+                }
+                ScrollbarLazyColumn(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = topSmallPaddingValues,
+                ) {
+                    items(
+                        items = state.items,
+                        contentType = {
+                            when (it) {
+                                is AnimeSourceUiModel.Header -> "header"
+                                is AnimeSourceUiModel.Item -> "item"
+                            }
+                        },
+                        key = {
+                            when (it) {
+                                is AnimeSourceUiModel.Header -> it.hashCode()
+                                is AnimeSourceUiModel.Item -> "source-${it.source.key()}"
+                            }
+                        },
+                    ) { model ->
+                        when (model) {
+                            is AnimeSourceUiModel.Header -> {
+                                AnimeSourceHeader(
+                                    modifier = Modifier.animateItem(),
+                                    language = model.language,
+                                )
+                            }
+
+                            is AnimeSourceUiModel.Item -> AnimeSourceItem(
                                 modifier = Modifier.animateItem(),
-                                language = model.language,
+                                source = model.source,
+                                onClickItem = onClickItem,
+                                onLongClickItem = onLongClickItem,
+                                onClickPin = onClickPin,
                             )
                         }
-
-                        is AnimeSourceUiModel.Item -> AnimeSourceItem(
-                            modifier = Modifier.animateItem(),
-                            source = model.source,
-                            onClickItem = onClickItem,
-                            onLongClickItem = onLongClickItem,
-                            onClickPin = onClickPin,
-                        )
                     }
                 }
             }
+            // FOX <--
         }
     }
 }
@@ -177,6 +196,9 @@ fun AnimeSourceOptionsDialog(
     source: AnimeSource,
     onClickPin: () -> Unit,
     onClickDisable: () -> Unit,
+    // FOX --> source categories
+    onClickSetCategories: (() -> Unit)? = null,
+    // FOX <--
     onDismiss: () -> Unit,
 ) {
     AlertDialog(
@@ -202,6 +224,17 @@ fun AnimeSourceOptionsDialog(
                             .padding(vertical = 16.dp),
                     )
                 }
+                // FOX --> source categories
+                if (onClickSetCategories != null) {
+                    Text(
+                        text = stringResource(MR.strings.categories),
+                        modifier = Modifier
+                            .clickable(onClick = onClickSetCategories)
+                            .fillMaxWidth()
+                            .padding(vertical = 16.dp),
+                    )
+                }
+                // FOX <--
             }
         },
         onDismissRequest = onDismiss,
