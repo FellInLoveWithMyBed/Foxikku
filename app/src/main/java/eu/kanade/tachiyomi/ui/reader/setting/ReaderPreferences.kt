@@ -115,10 +115,12 @@ class ReaderPreferences(
 
     // endregion
 
-    // FOX --> Autoscroll, ported from Komikku (SY reader extras).
+    // FOX --> Autoscroll (SY reader extras) and instant retry (Komikku v1.14.3).
     fun autoscrollInterval() = preferenceStore.getFloat("eh_util_autoscroll_interval", 3f)
 
     fun smoothAutoScroll() = preferenceStore.getBoolean("smooth_auto_scroll", true)
+
+    fun readerInstantRetry() = preferenceStore.getBoolean("eh_reader_instant_retry", true)
     // FOX <--
 
     // region Split two page spread

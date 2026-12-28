@@ -9,6 +9,7 @@ import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.ui.reader.model.ReaderChapter
 import eu.kanade.tachiyomi.ui.reader.model.ReaderPage
+import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -18,10 +19,13 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.withIOContext
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.PriorityBlockingQueue
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.min
@@ -33,6 +37,9 @@ internal class HttpPageLoader(
     private val chapter: ReaderChapter,
     private val source: HttpSource,
     private val chapterCache: ChapterCache = Injekt.get(),
+    // FOX --> instant retry for a failed page (Komikku v1.14.3)
+    private val readerPreferences: ReaderPreferences = Injekt.get(),
+    // FOX <--
     // SY -->
     private val sourcePreferences: SourcePreferences = Injekt.get(),
     // SY <--
@@ -46,6 +53,11 @@ internal class HttpPageLoader(
     private val queue = PriorityBlockingQueue<PriorityPage>()
 
     private val preloadSize = 4
+
+    // FOX --> retry downloads the image again (Komikku v1.14.3). One lock per page, so a retry outside
+    // the queue and a queue entry for the same page never load it twice at once.
+    private val pageLocks = ConcurrentHashMap<Int, Mutex>()
+    // FOX <--
 
     // SY -->
     private val dataSaver = DataSaver(source, sourcePreferences)
@@ -62,8 +74,14 @@ internal class HttpPageLoader(
                 }
             }
                 // FOX --> retry downloads the image again (Komikku v1.14.3)
-                .filter { it.page.status == Page.State.QUEUE }
-                .collect { internalLoadPage(it.page, force = it.priority == PriorityPage.RETRY) }
+                .filter { it.page.status == Page.State.QUEUE || it.priority == PriorityPage.RETRY }
+                .collect {
+                    loadPageExclusively(
+                        page = it.page,
+                        force = it.priority == PriorityPage.RETRY,
+                        onlyIfQueued = it.priority != PriorityPage.RETRY,
+                    )
+                }
             // FOX <--
         }
     }
@@ -136,7 +154,16 @@ internal class HttpPageLoader(
         if (page.status == Page.State.ERROR || page.status == Page.State.READY) {
             page.status = Page.State.QUEUE
         }
-        queue.offer(PriorityPage(page, PriorityPage.RETRY))
+        // FOX --> instant retry (Komikku v1.14.3): load the page now, not after the pages ahead in the queue.
+        if (readerPreferences.readerInstantRetry().get()) {
+            // Leave the queue at once, so no second queue entry for the page can slip in while it loads.
+            if (page.status == Page.State.QUEUE) {
+                page.status = Page.State.LOAD_PAGE
+            }
+            scope.launchIO { loadPageExclusively(page, force = true, onlyIfQueued = false) }
+        } else {
+            queue.offer(PriorityPage(page, PriorityPage.RETRY))
+        }
         // FOX <--
     }
 
@@ -184,6 +211,16 @@ internal class HttpPageLoader(
                 }
             }
     }
+
+    // FOX --> retry downloads the image again and instant retry (Komikku v1.14.3)
+    private suspend fun loadPageExclusively(page: ReaderPage, force: Boolean, onlyIfQueued: Boolean) {
+        pageLocks.computeIfAbsent(page.index) { Mutex() }.withLock {
+            if (!onlyIfQueued || page.status == Page.State.QUEUE) {
+                internalLoadPage(page, force)
+            }
+        }
+    }
+    // FOX <--
 
     /**
      * Loads the page, retrieving the image URL and downloading the image if necessary.

@@ -21,6 +21,9 @@ import tachiyomi.i18n.black_background
 import tachiyomi.i18n.double_tap_anim_speed_0
 import tachiyomi.i18n.double_tap_anim_speed_fast
 import tachiyomi.i18n.double_tap_anim_speed_normal
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.reader_pref_instant_retry
+import tachiyomi.i18n.fox.reader_pref_instant_retry_summary
 import tachiyomi.i18n.gray_background
 import tachiyomi.i18n.pager_viewer
 import tachiyomi.i18n.pref_always_show_chapter_transition
@@ -269,6 +272,13 @@ object SettingsReaderScreen : SearchableSettings {
                     preference = readerPreferences.preserveReadingPosition(),
                     title = stringResource(AYMR.strings.pref_preserve_reading_position),
                 ),
+                // FOX --> instant retry for a failed page (Komikku v1.14.3)
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = readerPreferences.readerInstantRetry(),
+                    title = stringResource(FXMR.strings.reader_pref_instant_retry),
+                    subtitle = stringResource(FXMR.strings.reader_pref_instant_retry_summary),
+                ),
+                // FOX <--
             ),
         )
     }
