@@ -2,9 +2,10 @@ package eu.kanade.tachiyomi.ui.browse.manga.source.browse
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -31,8 +32,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -258,17 +259,28 @@ data class BrowseMangaSourceScreen(
                             }
                             // FOX --> saved searches, ported from Anikku
                             state.savedSearches.forEach { savedSearch ->
-                                FilterChip(
-                                    selected = state.listing is Listing.Search &&
-                                        (state.listing as Listing.Search).savedSearchId == savedSearch.id,
-                                    onClick = { screenModel.onSavedSearch(savedSearch) { _ -> } },
-                                    modifier = Modifier.pointerInput(savedSearch.id) {
-                                        detectTapGestures(
-                                            onLongPress = { screenModel.onSavedSearchPress(savedSearch) },
-                                        )
-                                    },
-                                    label = { Text(text = savedSearch.name) },
-                                )
+                                val onClickSavedSearch = { screenModel.onSavedSearch(savedSearch) { _ -> } }
+                                Box {
+                                    FilterChip(
+                                        selected = state.listing is Listing.Search &&
+                                            (state.listing as Listing.Search).savedSearchId == savedSearch.id,
+                                        onClick = onClickSavedSearch,
+                                        label = { Text(text = savedSearch.name) },
+                                    )
+                                    // FOX --> the chip's own clickable eats the press before a long-press
+                                    // detector on the chip starts, so a clear box over the chip takes both
+                                    // the tap and the long press (delete dialog)
+                                    Box(
+                                        modifier = Modifier
+                                            .matchParentSize()
+                                            .clip(FilterChipDefaults.shape)
+                                            .combinedClickable(
+                                                onClick = onClickSavedSearch,
+                                                onLongClick = { screenModel.onSavedSearchPress(savedSearch) },
+                                            ),
+                                    )
+                                    // FOX <--
+                                }
                             }
                             // FOX <--
                         }
