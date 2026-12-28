@@ -19,8 +19,11 @@ import tachiyomi.i18n.action_add
 import tachiyomi.i18n.action_cancel
 import tachiyomi.i18n.action_ok
 import tachiyomi.i18n.action_remove
+import tachiyomi.i18n.action_search
 import tachiyomi.i18n.are_you_sure
 import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.save_search_invalid
+import tachiyomi.i18n.fox.saved_searches
 import tachiyomi.i18n.remove_manga
 import tachiyomi.presentation.core.i18n.stringResource
 
@@ -69,7 +72,7 @@ fun SavedSearchCreateDialog(
     val context = androidx.compose.ui.platform.LocalContext.current
     AlertDialog(
         onDismissRequest = onDismissRequest,
-        title = { Text(text = stringResource(MR.strings.action_add)) },
+        title = { Text(text = stringResource(FXMR.strings.saved_searches)) },
         text = {
             OutlinedTextField(
                 value = textFieldValue,
@@ -77,7 +80,7 @@ fun SavedSearchCreateDialog(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 placeholder = {
-                    Text(text = stringResource(MR.strings.action_add))
+                    Text(text = stringResource(MR.strings.action_search))
                 },
             )
         },
@@ -89,7 +92,7 @@ fun SavedSearchCreateDialog(
                         saveSearch(searchName)
                         onDismissRequest()
                     } else {
-                        context.toast("Invalid name")
+                        context.toast(FXMR.strings.save_search_invalid)
                     }
                 },
             ) {
@@ -112,7 +115,7 @@ fun SavedSearchDeleteDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismissRequest,
-        title = { Text(text = stringResource(MR.strings.action_add)) },
+        title = { Text(text = stringResource(FXMR.strings.saved_searches)) },
         text = { Text(text = name) },
         confirmButton = {
             TextButton(onClick = {
