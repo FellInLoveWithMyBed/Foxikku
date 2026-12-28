@@ -39,13 +39,22 @@ class BrowseRecommendsScreenModel(
 
     init {
         screenModelScope.launch {
-            val manga = getManga.await(mangaId) ?: return@launch
-            val recSource = RecommendationPagingSource.createSources(
-                manga,
-                RecommendationSource(sourceId),
-            ).firstOrNull {
-                it::class.qualifiedName == recommendationSourceName
-            } ?: return@launch
+            // FOX --> do not return with recSource == null: the screen would spin forever. Mark it
+            // as not found and show a message instead
+            val manga = getManga.await(mangaId)
+            val recSource = manga?.let { m ->
+                RecommendationPagingSource.createSources(
+                    m,
+                    RecommendationSource(sourceId),
+                ).firstOrNull {
+                    it::class.qualifiedName == recommendationSourceName
+                }
+            }
+            if (recSource == null) {
+                mutableState.update { it.copy(notFound = true) }
+                return@launch
+            }
+            // FOX <--
 
             mutableState.update { it.copy(recSource = recSource) }
 
@@ -70,6 +79,9 @@ class BrowseRecommendsScreenModel(
 
     data class State(
         val recSource: RecommendationPagingSource? = null,
+        // FOX --> the manga or the recommendation source is gone
+        val notFound: Boolean = false,
+        // FOX <--
     )
 }
 // FOX <--
