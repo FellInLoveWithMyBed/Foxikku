@@ -179,5 +179,7 @@
     <string name="webdav_folder">Folder name</string>
     <string name="sync_complete">Sync complete</string>
     <string name="sync_error">Sync error</string>
+    <string name="watching">Watching</string>
+    <string name="video_entry">Video</string>
     <!-- FOX <-->
 </resources>
