@@ -559,10 +559,13 @@ class ReaderViewModel @JvmOverloads constructor(
     }
 
     private suspend fun updateChapterProgressOnComplete(readerChapter: ReaderChapter) {
+        // FOX --> sync on chapter seen once, only when the chapter was not read before. The reader
+        // marks the chapter read directly, not through SetReadStatus, so the trigger is here too
+        val wasRead = readerChapter.chapter.read
         readerChapter.chapter.read = true
-        // FOX --> sync on chapter seen. The reader marks the chapter read directly, not through
-        // SetReadStatus, so the trigger is called here too
-        SyncTriggers.onChapterSeen(Injekt.get<Application>())
+        if (!wasRead) {
+            SyncTriggers.onChapterSeen(Injekt.get<Application>())
+        }
         // FOX <--
         updateTrackChapterRead(readerChapter)
         deleteChapterIfNeeded(readerChapter)
