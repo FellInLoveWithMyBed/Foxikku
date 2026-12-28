@@ -62,15 +62,18 @@ class FeedSavedSearchRepositoryImpl(
                     currentFeed.global == feedSavedSearch.global
             }?.id
 
+            // FOX--> insert in the one open transaction, same reason as the saved_search insert:
+            // a nested transaction notified the feed listeners before the real commit.
             existedFeedId
-                ?: handler.awaitOneExecutable(true) {
+                ?: run {
                     feed_saved_searchQueries.insert(
                         feedSavedSearch.source,
                         feedSavedSearch.savedSearch,
                         feedSavedSearch.global,
                     )
-                    feed_saved_searchQueries.selectLastInsertedRowId()
+                    feed_saved_searchQueries.selectLastInsertedRowId().executeAsOne()
                 }
+            // FOX<--
         }
     }
 

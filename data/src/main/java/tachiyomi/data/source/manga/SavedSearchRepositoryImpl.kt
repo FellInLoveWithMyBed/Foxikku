@@ -38,16 +38,20 @@ class SavedSearchRepositoryImpl(
                     currentSavedSearch.filtersJson == savedSearch.filtersJson
             }?.id
 
+            // FOX--> insert in the one open transaction. A nested transaction told the
+            // saved_search listeners about the row before the real commit, so the chip flow
+            // read the old list on another connection and never refreshed.
             existedSavedSearchId
-                ?: handler.awaitOneExecutable(true) {
+                ?: run {
                     saved_searchQueries.insert(
                         savedSearch.source,
                         savedSearch.name,
                         savedSearch.query,
                         savedSearch.filtersJson,
                     )
-                    saved_searchQueries.selectLastInsertedRowId()
+                    saved_searchQueries.selectLastInsertedRowId().executeAsOne()
                 }
+            // FOX<--
         }
     }
 

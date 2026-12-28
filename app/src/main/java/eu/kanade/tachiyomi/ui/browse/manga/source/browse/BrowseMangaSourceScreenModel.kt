@@ -394,6 +394,9 @@ class BrowseMangaSourceScreenModel(
                     filtersJson = null,
                 ),
             )
+            // FOX --> read the list again so the new chip shows even if the flow misses the change
+            reloadSavedSearches(source.id)
+            // FOX <--
         }
     }
 
@@ -423,8 +426,18 @@ class BrowseMangaSourceScreenModel(
     fun deleteSearch(savedSearchId: Long) {
         screenModelScope.launchNonCancellable {
             deleteSavedSearchById.await(savedSearchId)
+            // FOX --> drop the deleted chip right away, same reason as above
+            reloadSavedSearches(source.id)
+            // FOX <--
         }
     }
+
+    // FOX --> saved searches, one-shot read of the list for this source
+    private suspend fun reloadSavedSearches(sourceId: Long) {
+        val searches = getSavedSearchBySourceId.await(sourceId)
+        mutableState.update { it.copy(savedSearches = searches.toImmutableList()) }
+    }
+    // FOX <--
     // FOX <--
 
     fun setDialog(dialog: Dialog?) {
