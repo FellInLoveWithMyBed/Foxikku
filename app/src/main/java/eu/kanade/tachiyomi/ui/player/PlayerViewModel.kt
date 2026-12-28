@@ -480,11 +480,18 @@ class PlayerViewModel @JvmOverloads constructor(
         (preferredSubtitle ?: subtitleTracks.value.firstOrNull())?.let {
             activity.player.sid = it.id
             activity.player.secondarySid = -1
+            // FOX --> mpv sends no sid change when the track is already the current one, so
+            // the sheet would show nothing as selected. Set the state here as well, like Anikku v0.2.1
+            updateSubtitle(it.id, -1)
+            // FOX <--
         }
 
         val preferredAudio = trackSelect.getPreferredTrackIndex(audioTracks.value, subtitle = false)
         (preferredAudio ?: audioTracks.value.getOrNull(1))?.let {
             activity.player.aid = it.id
+            // FOX --> same as above for the audio track (external audio tracks included)
+            updateAudio(it.id)
+            // FOX <--
         }
 
         isLoadingTracks.update { _ -> true }
@@ -545,6 +552,9 @@ class PlayerViewModel @JvmOverloads constructor(
 
     fun selectAudio(id: Int) {
         activity.player.aid = id
+        // FOX --> show the tapped track as selected even when aid already has this value
+        updateAudio(id)
+        // FOX <--
     }
 
     fun updateAudio(id: Int) {
