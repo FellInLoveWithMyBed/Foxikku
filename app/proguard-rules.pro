@@ -1,5 +1,14 @@
 -dontobfuscate
 
+# FOX --> Injekt reified Injekt.get<T>()/getOrNull<T>() copy a FullTypeReference<T> subclass
+# into every call site. R8 merged those subclasses into their caller (for example
+# exh.util.LewdMangaCheckerKt$isLewd$$inlined$get$1 into isLewd) and the generic type was
+# lost, so release builds threw IllegalArgumentException: TypeReference constructed
+# without actual type information. Keep the signature and every type-reference subclass.
+-keepattributes Signature,InnerClasses,EnclosingMethod
+-keep class * extends uy.kohesive.injekt.api.FullTypeReference { <init>(); }
+# FOX <--
+
 # FOX --> okhttp-zstd finds its JNI bridge class at runtime from libzstd-kmp.so.
 # R8 strips that class without this rule and the app aborts on any zstd response.
 -keep class com.squareup.zstd.** { *; }
