@@ -61,10 +61,14 @@ import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.source.anime.interactor.GetAnimeIncognitoState
 import eu.kanade.domain.source.manga.interactor.GetMangaIncognitoState
+import eu.kanade.domain.sync.SyncPreferences
 import eu.kanade.presentation.components.AppStateBanners
 import eu.kanade.presentation.components.DownloadedOnlyBannerBackgroundColor
 import eu.kanade.presentation.components.IncognitoModeBannerBackgroundColor
 import eu.kanade.presentation.components.IndexingBannerBackgroundColor
+import eu.kanade.presentation.components.RestoringBannerBackgroundColor
+import eu.kanade.presentation.components.SyncingBannerBackgroundColor
+import eu.kanade.presentation.components.UpdatingBannerBackgroundColor
 import eu.kanade.presentation.more.settings.screen.browse.AnimeExtensionStoresScreen
 import eu.kanade.presentation.more.settings.screen.browse.MangaExtensionReposScreen
 import eu.kanade.presentation.more.settings.screen.data.RestoreBackupScreen
@@ -74,6 +78,8 @@ import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.animesource.model.Hoster
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.core.common.Constants
+import eu.kanade.tachiyomi.data.BackupRestoreStatus
+import eu.kanade.tachiyomi.data.SyncStatus
 import eu.kanade.tachiyomi.data.cache.ChapterCache
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
@@ -122,6 +128,7 @@ import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.backup.service.BackupPreferences
 import tachiyomi.domain.entries.anime.interactor.GetAnime
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.release.interactor.GetApplicationRelease
@@ -143,6 +150,11 @@ class MainActivity : BaseActivity() {
 
     private val libraryPreferences: LibraryPreferences by injectLazy()
     private val preferences: BasePreferences by injectLazy()
+
+    // FOX --> in-app progress banner, ported from Anikku
+    private val backupPreferences: BackupPreferences by injectLazy()
+    private val syncPreferences: SyncPreferences by injectLazy()
+    // FOX <--
 
     private val animeDownloadCache: AnimeDownloadCache by injectLazy()
     private val downloadCache: MangaDownloadCache by injectLazy()
@@ -184,15 +196,34 @@ class MainActivity : BaseActivity() {
             val downloadOnly by preferences.downloadedOnly().collectAsState()
             val indexing by downloadCache.isInitializing.collectAsState()
             val indexingAnime by animeDownloadCache.isInitializing.collectAsState()
-            // FOX --> in-app library update progress, ported from Komikku
+            // FOX --> in-app progress banner, ported from Anikku/Komikku
             val libraryUpdateProgress by LibraryUpdateStatus.progress.collectAsState()
+            val restoringProgress by BackupRestoreStatus.progress.collectAsState()
+            val syncingProgress by SyncStatus.progress.collectAsState()
+            val restoringProgressBanner by backupPreferences.showRestoringProgressBanner().collectAsState()
+            val syncingProgressBanner by syncPreferences.showSyncingProgressBanner().collectAsState()
+            val updatingProgressBanner by libraryPreferences.showUpdatingProgressBanner().collectAsState()
+            val restoring = restoringProgress != null && restoringProgressBanner
+            val syncing = syncingProgress != null && syncingProgressBanner
+            val updating = libraryUpdateProgress != null && updatingProgressBanner
             // FOX <--
 
             val isSystemInDarkTheme = isSystemInDarkTheme()
             val statusBarBackgroundColor = when {
+                // FOX --> in-app progress banner, ported from Anikku
+                updating -> UpdatingBannerBackgroundColor
+
+                syncing -> SyncingBannerBackgroundColor
+
+                restoring -> RestoringBannerBackgroundColor
+
+                // FOX <--
                 indexing || indexingAnime -> IndexingBannerBackgroundColor
+
                 downloadOnly -> DownloadedOnlyBannerBackgroundColor
+
                 incognito || incognitoAnime -> IncognitoModeBannerBackgroundColor
+
                 else -> MaterialTheme.colorScheme.surface
             }
             LaunchedEffect(isSystemInDarkTheme, statusBarBackgroundColor) {
@@ -243,9 +274,13 @@ class MainActivity : BaseActivity() {
                             downloadedOnlyMode = downloadOnly,
                             incognitoMode = incognito || incognitoAnime,
                             indexing = indexing || indexingAnime,
-                            // FOX --> in-app library update progress, ported from Komikku
-                            updating = libraryUpdateProgress != null,
-                            progress = libraryUpdateProgress,
+                            // FOX --> in-app progress banner, ported from Anikku/Komikku
+                            restoring = restoring,
+                            syncing = syncing,
+                            updating = updating,
+                            progress = libraryUpdateProgress.takeIf { updating }
+                                ?: syncingProgress.takeIf { syncing }
+                                ?: restoringProgress.takeIf { restoring },
                             // FOX <--
                             modifier = Modifier.windowInsetsPadding(scaffoldInsets),
                         )

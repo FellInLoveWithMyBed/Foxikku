@@ -35,6 +35,8 @@ import tachiyomi.i18n.MR
 import tachiyomi.i18n.download_notifier_cache_renewal
 import tachiyomi.i18n.label_downloaded_only
 import tachiyomi.i18n.pref_incognito_mode
+import tachiyomi.i18n.restoring_backup
+import tachiyomi.i18n.syncing_library
 import tachiyomi.i18n.updating_library
 import tachiyomi.presentation.core.i18n.stringResource
 import kotlin.math.roundToInt
@@ -46,6 +48,15 @@ val IncognitoModeBannerBackgroundColor
 val IndexingBannerBackgroundColor
     @Composable get() = MaterialTheme.colorScheme.secondary
 
+// FOX --> in-app progress banner, ported from Anikku
+val RestoringBannerBackgroundColor
+    @Composable get() = MaterialTheme.colorScheme.error
+val SyncingBannerBackgroundColor
+    @Composable get() = MaterialTheme.colorScheme.secondary
+val UpdatingBannerBackgroundColor
+    @Composable get() = MaterialTheme.colorScheme.tertiary
+
+// FOX <--
 @Composable
 fun WarningBanner(
     textRes: StringResource,
@@ -68,7 +79,9 @@ fun AppStateBanners(
     downloadedOnlyMode: Boolean,
     incognitoMode: Boolean,
     indexing: Boolean,
-    // FOX --> in-app library update progress, ported from Komikku
+    // FOX --> in-app progress banner, ported from Anikku/Komikku
+    restoring: Boolean = false,
+    syncing: Boolean = false,
     updating: Boolean = false,
     progress: Float? = null,
     // FOX <--
@@ -80,19 +93,20 @@ fun AppStateBanners(
     SubcomposeLayout(modifier = modifier) { constraints ->
         val indexingPlaceable = subcompose(0) {
             AnimatedVisibility(
-                // FOX --> the same banner also shows the library update progress
-                visible = indexing || updating,
+                // FOX --> in-app progress banner, ported from Anikku/Komikku
+                visible = indexing || restoring || syncing || updating,
                 // FOX <--
                 enter = expandVertically(),
                 exit = shrinkVertically(),
             ) {
                 IndexingDownloadBanner(
                     modifier = Modifier.windowInsetsPadding(mainInsets),
-                    // FOX --> in-app library update progress, ported from Komikku
-                    text = if (updating) {
-                        stringResource(MR.strings.updating_library) + progressSuffix(progress)
-                    } else {
-                        stringResource(MR.strings.download_notifier_cache_renewal)
+                    // FOX --> in-app progress banner, ported from Anikku/Komikku
+                    text = when {
+                        updating -> stringResource(MR.strings.updating_library) + progressSuffix(progress)
+                        syncing -> stringResource(MR.strings.syncing_library) + progressSuffix(progress)
+                        restoring -> stringResource(MR.strings.restoring_backup) + progressSuffix(progress)
+                        else -> stringResource(MR.strings.download_notifier_cache_renewal)
                     },
                     // FOX <--
                 )

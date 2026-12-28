@@ -15,4 +15,11 @@ class BackupPreferences(
         "backup_flags",
         setOf(FLAG_CATEGORIES, FLAG_CHAPTERS, FLAG_HISTORY, FLAG_TRACK),
     )
+
+    // FOX --> in-app progress banner, ported from Anikku
+    fun showRestoringProgressBanner() = preferenceStore.getBoolean(
+        Preference.appStateKey("pref_show_restoring_progress_banner_key"),
+        true,
+    )
+    // FOX <--
 }

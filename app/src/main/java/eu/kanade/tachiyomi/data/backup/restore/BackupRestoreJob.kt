@@ -11,6 +11,7 @@ import androidx.work.ForegroundInfo
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import eu.kanade.tachiyomi.data.BackupRestoreStatus
 import eu.kanade.tachiyomi.data.backup.BackupNotifier
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.util.system.cancelNotification
@@ -36,6 +37,10 @@ class BackupRestoreJob(private val context: Context, workerParams: WorkerParamet
             return Result.failure()
         }
 
+        // FOX --> in-app progress banner
+        BackupRestoreStatus.start()
+        // FOX <--
+
         val isSync = inputData.getBoolean(SYNC_KEY, false)
 
         try {
@@ -58,6 +63,9 @@ class BackupRestoreJob(private val context: Context, workerParams: WorkerParamet
             }
         } finally {
             context.cancelNotification(Notifications.ID_RESTORE_PROGRESS)
+            // FOX --> in-app progress banner
+            BackupRestoreStatus.stop()
+            // FOX <--
         }
     }
 
@@ -98,6 +106,9 @@ class BackupRestoreJob(private val context: Context, workerParams: WorkerParamet
 
         fun stop(context: Context) {
             context.workManager.cancelUniqueWork(TAG)
+            // FOX --> in-app progress banner
+            BackupRestoreStatus.stop()
+            // FOX <--
         }
     }
 }

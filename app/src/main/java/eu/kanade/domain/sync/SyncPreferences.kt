@@ -22,6 +22,13 @@ class SyncPreferences(
     fun syncInterval() = preferenceStore.getInt("sync_interval", 0)
     fun syncService() = preferenceStore.getInt("sync_service", 0)
 
+    // FOX --> in-app progress banner, ported from Anikku
+    fun showSyncingProgressBanner() = preferenceStore.getBoolean(
+        Preference.appStateKey("pref_show_syncing_progress_banner_key"),
+        true,
+    )
+    // FOX <--
+
     fun webDavUrl() = preferenceStore.getString("connection_webdav_url", "")
     fun webDavUsername() = preferenceStore.getString("connection_webdav_username", "")
     fun webDavPassword() = preferenceStore.getString(Preference.privateKey(WEBDAV_PASSWORD), "")
