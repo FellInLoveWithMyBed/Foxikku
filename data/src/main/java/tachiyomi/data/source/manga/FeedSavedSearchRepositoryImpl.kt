@@ -1,12 +1,12 @@
 package tachiyomi.data.source.manga
 
 import kotlinx.coroutines.flow.Flow
+import tachiyomi.data.Database
 import tachiyomi.data.handlers.manga.MangaDatabaseHandler
 import tachiyomi.domain.source.manga.model.FeedSavedSearch
 import tachiyomi.domain.source.manga.model.FeedSavedSearchUpdate
 import tachiyomi.domain.source.manga.model.SavedSearch
 import tachiyomi.domain.source.manga.repository.FeedSavedSearchRepository
-import tachiyomi.data.Database
 
 // FOX --> ported from Anikku data source/FeedSavedSearchRepositoryImpl.kt
 class FeedSavedSearchRepositoryImpl(

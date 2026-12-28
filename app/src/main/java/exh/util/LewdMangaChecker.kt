@@ -8,14 +8,15 @@ import tachiyomi.domain.source.manga.service.MangaSourceManager
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
-private val eHentaiSourceIds = setOf(
+// Public so the library clean titles action can limit itself to these sources, like Komikku.
+val eHentaiSourceIds = setOf(
     1713178126840476467L, // E-Hentai
     6225928719850211219L, // ExHentai
     6901L, // old E-Hentai
     6902L, // old ExHentai
 )
 
-private val nHentaiSourceIds = setOf(
+val nHentaiSourceIds = setOf(
     7309872737163460316L, // NHentai
     6907L, // old NHentai
 )
@@ -31,6 +32,14 @@ private val otherLewdSourceIds = setOf(
 
 // Komikku also hides the old lewd source series:
 private val oldLewdSourceRange = 6905L..6913L
+
+// Komikku's isEhBasedManga() needs its embedded source. Foxikku has no embedded source, so the
+// check is the extension ids above plus the extension name.
+fun Manga.isEhBasedManga(): Boolean {
+    if (source in eHentaiSourceIds) return true
+    val sourceName = Injekt.get<MangaSourceManager>().get(source)?.name ?: return false
+    return sourceName.contains("e-hentai", true) || sourceName.contains("exhentai", true)
+}
 
 fun Manga.isLewd(): Boolean {
     val sourceName = Injekt.get<MangaSourceManager>().get(source)?.name

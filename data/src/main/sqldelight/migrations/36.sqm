@@ -1,0 +1,6 @@
+-- FOX --> an empty signing key fingerprint is not a real key, so give each such row its own
+-- placeholder instead. The column is UNIQUE, so a stored '' blocks the first real key that arrives.
+UPDATE extension_repos
+SET signing_key_fingerprint = 'NOFINGERPRINT-' || base_url
+WHERE signing_key_fingerprint = '';
+-- FOX <--

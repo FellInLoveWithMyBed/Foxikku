@@ -28,6 +28,10 @@ insert:
 INSERT INTO extension_repos(base_url, name, short_name, website, signing_key_fingerprint)
 VALUES (:base_url, :name, :short_name, :website, :fingerprint);
 
+-- FOX --> the fingerprint has a UNIQUE constraint and the conflict target below is base_url, so a
+-- plain "signing_key_fingerprint = :fingerprint" aborts with SQLITE_CONSTRAINT_UNIQUE (2067) when
+-- another repo already holds that key. Keep the stored key in that case, and keep it when the new
+-- key is empty. The old "WHERE base_url = base_url" was always true and guarded nothing.
 upsert:
 INSERT INTO extension_repos(base_url, name, short_name, website, signing_key_fingerprint)
 VALUES (:base_url, :name, :short_name, :website, :fingerprint)
@@ -36,9 +40,18 @@ DO UPDATE
 SET
     name = :name,
     short_name = :short_name,
-    website =: website,
-    signing_key_fingerprint = :fingerprint
-WHERE base_url = base_url;
+    website = :website,
+    signing_key_fingerprint = CASE
+        WHEN :fingerprint = '' THEN extension_repos.signing_key_fingerprint
+        WHEN EXISTS (
+            SELECT 1
+            FROM extension_repos
+            WHERE signing_key_fingerprint = :fingerprint
+              AND base_url <> :base_url
+        ) THEN extension_repos.signing_key_fingerprint
+        ELSE :fingerprint
+    END;
+-- FOX <--
 
 replace:
 INSERT INTO extension_repos(base_url, name, short_name, website, signing_key_fingerprint)
@@ -49,7 +62,7 @@ SET
     base_url = :base_url,
     name = :name,
     short_name = :short_name,
-    website =: website
+    website = :website
 WHERE signing_key_fingerprint = signing_key_fingerprint;
 
 delete:

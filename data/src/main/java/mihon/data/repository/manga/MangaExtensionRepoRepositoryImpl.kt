@@ -41,7 +41,17 @@ class MangaExtensionRepoRepositoryImpl(
         signingKeyFingerprint: String,
     ) {
         try {
-            handler.await { extension_reposQueries.insert(baseUrl, name, shortName, website, signingKeyFingerprint) }
+            handler.await {
+                extension_reposQueries.insert(
+                    baseUrl,
+                    name,
+                    shortName,
+                    website,
+                    // FOX --> an empty key is not a key
+                    resolveFingerprint(baseUrl, signingKeyFingerprint),
+                    // FOX <--
+                )
+            }
         } catch (ex: SQLiteException) {
             throw SaveExtensionRepoException(ex)
         }
@@ -55,7 +65,17 @@ class MangaExtensionRepoRepositoryImpl(
         signingKeyFingerprint: String,
     ) {
         try {
-            handler.await { extension_reposQueries.upsert(baseUrl, name, shortName, website, signingKeyFingerprint) }
+            handler.await {
+                extension_reposQueries.upsert(
+                    baseUrl,
+                    name,
+                    shortName,
+                    website,
+                    // FOX --> an empty key is not a key, and the upsert ignores a key another repo holds
+                    resolveFingerprint(baseUrl, signingKeyFingerprint),
+                    // FOX <--
+                )
+            }
         } catch (ex: SQLiteException) {
             throw SaveExtensionRepoException(ex)
         }
@@ -68,7 +88,9 @@ class MangaExtensionRepoRepositoryImpl(
                 newRepo.name,
                 newRepo.shortName,
                 newRepo.website,
-                newRepo.signingKeyFingerprint,
+                // FOX --> an empty key is not a key
+                resolveFingerprint(newRepo.baseUrl, newRepo.signingKeyFingerprint),
+                // FOX <--
             )
         }
     }
@@ -76,6 +98,14 @@ class MangaExtensionRepoRepositoryImpl(
     override suspend fun deleteRepo(baseUrl: String) {
         return handler.await { extension_reposQueries.delete(baseUrl) }
     }
+
+    // FOX --> an empty or unknown key must not be shared: give each repo its own placeholder.
+    // A placeholder keeps the "NOFINGERPRINT" prefix that UpdateMangaExtensionRepo looks for,
+    // so the real key is filled in when repo.json or index.pb provides one.
+    private fun resolveFingerprint(baseUrl: String, fingerprint: String): String {
+        return fingerprint.ifBlank { "NOFINGERPRINT-$baseUrl" }
+    }
+    // FOX <--
 
     private fun mapExtensionRepo(
         baseUrl: String,
