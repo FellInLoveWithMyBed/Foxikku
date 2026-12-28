@@ -6,7 +6,9 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class SimklSyncWatched(
     val result: Boolean?,
-    @SerialName("last_watched")
-    val lastWatched: String?,
+    // FOX --> Simkl last watched time fix (Anikku v0.2.1)
+    @SerialName("last_watched_at")
+    val lastWatchedAt: String?,
+    // FOX <--
     val list: String?,
 )
