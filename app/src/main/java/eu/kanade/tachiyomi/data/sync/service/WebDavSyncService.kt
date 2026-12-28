@@ -109,8 +109,10 @@ class WebDavSyncService(
         // Returning the local data without uploading it would count as a successful sync and hide the error
         if (!validateSettings()) return null
 
-        ensureFolderExists()
         try {
+            // FOX --> folder errors are sync errors, not a crash
+            ensureFolderExists()
+            // FOX <--
             val (remoteData, etag) = pullSyncData()
 
             val finalSyncData = if (remoteData != null) {
@@ -122,7 +124,9 @@ class WebDavSyncService(
                 syncData
             }
 
-            pushSyncData(finalSyncData, etag)
+            // FOX --> a failed upload (conflict or error) must not count as a finished sync
+            if (!pushSyncData(finalSyncData, etag)) return null
+            // FOX <--
             return finalSyncData.backup
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e) { "WebDAV sync error" }
@@ -171,10 +175,11 @@ class WebDavSyncService(
         }
     }
 
-    private suspend fun pushSyncData(syncData: SyncData, eTag: String) {
-        val backup = syncData.backup ?: return
+    // FOX --> returns false when the remote data was not written
+    private suspend fun pushSyncData(syncData: SyncData, eTag: String): Boolean {
+        val backup = syncData.backup ?: return true
 
-        if (!validateSettings()) return
+        if (!validateSettings()) return false
 
         val byteArray = protoBuf.encodeToByteArray(Backup.serializer(), backup)
         if (byteArray.isEmpty()) {
@@ -189,15 +194,19 @@ class WebDavSyncService(
         val request = PUT(requestUrl, headers = headersBuilder.build(), body = body)
         val response = client.newCall(request).await()
 
-        when {
+        return when {
             response.isSuccessful -> {
                 val newETag = response.headers["ETag"]?.trim('"') ?: ""
                 if (newETag.isNotEmpty()) syncPreferences.lastSyncEtag().set(newETag)
+                response.close()
                 logcat(LogPriority.DEBUG) { "WebDAV sync completed" }
+                true
             }
 
             response.code == HTTP_PRECONDITION_FAILED -> {
+                response.close()
                 notifier.showSyncError("Sync conflict detected. Another device changed the remote backup.")
+                false
             }
 
             else -> {
@@ -206,5 +215,6 @@ class WebDavSyncService(
             }
         }
     }
+    // FOX <--
 }
 // FOX <--

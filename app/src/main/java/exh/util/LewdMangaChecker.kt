@@ -34,25 +34,36 @@ private val otherLewdSourceIds = setOf(
 private val oldLewdSourceRange = 6905L..6913L
 
 // Komikku's isEhBasedManga() needs its embedded source. Foxikku has no embedded source, so the
-// check is the extension ids above plus the extension name.
+// check is the extension ids above plus the extension name. Internal so it can be tested.
+internal fun isEhBasedSource(sourceId: Long, sourceName: String?): Boolean {
+    if (sourceId in eHentaiSourceIds) return true
+    if (sourceName == null) return false
+    return sourceName.contains("e-hentai", true) || sourceName.contains("exhentai", true)
+}
+
 fun Manga.isEhBasedManga(): Boolean {
     if (source in eHentaiSourceIds) return true
-    val sourceName = Injekt.get<MangaSourceManager>().get(source)?.name ?: return false
-    return sourceName.contains("e-hentai", true) || sourceName.contains("exhentai", true)
+    val sourceName = Injekt.get<MangaSourceManager>().get(source)?.name
+    return isEhBasedSource(source, sourceName)
+}
+
+internal fun isLewdEntry(sourceId: Long, sourceName: String?, genre: List<String>?): Boolean {
+    val tags = genre.orEmpty()
+
+    // E-Hentai based sources (also language extensions, matched by name) and NHentai use the Non-H tag.
+    if (isEhBasedSource(sourceId, sourceName) || sourceId in nHentaiSourceIds) {
+        return tags.none { tag -> tag.contains("non-h", true) }
+    }
+
+    return sourceId in oldLewdSourceRange ||
+        sourceId in otherLewdSourceIds ||
+        (sourceName != null && isLewdSourceName(sourceName)) ||
+        tags.any { tag -> isLewdTag(tag) }
 }
 
 fun Manga.isLewd(): Boolean {
     val sourceName = Injekt.get<MangaSourceManager>().get(source)?.name
-    val tags = genre.orEmpty()
-
-    if (source in eHentaiSourceIds || source in nHentaiSourceIds) {
-        return tags.none { tag -> tag.contains("non-h", true) }
-    }
-
-    return source in oldLewdSourceRange ||
-        source in otherLewdSourceIds ||
-        (sourceName != null && isLewdSourceName(sourceName)) ||
-        tags.any { tag -> isLewdTag(tag) }
+    return isLewdEntry(source, sourceName, genre)
 }
 
 private fun isLewdTag(tag: String): Boolean {

@@ -88,7 +88,8 @@ class MangaBackupCreator(
 }
 
 // FOX --> custom manga info. The usual fields hold the values of the source, not the edits.
-private fun Manga.toBackupManga(customMangaInfo: CustomMangaInfo?) =
+// Internal so the unit test can call it.
+internal fun Manga.toBackupManga(customMangaInfo: CustomMangaInfo?) =
     BackupManga(
         url = this.url,
         title = this.ogTitle,

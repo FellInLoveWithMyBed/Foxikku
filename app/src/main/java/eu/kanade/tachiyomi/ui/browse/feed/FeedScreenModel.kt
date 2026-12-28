@@ -164,7 +164,9 @@ open class FeedScreenModel(
     }
 
     private suspend fun hasTooManyFeeds(): Boolean {
-        return countFeedSavedSearchGlobal.await() > MaxFeedItems
+        // FOX --> MaxFeedItems feeds are allowed, block only the next one
+        return isFeedLimitReached(countFeedSavedSearchGlobal.await())
+        // FOX <--
     }
 
     private fun getEnabledSources(): ImmutableList<CatalogueSource> {
@@ -351,3 +353,7 @@ data class FeedScreenState(
 }
 
 const val MaxFeedItems = 20
+
+// FOX --> the limit is reached at 20 feeds, not above it
+internal fun isFeedLimitReached(count: Long): Boolean = count >= MaxFeedItems
+// FOX <--

@@ -105,9 +105,10 @@ class SyncYomiSyncService(
                 Pair(null, "")
             }
         } else {
+            // FOX --> doSync shows the error once in its catch block
             val responseBody = response.body.string()
-            notifier.showSyncError("Failed to download sync data: $responseBody")
             throw SyncYomiException("Failed to download sync data: $responseBody")
+            // FOX <--
         }
     }
 

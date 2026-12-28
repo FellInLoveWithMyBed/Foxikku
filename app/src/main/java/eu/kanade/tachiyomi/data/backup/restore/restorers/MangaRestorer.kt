@@ -98,29 +98,6 @@ class MangaRestorer(
         customMangaInfo ?: return
         setCustomMangaInfo.set(customMangaInfo)
     }
-
-    private fun BackupManga.getCustomMangaInfo(mangaId: Long): CustomMangaInfo? {
-        if (customTitle != null ||
-            customArtist != null ||
-            customAuthor != null ||
-            customThumbnailUrl != null ||
-            customDescription != null ||
-            customGenre != null ||
-            customStatus != 0
-        ) {
-            return CustomMangaInfo(
-                id = mangaId,
-                title = customTitle,
-                author = customAuthor,
-                artist = customArtist,
-                thumbnailUrl = customThumbnailUrl,
-                description = customDescription,
-                genre = customGenre,
-                status = customStatus.takeUnless { it == 0 }?.toLong(),
-            )
-        }
-        return null
-    }
     // FOX <--
 
     private suspend fun findExistingManga(backupManga: BackupManga): Manga? {
@@ -489,6 +466,31 @@ class MangaRestorer(
         }
     }
 }
+
+// FOX --> custom manga info, internal so the unit test can call it
+internal fun BackupManga.getCustomMangaInfo(mangaId: Long): CustomMangaInfo? {
+    if (customTitle != null ||
+        customArtist != null ||
+        customAuthor != null ||
+        customThumbnailUrl != null ||
+        customDescription != null ||
+        customGenre != null ||
+        customStatus != 0
+    ) {
+        return CustomMangaInfo(
+            id = mangaId,
+            title = customTitle,
+            author = customAuthor,
+            artist = customArtist,
+            thumbnailUrl = customThumbnailUrl,
+            description = customDescription,
+            genre = customGenre,
+            status = customStatus.takeUnless { it == 0 }?.toLong(),
+        )
+    }
+    return null
+}
+// FOX <--
 
 // FOX --> keep the date added when a restore merges an existing entry (Komikku v1.14.3)
 

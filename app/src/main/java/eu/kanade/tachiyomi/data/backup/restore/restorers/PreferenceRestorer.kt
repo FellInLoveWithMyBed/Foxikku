@@ -18,6 +18,7 @@ import eu.kanade.tachiyomi.data.library.anime.AnimeLibraryUpdateJob
 import eu.kanade.tachiyomi.data.library.manga.MangaLibraryUpdateJob
 import eu.kanade.tachiyomi.source.sourcePreferences
 import tachiyomi.core.common.preference.AndroidPreferenceStore
+import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.preference.plusAssign
 import tachiyomi.domain.category.anime.interactor.GetAnimeCategories
@@ -60,16 +61,19 @@ class PreferenceRestorer(
      * Clears the sync password or API key when [toRestore] switches to another server or account without having a
      * secret for it, so that the current one isn't sent there. Has to run before the new server is stored.
      */
-    private fun clearSecretsOfReplacedServers(toRestore: List<BackupPreference>) {
+    internal fun clearSecretsOfReplacedServers(toRestore: List<BackupPreference>) {
         val valuesByKey = toRestore.associate { it.key to it.value }
         SyncPreferences.serverSettingsBySecret().forEach { (secret, serverSettings) ->
-            if (secret in valuesByKey) return@forEach
+            // FOX --> the secret lives under the private key, and withPrivateKeys() moved the backup one there too
+            val privateSecret = Preference.privateKey(secret)
+            if (privateSecret in valuesByKey) return@forEach
+            // FOX <--
 
             val isReplaced = serverSettings.any { setting ->
                 val newValue = valuesByKey[setting] as? StringPreferenceValue
                 newValue != null && newValue.value != preferenceStore.getString(setting, "").get()
             }
-            if (isReplaced) preferenceStore.getString(secret, "").delete()
+            if (isReplaced) preferenceStore.getString(privateSecret, "").delete()
         }
     }
     // FOX <--

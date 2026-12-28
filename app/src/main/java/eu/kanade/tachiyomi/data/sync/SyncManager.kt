@@ -164,9 +164,13 @@ class SyncManager(
         // FOX --> ported from Komikku: removals from the library are library entries too, which this device may not
         // sync. Only entries that the remote backup holds as not in the library are changed here.
         if (syncOptions.libraryEntries) {
-            removeFromLibrary(
+            removeFromLocalLibrary(
                 nonFavoriteManga = remoteBackup.backupManga.filter { !it.favorite },
                 nonFavoriteAnime = remoteBackup.backupAnime.filter { !it.favorite },
+                getMangaByUrlAndSourceId = getMangaByUrlAndSourceId,
+                getAnimeByUrlAndSourceId = getAnimeByUrlAndSourceId,
+                mangaRepository = mangaRepository,
+                animeRepository = animeRepository,
             )
         }
         // FOX <--
@@ -205,14 +209,9 @@ class SyncManager(
                 context,
                 backupUri,
                 sync = true,
-                options = RestoreOptions(
-                    libraryEntries = syncOptions.libraryEntries,
-                    categories = syncOptions.categories,
-                    appSettings = syncOptions.appSettings,
-                    extensionStores = syncOptions.extensionStores,
-                    customButtons = syncOptions.customButtons,
-                    sourceSettings = syncOptions.sourceSettings,
-                ),
+                // FOX --> the restore follows the sync settings
+                options = syncOptions.toRestoreOptions(),
+                // FOX <--
             )
 
             // update the sync timestamp
@@ -253,49 +252,7 @@ class SyncManager(
         return Pair(manga, anime)
     }
 
-    // FOX --> ported from Komikku
-    private fun List<BackupPreference>.withoutPrivate(privateSettings: Boolean): List<BackupPreference> {
-        return if (privateSettings) this else filterNot { Preference.isPrivate(it.key) }
-    }
-
-    /**
-     * Drops the parts of a remote entry that this device does not sync, so restoring it doesn't overwrite them with the
-     * remote device's copy.
-     */
-    private fun BackupManga.dropPartsNotSynced(syncOptions: SyncSettings) {
-        if (!syncOptions.chapters) chapters = emptyList()
-        if (!syncOptions.tracking) tracking = emptyList()
-        if (!syncOptions.history) history = emptyList()
-    }
-
-    private fun BackupAnime.dropPartsNotSynced(syncOptions: SyncSettings) {
-        if (!syncOptions.chapters) episodes = emptyList()
-        if (!syncOptions.tracking) tracking = emptyList()
-        if (!syncOptions.history) history = emptyList()
-    }
-
-    /**
-     * Takes entries that the remote backup has as not in the library out of the local library. The remote side did
-     * the removal, so it wins over an entry this device has as a favorite.
-     */
-    private suspend fun removeFromLibrary(
-        nonFavoriteManga: List<BackupManga>,
-        nonFavoriteAnime: List<BackupAnime>,
-    ) {
-        nonFavoriteManga.forEach { remote ->
-            val local = getMangaByUrlAndSourceId.await(remote.url, remote.source) ?: return@forEach
-            if (local.favorite) {
-                mangaRepository.updateManga(MangaUpdate(id = local.id, favorite = false))
-            }
-        }
-        nonFavoriteAnime.forEach { remote ->
-            val local = getAnimeByUrlAndSourceId.await(remote.url, remote.source) ?: return@forEach
-            if (local.favorite) {
-                animeRepository.updateAnime(AnimeUpdate(id = local.id, favorite = false))
-            }
-        }
-    }
-    // FOX <--
+    // FOX -->
 
     private suspend fun isMangaDifferent(remoteManga: BackupManga): Boolean {
         val localManga = getMangaByUrlAndSourceId.await(remoteManga.url, remoteManga.source) ?: return true
@@ -312,6 +269,63 @@ class SyncManager(
     companion object {
         private const val LOCAL_BACKUP_FILE_NAME = "foxikku_sync_local.proto.gz"
         private const val RESTORE_BACKUP_FILE_NAME = "foxikku_sync_data.proto"
+    }
+}
+
+// FOX --> sync rules, internal so the unit tests can call them
+
+internal fun List<BackupPreference>.withoutPrivate(privateSettings: Boolean): List<BackupPreference> {
+    return if (privateSettings) this else filterNot { Preference.isPrivate(it.key) }
+}
+
+/**
+ * Drops the parts of a remote entry that this device does not sync, so restoring it doesn't overwrite them with the
+ * remote device's copy.
+ */
+internal fun BackupManga.dropPartsNotSynced(syncOptions: SyncSettings) {
+    if (!syncOptions.chapters) chapters = emptyList()
+    if (!syncOptions.tracking) tracking = emptyList()
+    if (!syncOptions.history) history = emptyList()
+}
+
+internal fun BackupAnime.dropPartsNotSynced(syncOptions: SyncSettings) {
+    if (!syncOptions.chapters) episodes = emptyList()
+    if (!syncOptions.tracking) tracking = emptyList()
+    if (!syncOptions.history) history = emptyList()
+}
+
+internal fun SyncSettings.toRestoreOptions() = RestoreOptions(
+    libraryEntries = libraryEntries,
+    categories = categories,
+    appSettings = appSettings,
+    extensionStores = extensionStores,
+    customButtons = customButtons,
+    sourceSettings = sourceSettings,
+)
+
+/**
+ * Takes entries that the remote backup has as not in the library out of the local library. The remote side did
+ * the removal, so it wins over an entry this device has as a favorite.
+ */
+internal suspend fun removeFromLocalLibrary(
+    nonFavoriteManga: List<BackupManga>,
+    nonFavoriteAnime: List<BackupAnime>,
+    getMangaByUrlAndSourceId: GetMangaByUrlAndSourceId,
+    getAnimeByUrlAndSourceId: GetAnimeByUrlAndSourceId,
+    mangaRepository: MangaRepository,
+    animeRepository: AnimeRepository,
+) {
+    nonFavoriteManga.forEach { remote ->
+        val local = getMangaByUrlAndSourceId.await(remote.url, remote.source) ?: return@forEach
+        if (local.favorite) {
+            mangaRepository.updateManga(MangaUpdate(id = local.id, favorite = false))
+        }
+    }
+    nonFavoriteAnime.forEach { remote ->
+        val local = getAnimeByUrlAndSourceId.await(remote.url, remote.source) ?: return@forEach
+        if (local.favorite) {
+            animeRepository.updateAnime(AnimeUpdate(id = local.id, favorite = false))
+        }
     }
 }
 // FOX <--

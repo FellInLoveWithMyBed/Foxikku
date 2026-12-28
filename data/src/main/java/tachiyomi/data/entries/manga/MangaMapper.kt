@@ -1,6 +1,7 @@
 package tachiyomi.data.entries.manga
 
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import tachiyomi.domain.entries.manga.model.CustomMangaInfo
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.entries.manga.repository.CustomMangaRepository
 import tachiyomi.domain.library.manga.LibraryManga
@@ -53,13 +54,13 @@ object MangaMapper {
             chapterFlags = chapterFlags,
             coverLastModified = coverLastModified,
             url = url,
-            title = customInfo?.title ?: title,
-            artist = customInfo?.artist ?: artist,
-            author = customInfo?.author ?: author,
-            description = customInfo?.description ?: description,
-            genre = customInfo?.genre ?: genre,
-            status = customInfo?.status ?: status,
-            thumbnailUrl = customInfo?.thumbnailUrl ?: thumbnailUrl,
+            title = title,
+            artist = artist,
+            author = author,
+            description = description,
+            genre = genre,
+            status = status,
+            thumbnailUrl = thumbnailUrl,
             updateStrategy = updateStrategy,
             initialized = initialized,
             lastModifiedAt = lastModifiedAt,
@@ -74,7 +75,7 @@ object MangaMapper {
             ogStatus = status,
             ogThumbnailUrl = thumbnailUrl,
             // FOX <--
-        )
+        ).applyCustomMangaInfo(customInfo)
     }
 
     fun mapLibraryManga(
@@ -145,3 +146,19 @@ object MangaMapper {
         lastRead = lastRead,
     )
 }
+
+// FOX --> custom manga info: an edit wins over the source value, the og values always keep the source values.
+// Public so the app unit tests can call it.
+fun Manga.applyCustomMangaInfo(customInfo: CustomMangaInfo?): Manga {
+    if (customInfo == null) return this
+    return copy(
+        title = customInfo.title ?: title,
+        artist = customInfo.artist ?: artist,
+        author = customInfo.author ?: author,
+        description = customInfo.description ?: description,
+        genre = customInfo.genre ?: genre,
+        status = customInfo.status ?: status,
+        thumbnailUrl = customInfo.thumbnailUrl ?: thumbnailUrl,
+    )
+}
+// FOX <--
