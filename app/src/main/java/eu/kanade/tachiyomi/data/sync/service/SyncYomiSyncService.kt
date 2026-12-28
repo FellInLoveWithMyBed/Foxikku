@@ -51,7 +51,9 @@ class SyncYomiSyncService(
                 syncData
             }
 
-            pushSyncData(finalSyncData, etag)
+            // FOX --> ported from Anikku: a failed upload must not count as a finished sync
+            if (!pushSyncData(finalSyncData, etag)) return null
+            // FOX <--
             return finalSyncData.backup
         } catch (e: Exception) {
             logcat(LogPriority.ERROR) { "Error syncing: ${e.message}" }
@@ -109,8 +111,9 @@ class SyncYomiSyncService(
         }
     }
 
-    private suspend fun pushSyncData(syncData: SyncData, eTag: String) {
-        val backup = syncData.backup ?: return
+    // FOX --> ported from Anikku: returns false when the remote data was not written
+    private suspend fun pushSyncData(syncData: SyncData, eTag: String): Boolean {
+        val backup = syncData.backup ?: return true
 
         val host = syncPreferences.clientHost().get()
         val apiKey = syncPreferences.clientAPIKey().get()
@@ -139,16 +142,20 @@ class SyncYomiSyncService(
 
         val response = client.newCall(uploadRequest).await()
 
-        if (response.isSuccessful) {
+        return if (response.isSuccessful) {
             val newETag = response.headers["ETag"]
                 ?.takeIf { it.isNotEmpty() } ?: throw SyncYomiException("Missing ETag")
             syncPreferences.lastSyncEtag().set(newETag)
+            true
         } else if (response.code == HTTP_PRECONDITION_FAILED) {
             // Another client updated the remote data, try again next time
+            false
         } else {
             val responseBody = response.body.string()
             notifier.showSyncError("Failed to upload sync data: $responseBody")
+            false
         }
+        // FOX <--
     }
 }
 // FOX <--

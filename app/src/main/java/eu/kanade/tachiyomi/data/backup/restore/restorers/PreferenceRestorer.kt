@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.data.backup.restore.restorers
 
 import android.content.Context
 import android.util.Log
+import eu.kanade.domain.sync.SyncPreferences
 import eu.kanade.tachiyomi.data.backup.create.BackupCreateJob
 import eu.kanade.tachiyomi.data.backup.models.BackupCategory
 import eu.kanade.tachiyomi.data.backup.models.BackupPreference
@@ -12,6 +13,7 @@ import eu.kanade.tachiyomi.data.backup.models.IntPreferenceValue
 import eu.kanade.tachiyomi.data.backup.models.LongPreferenceValue
 import eu.kanade.tachiyomi.data.backup.models.StringPreferenceValue
 import eu.kanade.tachiyomi.data.backup.models.StringSetPreferenceValue
+import eu.kanade.tachiyomi.data.backup.models.withPrivateKeys
 import eu.kanade.tachiyomi.data.library.anime.AnimeLibraryUpdateJob
 import eu.kanade.tachiyomi.data.library.manga.MangaLibraryUpdateJob
 import eu.kanade.tachiyomi.source.sourcePreferences
@@ -36,8 +38,13 @@ class PreferenceRestorer(
         preferences: List<BackupPreference>,
         backupCategories: List<BackupCategory>?,
     ) {
+        // FOX --> ported from Anikku: secrets move to the private keys before they are stored
+        val restoredPreferences = preferences.withPrivateKeys()
+        clearSecretsOfReplacedServers(restoredPreferences)
+        // FOX <--
+
         restorePreferences(
-            preferences,
+            restoredPreferences,
             preferenceStore,
             backupCategories,
         )
@@ -46,6 +53,26 @@ class PreferenceRestorer(
         MangaLibraryUpdateJob.setupTask(context)
         BackupCreateJob.setupTask(context)
     }
+
+    // FOX --> ported from Anikku
+
+    /**
+     * Clears the sync password or API key when [toRestore] switches to another server or account without having a
+     * secret for it, so that the current one isn't sent there. Has to run before the new server is stored.
+     */
+    private fun clearSecretsOfReplacedServers(toRestore: List<BackupPreference>) {
+        val valuesByKey = toRestore.associate { it.key to it.value }
+        SyncPreferences.serverSettingsBySecret().forEach { (secret, serverSettings) ->
+            if (secret in valuesByKey) return@forEach
+
+            val isReplaced = serverSettings.any { setting ->
+                val newValue = valuesByKey[setting] as? StringPreferenceValue
+                newValue != null && newValue.value != preferenceStore.getString(setting, "").get()
+            }
+            if (isReplaced) preferenceStore.getString(secret, "").delete()
+        }
+    }
+    // FOX <--
 
     suspend fun restoreSource(preferences: List<BackupSourcePreferences>) {
         preferences.forEach {

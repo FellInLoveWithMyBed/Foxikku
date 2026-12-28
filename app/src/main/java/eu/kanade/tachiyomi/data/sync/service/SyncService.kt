@@ -11,6 +11,7 @@ import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import eu.kanade.tachiyomi.data.backup.models.BackupPreference
 import eu.kanade.tachiyomi.data.backup.models.BackupSource
 import eu.kanade.tachiyomi.data.backup.models.BackupSourcePreferences
+import eu.kanade.tachiyomi.data.backup.models.withPrivateKeys
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -65,7 +66,12 @@ abstract class SyncService(
         )
         val mergedPreferences = mergePreferences(
             localBackup?.backupPreferences,
-            remoteBackup?.backupPreferences,
+            // FOX --> ported from Anikku: the merged list is uploaded again, so secrets must not stay there under
+            // their old plain keys when this device does not sync private settings
+            remoteBackup?.backupPreferences?.withPrivateKeys(
+                keepLegacy = syncPreferences.getSyncSettings().privateSettings,
+            ),
+            // FOX <--
         )
         val mergedSourcePreferences = mergeSourcePreferences(
             localBackup?.backupSourcePreferences,

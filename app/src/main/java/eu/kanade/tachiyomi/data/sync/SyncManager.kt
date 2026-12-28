@@ -5,12 +5,14 @@ import android.content.Context
 import android.net.Uri
 import androidx.core.net.toUri
 import eu.kanade.domain.sync.SyncPreferences
+import eu.kanade.domain.sync.models.SyncSettings
 import eu.kanade.tachiyomi.data.backup.BackupDecoder
 import eu.kanade.tachiyomi.data.backup.create.BackupCreator
 import eu.kanade.tachiyomi.data.backup.create.BackupOptions
 import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.data.backup.models.BackupAnime
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
+import eu.kanade.tachiyomi.data.backup.models.BackupPreference
 import eu.kanade.tachiyomi.data.backup.restore.BackupRestoreJob
 import eu.kanade.tachiyomi.data.backup.restore.RestoreOptions
 import eu.kanade.tachiyomi.data.sync.service.SyncData
@@ -19,9 +21,16 @@ import eu.kanade.tachiyomi.data.sync.service.WebDavSyncService
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.protobuf.ProtoBuf
 import logcat.LogPriority
+import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.data.handlers.anime.AnimeDatabaseHandler
+import tachiyomi.data.handlers.manga.MangaDatabaseHandler
 import tachiyomi.domain.entries.anime.interactor.GetAnimeByUrlAndSourceId
+import tachiyomi.domain.entries.anime.model.AnimeUpdate
+import tachiyomi.domain.entries.anime.repository.AnimeRepository
 import tachiyomi.domain.entries.manga.interactor.GetMangaByUrlAndSourceId
+import tachiyomi.domain.entries.manga.model.MangaUpdate
+import tachiyomi.domain.entries.manga.repository.MangaRepository
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.io.File
@@ -37,6 +46,12 @@ class SyncManager(
     private val syncPreferences: SyncPreferences = Injekt.get(),
     private val getMangaByUrlAndSourceId: GetMangaByUrlAndSourceId = Injekt.get(),
     private val getAnimeByUrlAndSourceId: GetAnimeByUrlAndSourceId = Injekt.get(),
+    // FOX --> ported from Komikku: reset the sync flag, and unfavorite entries removed on another device
+    private val mangaHandler: MangaDatabaseHandler = Injekt.get(),
+    private val animeHandler: AnimeDatabaseHandler = Injekt.get(),
+    private val mangaRepository: MangaRepository = Injekt.get(),
+    private val animeRepository: AnimeRepository = Injekt.get(),
+    // FOX <--
     private var json: Json = Json {
         encodeDefaults = true
         ignoreUnknownKeys = true
@@ -64,6 +79,17 @@ class SyncManager(
      * restores the entries that are new or changed on the other device.
      */
     suspend fun syncData() {
+        // FOX --> ported from Komikku: reset isSyncing in case it was left over or failed syncing during restore
+        mangaHandler.await(inTransaction = true) {
+            mangasQueries.resetIsSyncing()
+            chaptersQueries.resetIsSyncing()
+        }
+        animeHandler.await(inTransaction = true) {
+            animesQueries.resetIsSyncing()
+            episodesQueries.resetIsSyncing()
+        }
+        // FOX <--
+
         val syncOptions = syncPreferences.getSyncSettings()
         val backupOptions = BackupOptions(
             libraryEntries = syncOptions.libraryEntries,
@@ -135,6 +161,16 @@ class SyncManager(
 
         val (changedManga, changedAnime) = findChangedFavorites(remoteBackup)
 
+        // FOX --> ported from Komikku: removals from the library are library entries too, which this device may not
+        // sync. Only entries that the remote backup holds as not in the library are changed here.
+        if (syncOptions.libraryEntries) {
+            removeFromLibrary(
+                nonFavoriteManga = remoteBackup.backupManga.filter { !it.favorite },
+                nonFavoriteAnime = remoteBackup.backupAnime.filter { !it.favorite },
+            )
+        }
+        // FOX <--
+
         // Nothing to restore, the remote data was updated only
         if (changedManga.isEmpty() && changedAnime.isEmpty()) {
             syncPreferences.lastSyncTimestamp().set(Date().time)
@@ -143,14 +179,19 @@ class SyncManager(
         }
 
         val restoreBackup = localBackup.copy(
-            backupManga = changedManga,
-            backupAnime = changedAnime,
+            // FOX --> ported from Komikku: drop the parts of an entry that this device does not sync
+            backupManga = changedManga.onEach { it.dropPartsNotSynced(syncOptions) },
+            backupAnime = changedAnime.onEach { it.dropPartsNotSynced(syncOptions) },
             backupCategories = remoteBackup.backupCategories,
             backupAnimeCategories = remoteBackup.backupAnimeCategories,
             backupSources = remoteBackup.backupSources,
             backupAnimeSources = remoteBackup.backupAnimeSources,
             backupPreferences = localBackup.backupPreferences,
-            backupSourcePreferences = remoteBackup.backupSourcePreferences,
+            // The remote device may sync private settings even when this one doesn't
+            backupSourcePreferences = remoteBackup.backupSourcePreferences.map {
+                it.copy(prefs = it.prefs.withoutPrivate(syncOptions.privateSettings))
+            },
+            // FOX <--
             backupMangaExtensionRepo = remoteBackup.backupMangaExtensionRepo,
             backupExtensions = remoteBackup.backupExtensions,
             backupAnimeExtensionStores = remoteBackup.backupAnimeExtensionStores,
@@ -211,6 +252,50 @@ class SyncManager(
         val anime = backup.backupAnime.filter { it.favorite && isAnimeDifferent(it) }
         return Pair(manga, anime)
     }
+
+    // FOX --> ported from Komikku
+    private fun List<BackupPreference>.withoutPrivate(privateSettings: Boolean): List<BackupPreference> {
+        return if (privateSettings) this else filterNot { Preference.isPrivate(it.key) }
+    }
+
+    /**
+     * Drops the parts of a remote entry that this device does not sync, so restoring it doesn't overwrite them with the
+     * remote device's copy.
+     */
+    private fun BackupManga.dropPartsNotSynced(syncOptions: SyncSettings) {
+        if (!syncOptions.chapters) chapters = emptyList()
+        if (!syncOptions.tracking) tracking = emptyList()
+        if (!syncOptions.history) history = emptyList()
+    }
+
+    private fun BackupAnime.dropPartsNotSynced(syncOptions: SyncSettings) {
+        if (!syncOptions.chapters) episodes = emptyList()
+        if (!syncOptions.tracking) tracking = emptyList()
+        if (!syncOptions.history) history = emptyList()
+    }
+
+    /**
+     * Takes entries that the remote backup has as not in the library out of the local library. The remote side did
+     * the removal, so it wins over an entry this device has as a favorite.
+     */
+    private suspend fun removeFromLibrary(
+        nonFavoriteManga: List<BackupManga>,
+        nonFavoriteAnime: List<BackupAnime>,
+    ) {
+        nonFavoriteManga.forEach { remote ->
+            val local = getMangaByUrlAndSourceId.await(remote.url, remote.source) ?: return@forEach
+            if (local.favorite) {
+                mangaRepository.updateManga(MangaUpdate(id = local.id, favorite = false))
+            }
+        }
+        nonFavoriteAnime.forEach { remote ->
+            val local = getAnimeByUrlAndSourceId.await(remote.url, remote.source) ?: return@forEach
+            if (local.favorite) {
+                animeRepository.updateAnime(AnimeUpdate(id = local.id, favorite = false))
+            }
+        }
+    }
+    // FOX <--
 
     private suspend fun isMangaDifferent(remoteManga: BackupManga): Boolean {
         val localManga = getMangaByUrlAndSourceId.await(remoteManga.url, remoteManga.source) ?: return true

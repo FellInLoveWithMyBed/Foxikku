@@ -119,6 +119,21 @@ class SyncPreferences(
             "connection_sync_client_api_key" to listOf("connection_sync_client_host"),
             "connection_webdav_password" to listOf("connection_webdav_url", "connection_webdav_username"),
         )
+
+        // FOX --> ported from Anikku: the same secrets under the plain keys older versions and backups use
+
+        /** Keys of the SyncYomi key and WebDAV password before they became private, with the key that replaced each. */
+        val privateKeysByLegacyKey = mapOf(
+            CLIENT_API_KEY to Preference.privateKey(CLIENT_API_KEY),
+            WEBDAV_PASSWORD to Preference.privateKey(WEBDAV_PASSWORD),
+        )
+
+        /**
+         * Keys of the same secrets before the server address was stored with them. They are dropped instead of moved:
+         * the address from that time is not read anymore, so the secret would go to whichever server is set now.
+         */
+        val obsoleteSecretKeys = setOf("sync_client_api_key", "webdav_password")
+        // FOX <--
     }
 }
 // FOX <--
