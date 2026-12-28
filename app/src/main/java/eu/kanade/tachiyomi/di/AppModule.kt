@@ -197,6 +197,11 @@ class AppModule(val app: Application) : InjektModule {
             ProtoBuf
         }
 
+        // FOX --> Discord Rich Presence
+        addSingletonFactory { eu.kanade.domain.connections.service.ConnectionsPreferences(get()) }
+        addSingletonFactory { eu.kanade.tachiyomi.data.connections.ConnectionsManager() }
+        // FOX <--
+
         addSingletonFactory { ChapterCache(app, get()) }
 
         addSingletonFactory { MangaCoverCache(app) }

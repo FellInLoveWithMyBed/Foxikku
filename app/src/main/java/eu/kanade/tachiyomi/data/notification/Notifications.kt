@@ -20,6 +20,8 @@ import tachiyomi.i18n.channel_errors
 import tachiyomi.i18n.channel_ext_updates
 import tachiyomi.i18n.channel_progress
 import tachiyomi.i18n.download_notifier_downloader_title
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.pref_discord_rpc
 import tachiyomi.i18n.label_backup
 import tachiyomi.i18n.label_library
 import tachiyomi.i18n.label_recent_updates
@@ -94,6 +96,12 @@ object Notifications {
      */
     const val CHANNEL_HTTP_SERVER = "http_server_channel"
     const val ID_HTTP_SERVER = -901
+
+    /**
+     * Notification channel and ids used for Discord Rich Presence
+     */
+    const val CHANNEL_DISCORD_RPC = "discord_rpc_channel"
+    const val ID_DISCORD_RPC = -1701
 
     /**
      * Notification channel and ids used for app and extension updates.
@@ -196,6 +204,10 @@ object Notifications {
                 },
                 buildNotificationChannel(CHANNEL_HTTP_SERVER, IMPORTANCE_LOW) {
                     setName(context.stringResource(AYMR.strings.pref_http_server_name))
+                    setShowBadge(false)
+                },
+                buildNotificationChannel(CHANNEL_DISCORD_RPC, IMPORTANCE_LOW) {
+                    setName(context.stringResource(FXMR.strings.pref_discord_rpc))
                     setShowBadge(false)
                 },
                 buildNotificationChannel(CHANNEL_APP_UPDATE, IMPORTANCE_DEFAULT) {

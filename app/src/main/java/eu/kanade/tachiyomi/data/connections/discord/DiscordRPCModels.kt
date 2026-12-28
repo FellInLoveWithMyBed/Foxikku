@@ -2,6 +2,8 @@
 // Original library from https://github.com/dead8309/KizzyRPC (Thank you)
 package eu.kanade.tachiyomi.data.connections.discord
 
+import androidx.annotation.StringRes
+import eu.kanade.tachiyomi.R
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -172,4 +174,30 @@ data class PlayerData(
     val startTimestamp: Long? = null,
     val endTimestamp: Long? = null,
 )
+
+// Standard Rich Presence for the in-app screens
+enum class DiscordScreen(
+    @StringRes val text: Int,
+    @StringRes val details: Int,
+    val imageUrl: String,
+) {
+    APP(R.string.app_name, R.string.discord_status_using, APP_IMAGE_URL),
+    LIBRARY(R.string.label_library, R.string.discord_status_browsing, LIBRARY_IMAGE_URL),
+    UPDATES(R.string.label_recent_updates, R.string.discord_status_scrolling, UPDATES_IMAGE_URL),
+    HISTORY(R.string.label_recent_manga, R.string.discord_status_scrolling, HISTORY_IMAGE_URL),
+    BROWSE(R.string.label_sources, R.string.discord_status_browsing, BROWSE_IMAGE_URL),
+    MORE(R.string.label_settings, R.string.discord_status_messing, MORE_IMAGE_URL),
+    WEBVIEW(R.string.action_web_view, R.string.discord_status_browsing, WEBVIEW_IMAGE_URL),
+    VIDEO(R.string.app_name, R.string.app_name, VIDEO_IMAGE_URL),
+}
+
+// Rich Presence image urls, taken from the Anikku Discord application
+private const val APP_IMAGE_URL = "emojis/1365215966178312265.webp?quality=lossless"
+private const val LIBRARY_IMAGE_URL = "emojis/1365262809050644591.webp?quality=lossless"
+private const val UPDATES_IMAGE_URL = "emojis/1365261957883625492.webp?quality=lossless"
+private const val HISTORY_IMAGE_URL = "emojis/1365262076787949598.webp?quality=lossless"
+private const val BROWSE_IMAGE_URL = "emojis/1365263374992146576.webp?quality=lossless"
+private const val MORE_IMAGE_URL = "emojis/1365261438276599849.webp?quality=lossless"
+private const val WEBVIEW_IMAGE_URL = "emojis/1365262268811579443.webp?quality=lossless"
+private const val VIDEO_IMAGE_URL = "emojis/1365261809182965832.webp?quality=lossless"
 // FOX <--

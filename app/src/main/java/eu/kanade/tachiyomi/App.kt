@@ -215,10 +215,18 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
 
     override fun onStart(owner: LifecycleOwner) {
         SecureActivityDelegate.onApplicationStart()
+
+        // FOX --> Discord Rich Presence
+        eu.kanade.tachiyomi.data.connections.discord.DiscordRPCService.start(applicationContext)
+        // FOX <--
     }
 
     override fun onStop(owner: LifecycleOwner) {
         SecureActivityDelegate.onApplicationStopped()
+
+        // FOX --> Discord Rich Presence
+        eu.kanade.tachiyomi.data.connections.discord.DiscordRPCService.stop(applicationContext)
+        // FOX <--
     }
 
     override fun getPackageName(): String {
