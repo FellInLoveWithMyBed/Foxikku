@@ -158,5 +158,26 @@
     <string name="discord_rpc_connection_refused">Rich Presence stopped. Discord refused the connection (%d)</string>
     <string name="show_episodes_titles_title">Show Episodes Titles</string>
     <string name="show_episodes_titles_subtitle">Show the title of the episode you are watching</string>
+    <string name="pref_sync_service">Sync service</string>
+    <string name="pref_sync_interval">Sync interval</string>
+    <string name="pref_sync_none">Off</string>
+    <string name="pref_sync_syncyomi">SyncYomi</string>
+    <string name="pref_sync_webdav">WebDAV</string>
+    <string name="pref_sync_choose">Choose what to sync</string>
+    <string name="pref_sync_options">Trigger options</string>
+    <string name="pref_sync_triggers">Triggers</string>
+    <string name="pref_sync_now">Sync now</string>
+    <string name="sync_on_chapter_seen">When a chapter is read</string>
+    <string name="sync_on_chapter_open">When a chapter is opened</string>
+    <string name="sync_on_app_start">When the app starts</string>
+    <string name="sync_on_app_resume">When the app resumes</string>
+    <string name="sync_host">Host</string>
+    <string name="sync_api_key">API key</string>
+    <string name="webdav_url">WebDAV URL</string>
+    <string name="webdav_username">Username</string>
+    <string name="webdav_password">Password</string>
+    <string name="webdav_folder">Folder name</string>
+    <string name="sync_complete">Sync complete</string>
+    <string name="sync_error">Sync error</string>
     <!-- FOX <-->
 </resources>
