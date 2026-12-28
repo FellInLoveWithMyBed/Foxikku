@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.systemBarsPadding
+import eu.kanade.presentation.theme.TachiyomiTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -115,8 +116,12 @@ class MangaScreen(
             }
         }
 
-        MangaScreen(
-            state = successState,
+        // FOX --> cover based theme, ported from Komikku/Anikku
+        TachiyomiTheme(
+            seedColor = successState.seedColor.takeIf { screenModel.themeCoverBased },
+        ) {
+            MangaScreen(
+                state = successState,
             snackbarHostState = screenModel.snackbarHostState,
             nextUpdate = successState.manga.expectedNextUpdate,
             isTabletUi = isTabletUi(),
@@ -178,7 +183,8 @@ class MangaScreen(
             onRelatedMangaClick = { navigator.push(MangaScreen(it.id)) },
             onRelatedMangasScreenClick = { navigator.push(RelatedMangasScreen(successState.manga.id)) },
             // FOX <--
-        )
+            )
+        }
 
         var showScanlatorsDialog by remember { mutableStateOf(false) }
 

@@ -79,7 +79,12 @@ fun RelatedMangasContent(
             ) {
                 val title = when {
                     group.keyword.isEmpty() -> stringResource(FXMR.strings.related_mangas_website_suggestions)
-                    group.keyword.equals(mangaTitle, ignoreCase = true) -> stringResource(FXMR.strings.related_mangas_more)
+
+                    group.keyword.equals(
+                        mangaTitle,
+                        ignoreCase = true,
+                    ) -> stringResource(FXMR.strings.related_mangas_more)
+
                     else -> group.keyword
                 }
                 Column(

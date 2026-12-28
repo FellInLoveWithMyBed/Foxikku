@@ -99,5 +99,15 @@
     <string name="mass_migration_prioritize_chapters_title">Prefer more chapters</string>
     <string name="mass_migration_prioritize_chapters_summary">Searches all sources and uses the match with the newest chapter.</string>
     <string name="mass_migration_latest_chapter">Latest chapter: %s</string>
+    <string name="feed">Feed</string>
+    <string name="feed_add">Add %1$s to feed?</string>
+    <string name="feed_delete">Delete feed item?</string>
+    <string name="feed_tab_empty">You don\'t have any sources in your feed, navigate to the top right to add one</string>
+    <string name="saved_searches">Saved Searches</string>
+    <string name="saved_searches_add_feed">Saved Searches (Hold to add to Feed)</string>
+    <string name="saved_searches_delete">Saved Searches (Hold to delete)</string>
+    <string name="save_search_invalid">Saved search invalid, filters have changed</string>
+    <string name="action_sort_feed">Sort feeds</string>
+    <string name="too_many_in_feed">Too many sources in your feed, cannot add more than 20</string>
     <!-- FOX <-->
 </resources>
