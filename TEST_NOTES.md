@@ -54,6 +54,14 @@ One line per check. Tick only after you see it on the phone.
 - [ ] Browse a source: the request User-Agent is Chrome with the installed WebView version (149 or higher), not Firefox.
 - [ ] Simkl tracker: refresh a Simkl entry. The last watched time comes from Simkl after the fix.
 
+## Bug fixes and WebView client hints (Quill, 28 Dec 2026)
+- [ ] Manga detail > three-dot menu > Edit info on a phone: all seven status chips (Default, Ongoing, Completed, Licensed, Publishing finished, Cancelled, On hiatus) show and can be tapped. The last chips wrap to a second line instead of being cut off.
+- [ ] Manga Upcoming screen, tap the star ("To be updated"): the calendar dots match the dates of that list, and a tap on a day scrolls to the same date in that list. With no manga to be updated, the loading spinner stops and the screen does not stay on the loader.
+- [ ] Sources screen: pick a new category tab, open Source categories and rename or delete that category (or delete the last category), go back: the tab is gone and "All" is selected. A tab with no sources shows the empty message and the tabs stay, so you can switch back.
+- [ ] Player: open the subtitle typography card and its font list. Open Settings > Player > Subtitles, turn "Include system fonts" on and off, go back to the typography card: the font list changes without closing the player.
+- [ ] WebView screen (source "Open in web view" or a WebViewActivity link): open a page that shows client hints (for example browserleaks.com/client-hints). Sec-CH-UA shows "Google Chrome" and "Chromium" with the same major version as the User-Agent, not "Android WebView".
+- [ ] WebView screen with a Firefox User-Agent (a source whose headers set one): the client hints do not name Chromium or Google Chrome.
+
 ## Later beta check ports (Fixer, 28 Dec 2026)
 - [ ] Settings > Data and storage > Sync with private settings OFF. Make a backup and open it with a proto viewer: there is no `connection_webdav_password` and no `connection_sync_client_api_key` under a plain key, and no private copy of either.
 - [ ] Sync once with private settings OFF: the data on the WebDAV folder or the SyncYomi server has no secret under the plain keys either.
