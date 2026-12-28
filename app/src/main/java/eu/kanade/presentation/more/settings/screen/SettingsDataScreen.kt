@@ -550,7 +550,9 @@ object SettingsDataScreen : SearchableSettings {
         }
 
         val saveFileLauncher = rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.CreateDocument("text/csv"),
+            // FOX --> let an earlier CSV export be picked for replace (Komikku and Anikku, 27 Dec 2026)
+            contract = CreateCsvDocument,
+            // FOX <--
         ) { uri ->
             uri?.let {
                 scope.launch {
@@ -590,6 +592,15 @@ object SettingsDataScreen : SearchableSettings {
             ),
         )
     }
+
+    // FOX --> the file picker only lets a file be replaced when its type is one that was asked for,
+    // and Android gives a .csv file the older "text/comma-separated-values" (Komikku and Anikku, 27 Dec 2026)
+    private object CreateCsvDocument : ActivityResultContracts.CreateDocument("text/csv") {
+        override fun createIntent(context: Context, input: String): Intent =
+            super.createIntent(context, input)
+                .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("text/csv", "text/comma-separated-values"))
+    }
+    // FOX <--
 
     @Composable
     private fun ColumnSelectionDialog(
