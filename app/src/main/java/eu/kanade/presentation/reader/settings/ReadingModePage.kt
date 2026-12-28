@@ -1,6 +1,7 @@
 package eu.kanade.presentation.reader.settings
 
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -12,6 +13,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import eu.kanade.domain.entries.manga.model.readerOrientation
 import eu.kanade.domain.entries.manga.model.readingMode
@@ -108,20 +112,24 @@ private fun ColumnScope.AutoscrollSettings(screenModel: ReaderSettingsScreenMode
 
     val intervalPref = screenModel.preferences.autoscrollInterval()
     val interval by intervalPref.collectAsState()
-    var text by remember(interval) {
-        mutableStateOf(if (interval > 0f) interval.toString() else "")
-    }
+    // FOX --> the text state is not keyed on the pref and the value is saved when the field loses
+    // focus or Done is pressed. Keyed on the pref, typing "15" saved "1" on the first key and
+    // reset the field to "1.0"
+    var text by remember { mutableStateOf(if (interval > 0f) interval.toString() else "") }
+    var hadFocus by remember { mutableStateOf(false) }
     val parsed = text.toDoubleOrNull()
     val isValid = parsed != null && parsed > 0.0 && parsed <= 9999.0
+    val save = {
+        parsed?.takeIf { isValid }?.let { intervalPref.set(it.toFloat()) }
+        Unit
+    }
 
     OutlinedTextField(
         value = text,
-        onValueChange = {
-            text = it
-            val newValue = it.toDoubleOrNull()
-            if (newValue != null && newValue > 0.0 && newValue <= 9999.0) {
-                intervalPref.set(newValue.toFloat())
-            }
+        onValueChange = { text = it },
+        modifier = Modifier.onFocusChanged { state ->
+            if (hadFocus && !state.isFocused) save()
+            hadFocus = state.isFocused
         },
         label = { Text(stringResource(FXMR.strings.eh_autoscroll_interval)) },
         isError = !isValid,
@@ -137,7 +145,8 @@ private fun ColumnScope.AutoscrollSettings(screenModel: ReaderSettingsScreenMode
             )
         },
         singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { save() }),
     )
 }
 // FOX <--
