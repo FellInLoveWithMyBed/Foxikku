@@ -26,8 +26,17 @@ class GetEnabledMangaSources(
                 preferences.dataSaverExcludedSources().changes(),
                 // SY <--
             ) { a, b, c -> Triple(a, b, c) },
+            // FOX -->
+            preferences.sourcesTabSourcesInCategories().changes(),
+            // FOX <--
             repository.getMangaSources(),
-        ) { pinnedSourceIds, enabledLanguages, (disabledSources, lastUsedSource, excludedFromDataSaver), sources ->
+        ) {
+                pinnedSourceIds,
+                enabledLanguages,
+                (disabledSources, lastUsedSource, excludedFromDataSaver),
+                sourcesInCategories,
+                sources,
+            ->
             sources
                 .filter { it.lang in enabledLanguages || it.id == LocalMangaSource.ID }
                 .filterNot { it.id.toString() in disabledSources }
@@ -39,6 +48,9 @@ class GetEnabledMangaSources(
                         // SY -->
                         isExcludedFromDataSaver = it.id.toString() in excludedFromDataSaver,
                         // SY <--
+                        // FOX -->
+                        category = sourcesInCategories.categoryOf(it.id),
+                        // FOX <--
                     )
                     val toFlatten = mutableListOf(source)
                     if (source.id == lastUsedSource) {
@@ -50,3 +62,9 @@ class GetEnabledMangaSources(
             .distinctUntilChanged()
     }
 }
+
+// FOX --> "sourceId|category" entries, ported from Anikku
+private fun Set<String>.categoryOf(sourceId: Long): String? {
+    return firstOrNull { it.substringBefore('|') == sourceId.toString() }?.substringAfter('|')
+}
+// FOX <--

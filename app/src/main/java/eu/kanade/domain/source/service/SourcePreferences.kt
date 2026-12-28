@@ -158,6 +158,20 @@ class SourcePreferences(
     }
     // SY <--
 
+    // FOX --> source categories, ported from Anikku (sourcesTabCategories / sourcesTabSourcesInCategories).
+    // Manga categories use the Anikku key names; anime categories have their own keys.
+    fun sourcesTabCategories() = preferenceStore.getStringSet("sources_tab_categories", mutableSetOf())
+
+    fun sourcesTabAnimeCategories() =
+        preferenceStore.getStringSet("sources_tab_anime_categories", mutableSetOf())
+
+    fun sourcesTabSourcesInCategories() =
+        preferenceStore.getStringSet("sources_tab_source_categories", mutableSetOf())
+
+    fun sourcesTabAnimeSourcesInCategories() =
+        preferenceStore.getStringSet("sources_tab_anime_source_categories", mutableSetOf())
+    // FOX <--
+
     // FOX --> related manga suggestions, ported from Komikku/Anikku
     fun relatedMangas() = preferenceStore.getBoolean("related_mangas", true)
     // FOX <--

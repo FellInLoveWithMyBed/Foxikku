@@ -11,6 +11,9 @@ data class Source(
     // SY -->
     val isExcludedFromDataSaver: Boolean = false,
     // SY <--
+    // FOX --> source categories, ported from Anikku. null is the default group.
+    val category: String? = null,
+    // FOX <--
 ) {
 
     val visualName: String
@@ -21,7 +24,10 @@ data class Source(
 
     val key: () -> String = {
         when {
-            isUsedLast -> "$id-lastused"
+            // FOX -->
+            isUsedLast -> "$id-lastused-${category.orEmpty()}"
+            category != null -> "$id-${category}"
+            // FOX <--
             else -> "$id"
         }
     }
