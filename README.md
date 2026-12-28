@@ -69,6 +69,13 @@ Android Studio with a JDK 17 toolchain is the easiest way to build the app.
 ./gradlew :app:assembleDebug
 ```
 
+### Download a pre-built APK
+
+Every push to `main` builds the app in GitHub Actions and uploads the APK as a workflow
+artifact. Open the run on the **Actions** tab, pick the latest run, and download the
+`foxikku-apk` artifact. A version tag (`v*`) also creates a GitHub release with the
+signed APK attached.
+
 The full app needs about 8 GB of RAM. On a smaller machine, check a single module instead:
 
 ```bash
