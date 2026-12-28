@@ -10,6 +10,8 @@ import tachiyomi.data.handlers.manga.MangaDatabaseHandler
 import tachiyomi.domain.category.manga.interactor.GetMangaCategories
 import tachiyomi.domain.entries.manga.interactor.GetMangaByUrlAndSourceId
 import tachiyomi.domain.entries.manga.interactor.MangaFetchInterval
+import tachiyomi.domain.entries.manga.interactor.SetCustomMangaInfo
+import tachiyomi.domain.entries.manga.model.CustomMangaInfo
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.items.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.items.chapter.model.Chapter
@@ -30,6 +32,9 @@ class MangaRestorer(
     private val updateManga: UpdateManga = Injekt.get(),
     private val getTracks: GetMangaTracks = Injekt.get(),
     private val insertTrack: InsertMangaTrack = Injekt.get(),
+    // FOX --> custom manga info
+    private val setCustomMangaInfo: SetCustomMangaInfo = Injekt.get(),
+    // FOX <--
     fetchInterval: MangaFetchInterval = Injekt.get(),
 ) {
 
@@ -56,6 +61,9 @@ class MangaRestorer(
         backupManga: BackupManga,
         backupCategories: List<BackupCategory>,
     ) {
+        // FOX --> custom manga info is restored after the transaction, it writes to the database itself
+        var restoredMangaId: Long? = null
+        // FOX <--
         handler.await(inTransaction = true) {
             val dbManga = findExistingManga(backupManga)
             val manga = backupManga.getMangaImpl()
@@ -64,6 +72,9 @@ class MangaRestorer(
             } else {
                 restoreExistingManga(manga, dbManga)
             }
+            // FOX -->
+            restoredMangaId = restoredManga.id
+            // FOX <--
 
             restoreMangaDetails(
                 manga = restoredManga,
@@ -75,7 +86,42 @@ class MangaRestorer(
                 excludedScanlators = backupManga.excludedScanlators,
             )
         }
+        // FOX -->
+        restoredMangaId?.let { mangaId ->
+            restoreEditedInfo(backupManga.getCustomMangaInfo(mangaId))
+        }
+        // FOX <--
     }
+
+    // FOX --> custom manga info
+    private suspend fun restoreEditedInfo(customMangaInfo: CustomMangaInfo?) {
+        customMangaInfo ?: return
+        setCustomMangaInfo.set(customMangaInfo)
+    }
+
+    private fun BackupManga.getCustomMangaInfo(mangaId: Long): CustomMangaInfo? {
+        if (customTitle != null ||
+            customArtist != null ||
+            customAuthor != null ||
+            customThumbnailUrl != null ||
+            customDescription != null ||
+            customGenre != null ||
+            customStatus != 0
+        ) {
+            return CustomMangaInfo(
+                id = mangaId,
+                title = customTitle,
+                author = customAuthor,
+                artist = customArtist,
+                thumbnailUrl = customThumbnailUrl,
+                description = customDescription,
+                genre = customGenre,
+                status = customStatus.takeUnless { it == 0 }?.toLong(),
+            )
+        }
+        return null
+    }
+    // FOX <--
 
     private suspend fun findExistingManga(backupManga: BackupManga): Manga? {
         return getMangaByUrlAndSourceId.await(backupManga.url, backupManga.source)

@@ -2,9 +2,15 @@ package tachiyomi.data.entries.manga
 
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import tachiyomi.domain.entries.manga.model.Manga
+import tachiyomi.domain.entries.manga.repository.CustomMangaRepository
 import tachiyomi.domain.library.manga.LibraryManga
+import uy.kohesive.injekt.injectLazy
 
 object MangaMapper {
+    // FOX --> custom manga info. The edited values win over the values of the source.
+    private val customMangaRepository: CustomMangaRepository by injectLazy()
+    // FOX <--
+
     fun mapManga(
         id: Long,
         source: Long,
@@ -31,31 +37,45 @@ object MangaMapper {
         version: Long,
         @Suppress("UNUSED_PARAMETER")
         isSyncing: Long,
-    ): Manga = Manga(
-        id = id,
-        source = source,
-        favorite = favorite,
-        lastUpdate = lastUpdate ?: 0,
-        nextUpdate = nextUpdate ?: 0,
-        fetchInterval = calculateInterval.toInt(),
-        dateAdded = dateAdded,
-        viewerFlags = viewerFlags,
-        chapterFlags = chapterFlags,
-        coverLastModified = coverLastModified,
-        url = url,
-        title = title,
-        artist = artist,
-        author = author,
-        description = description,
-        genre = genre,
-        status = status,
-        thumbnailUrl = thumbnailUrl,
-        updateStrategy = updateStrategy,
-        initialized = initialized,
-        lastModifiedAt = lastModifiedAt,
-        favoriteModifiedAt = favoriteModifiedAt,
-        version = version,
-    )
+    ): Manga {
+        // FOX --> custom manga info. An edited value wins over the value of the source.
+        val customInfo = customMangaRepository.get(id)
+        // FOX <--
+        return Manga(
+            id = id,
+            source = source,
+            favorite = favorite,
+            lastUpdate = lastUpdate ?: 0,
+            nextUpdate = nextUpdate ?: 0,
+            fetchInterval = calculateInterval.toInt(),
+            dateAdded = dateAdded,
+            viewerFlags = viewerFlags,
+            chapterFlags = chapterFlags,
+            coverLastModified = coverLastModified,
+            url = url,
+            title = customInfo?.title ?: title,
+            artist = customInfo?.artist ?: artist,
+            author = customInfo?.author ?: author,
+            description = customInfo?.description ?: description,
+            genre = customInfo?.genre ?: genre,
+            status = customInfo?.status ?: status,
+            thumbnailUrl = customInfo?.thumbnailUrl ?: thumbnailUrl,
+            updateStrategy = updateStrategy,
+            initialized = initialized,
+            lastModifiedAt = lastModifiedAt,
+            favoriteModifiedAt = favoriteModifiedAt,
+            version = version,
+            // FOX --> the values of the source, used by the backup
+            ogTitle = title,
+            ogAuthor = author,
+            ogArtist = artist,
+            ogDescription = description,
+            ogGenre = genre,
+            ogStatus = status,
+            ogThumbnailUrl = thumbnailUrl,
+            // FOX <--
+        )
+    }
 
     fun mapLibraryManga(
         id: Long,

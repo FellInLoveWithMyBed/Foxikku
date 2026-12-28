@@ -1,0 +1,14 @@
+-- FOX --> Custom manga info, ported from Komikku's edited manga info.
+CREATE TABLE custom_manga_info (
+    manga_id INTEGER NOT NULL PRIMARY KEY,
+    title TEXT,
+    author TEXT,
+    artist TEXT,
+    thumbnail_url TEXT,
+    description TEXT,
+    genre TEXT,
+    status INTEGER,
+    FOREIGN KEY(manga_id) REFERENCES mangas (_id)
+    ON DELETE CASCADE
+);
+-- FOX <--

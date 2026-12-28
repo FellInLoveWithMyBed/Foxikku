@@ -1,0 +1,28 @@
+-- FOX --> Custom manga info, ported from Komikku's edited manga info (MangaRestorer / MangaBackupCreator).
+-- The genre list is stored as a JSON array text, so the table needs no column adapter.
+CREATE TABLE custom_manga_info (
+    manga_id INTEGER NOT NULL PRIMARY KEY,
+    title TEXT,
+    author TEXT,
+    artist TEXT,
+    thumbnail_url TEXT,
+    description TEXT,
+    genre TEXT,
+    status INTEGER,
+    FOREIGN KEY(manga_id) REFERENCES mangas (_id)
+    ON DELETE CASCADE
+);
+-- FOX <--
+
+getAll:
+SELECT * FROM custom_manga_info;
+
+getById:
+SELECT * FROM custom_manga_info WHERE manga_id = :mangaId;
+
+upsert:
+INSERT OR REPLACE INTO custom_manga_info(manga_id, title, author, artist, thumbnail_url, description, genre, status)
+VALUES (:mangaId, :title, :author, :artist, :thumbnailUrl, :description, :genre, :status);
+
+deleteById:
+DELETE FROM custom_manga_info WHERE manga_id = :mangaId;

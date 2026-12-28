@@ -32,6 +32,17 @@ data class Manga(
     val lastModifiedAt: Long,
     val favoriteModifiedAt: Long?,
     val version: Long,
+
+    // FOX --> custom manga info. These are the values of the source, before the user's edits.
+    // The fields above hold the edited values when the user made an edit.
+    val ogTitle: String = title,
+    val ogAuthor: String? = author,
+    val ogArtist: String? = artist,
+    val ogDescription: String? = description,
+    val ogGenre: List<String>? = genre,
+    val ogStatus: Long = status,
+    val ogThumbnailUrl: String? = thumbnailUrl,
+    // FOX <--
 ) : Serializable {
 
     val expectedNextUpdate: Instant?

@@ -9,6 +9,8 @@ import eu.kanade.tachiyomi.data.backup.models.backupMangaTrackMapper
 import eu.kanade.tachiyomi.ui.reader.setting.ReadingMode
 import tachiyomi.data.handlers.manga.MangaDatabaseHandler
 import tachiyomi.domain.category.manga.interactor.GetMangaCategories
+import tachiyomi.domain.entries.manga.interactor.GetCustomMangaInfo
+import tachiyomi.domain.entries.manga.model.CustomMangaInfo
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.history.manga.interactor.GetMangaHistory
 import uy.kohesive.injekt.Injekt
@@ -18,6 +20,9 @@ class MangaBackupCreator(
     private val handler: MangaDatabaseHandler = Injekt.get(),
     private val getCategories: GetMangaCategories = Injekt.get(),
     private val getHistory: GetMangaHistory = Injekt.get(),
+    // FOX --> custom manga info
+    private val getCustomMangaInfo: GetCustomMangaInfo = Injekt.get(),
+    // FOX <--
 ) {
 
     suspend operator fun invoke(mangas: List<Manga>, options: BackupOptions): List<BackupManga> {
@@ -28,7 +33,10 @@ class MangaBackupCreator(
 
     private suspend fun backupManga(manga: Manga, options: BackupOptions): BackupManga {
         // Entry for this manga
-        val mangaObject = manga.toBackupManga()
+        // FOX --> custom manga info is always written, the source values stay in the usual fields
+        val customMangaInfo = getCustomMangaInfo.get(manga.id)
+        val mangaObject = manga.toBackupManga(customMangaInfo)
+        // FOX <--
 
         mangaObject.excludedScanlators = handler.awaitList {
             excluded_scanlatorsQueries.getExcludedScanlatorsByMangaId(manga.id)
@@ -79,16 +87,17 @@ class MangaBackupCreator(
     }
 }
 
-private fun Manga.toBackupManga() =
+// FOX --> custom manga info. The usual fields hold the values of the source, not the edits.
+private fun Manga.toBackupManga(customMangaInfo: CustomMangaInfo?) =
     BackupManga(
         url = this.url,
-        title = this.title,
-        artist = this.artist,
-        author = this.author,
-        description = this.description,
-        genre = this.genre.orEmpty(),
-        status = this.status.toInt(),
-        thumbnailUrl = this.thumbnailUrl,
+        title = this.ogTitle,
+        artist = this.ogArtist,
+        author = this.ogAuthor,
+        description = this.ogDescription,
+        genre = this.ogGenre.orEmpty(),
+        status = this.ogStatus.toInt(),
+        thumbnailUrl = this.ogThumbnailUrl,
         favorite = this.favorite,
         source = this.source,
         dateAdded = this.dateAdded,
@@ -99,4 +108,15 @@ private fun Manga.toBackupManga() =
         lastModifiedAt = this.lastModifiedAt,
         favoriteModifiedAt = this.favoriteModifiedAt,
         version = this.version,
-    )
+    ).also { backupManga ->
+        customMangaInfo?.let {
+            backupManga.customTitle = it.title
+            backupManga.customArtist = it.artist
+            backupManga.customAuthor = it.author
+            backupManga.customThumbnailUrl = it.thumbnailUrl
+            backupManga.customDescription = it.description
+            backupManga.customGenre = it.genre
+            backupManga.customStatus = it.status?.toInt() ?: 0
+        }
+    }
+// FOX <--
