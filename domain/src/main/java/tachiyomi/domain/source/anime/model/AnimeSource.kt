@@ -23,7 +23,9 @@ data class AnimeSource(
         when {
             // FOX -->
             isUsedLast -> "$id-lastused-${category.orEmpty()}"
-            category != null -> "$id-${category}"
+
+            category != null -> "$id-$category"
+
             // FOX <--
             else -> "$id"
         }
