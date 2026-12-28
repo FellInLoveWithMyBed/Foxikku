@@ -24,6 +24,10 @@ import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
 import eu.kanade.tachiyomi.data.library.anime.AnimeLibraryUpdateNotifier
 import eu.kanade.tachiyomi.data.notification.NotificationHandler
 import eu.kanade.tachiyomi.data.torrent.service.TorrentServerService
+// FOX --> skip broken tracks (Anikku v0.2.1)
+import eu.kanade.tachiyomi.network.NetworkHelper
+import eu.kanade.tachiyomi.network.await
+// FOX <--
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.player.loader.EpisodeLoader
 import eu.kanade.tachiyomi.ui.player.loader.HosterLoader
@@ -36,7 +40,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+// FOX --> skip broken tracks (Anikku v0.2.1)
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+// FOX <--
 import kotlinx.coroutines.delay
+// FOX --> skip broken tracks (Anikku v0.2.1)
+import kotlinx.coroutines.ensureActive
+// FOX <--
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -53,6 +65,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.suspendCancellableCoroutine
 import logcat.LogPriority
+// FOX --> skip broken tracks
+import okhttp3.Headers
+import okhttp3.OkHttpClient
+import okhttp3.Request
+// FOX <--
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.storage.extension
 import tachiyomi.core.common.util.lang.launchIO
@@ -126,6 +143,12 @@ class AnimeDownloader(
      */
     val isRunning: Boolean
         get() = downloaderJob?.isActive ?: false
+
+    // FOX --> skip broken tracks
+    private val networkService: NetworkHelper by injectLazy()
+    private val client: OkHttpClient
+        get() = networkService.client
+    // FOX <--
 
     init {
         scope.launch {
@@ -585,7 +608,9 @@ class AnimeDownloader(
         }
 
         FFmpegKitConfig.setLogRedirectionStrategy(LogRedirectionStrategy.ALWAYS_PRINT_LOGS)
-        val ffmpegOptions = getFFmpegOptions(video, headerOptions, ffmpegFilename())
+        // FOX --> skip broken tracks
+        val ffmpegOptions = getFFmpegOptions(video, headers, headerOptions, ffmpegFilename())
+        // FOX <--
         val ffprobeCommand = { file: String, ffprobeHeaders: String? ->
             FFmpegKitConfig.parseArguments(
                 "${ffprobeHeaders?.plus(" ") ?: ""}-v quiet -show_entries " +
@@ -635,7 +660,14 @@ class AnimeDownloader(
         }
     }
 
-    private fun getFFmpegOptions(video: Video, headerOptions: String, ffmpegFilename: String): Array<String> {
+    // FOX --> skip broken tracks
+    private suspend fun getFFmpegOptions(
+        video: Video,
+        headers: Headers,
+        headerOptions: String,
+        ffmpegFilename: String,
+    ): Array<String> {
+        // FOX <--
         fun formatInputs(tracks: List<Track>) = tracks.joinToString(" ", postfix = " ") {
             buildList {
                 if (it.url.startsWith("http")) {
@@ -654,13 +686,19 @@ class AnimeDownloader(
             "-metadata:s:$type:$i \"title=${track.lang}\""
         }.joinToString(" ")
 
-        val subtitleInputs = formatInputs(video.subtitleTracks)
-        val subtitleMaps = formatMaps(video.subtitleTracks, "s")
-        val subtitleMetadata = formatMetadata(video.subtitleTracks, "s")
+        // FOX --> skip broken tracks
+        val subtitleTracks = filterTracks(video.subtitleTracks, headers)
+        // FOX <--
+        val subtitleInputs = formatInputs(subtitleTracks)
+        val subtitleMaps = formatMaps(subtitleTracks, "s")
+        val subtitleMetadata = formatMetadata(subtitleTracks, "s")
 
-        val audioInputs = formatInputs(video.audioTracks)
-        val audioMaps = formatMaps(video.audioTracks, "a", video.subtitleTracks.size)
-        val audioMetadata = formatMetadata(video.audioTracks, "a")
+        // FOX --> skip broken tracks
+        val audioTracks = filterTracks(video.audioTracks, headers)
+        // FOX <--
+        val audioInputs = formatInputs(audioTracks)
+        val audioMaps = formatMaps(audioTracks, "a", subtitleTracks.size)
+        val audioMetadata = formatMetadata(audioTracks, "a")
 
         val sourceStreamOptions = video.ffmpegStreamArgs.joinToString(" ") { (key, value) ->
             "-$key \"$value\""
@@ -690,6 +728,46 @@ class AnimeDownloader(
 
         return FFmpegKitConfig.parseArguments(command)
     }
+
+    // FOX --> skip broken tracks, from Anikku v0.2.1
+    private suspend fun filterTracks(tracks: List<Track>, headers: Headers): List<Track> {
+        if (!preferences.ignoreBrokenTracks().get()) return tracks
+
+        return coroutineScope {
+            tracks.map { track ->
+                async {
+                    // Keep non-http URL tracks
+                    if (!track.url.startsWith("http")) return@async track
+                    try {
+                        val request = Request.Builder()
+                            .url(track.url)
+                            .headers(headers)
+                            .head()
+                            .build()
+
+                        // Same subtitle CDNs reject HEAD with 405/501; fall back to a ranged GET
+                        val headCode = client.newCall(request).await().use { it.code }
+                        if (headCode != 405 && headCode != 501) {
+                            return@async if (headCode in 200..299) track else null
+                        }
+
+                        val rangedRequest = Request.Builder()
+                            .url(track.url)
+                            .headers(headers)
+                            .header("Range", "bytes=0-0")
+                            .build()
+                        return@async client.newCall(rangedRequest).await().use {
+                            if (it.isSuccessful) track else null
+                        }
+                    } catch (_: Exception) {
+                        currentCoroutineContext().ensureActive()
+                        null
+                    }
+                }
+            }.awaitAll().filterNotNull()
+        }
+    }
+    // FOX <--
 
     private suspend fun getDuration(ffprobeCommand: Array<String>): Float? {
         return suspendCancellableCoroutine { continuation ->

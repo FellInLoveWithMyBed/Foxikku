@@ -11,6 +11,10 @@ class DownloadPreferences(
         true,
     )
 
+    // FOX --> skip broken external tracks before download (Anikku v0.2.1)
+    fun ignoreBrokenTracks() = preferenceStore.getBoolean("pref_download_ignore_broken_tracks", false)
+    // FOX <--
+
     fun useExternalDownloader() = preferenceStore.getBoolean("use_external_downloader", false)
 
     fun externalDownloaderSelection() = preferenceStore.getString(

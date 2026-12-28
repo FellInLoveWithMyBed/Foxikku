@@ -66,6 +66,10 @@ import tachiyomi.i18n.disabled
 import tachiyomi.i18n.download_ahead
 import tachiyomi.i18n.fifth_to_last
 import tachiyomi.i18n.fourth_to_last
+// FOX --> skip broken tracks (Anikku v0.2.1)
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.pref_download_ignore_broken_tracks
+// FOX <--
 import tachiyomi.i18n.last_read_chapter
 import tachiyomi.i18n.next_unread_chapters
 import tachiyomi.i18n.off
@@ -122,6 +126,12 @@ object SettingsDownloadScreen : SearchableSettings {
                 preference = downloadPreferences.downloadOnlyOverWifi(),
                 title = stringResource(MR.strings.connected_to_wifi),
             ),
+            // FOX --> skip broken external tracks (Anikku v0.2.1)
+            Preference.PreferenceItem.SwitchPreference(
+                preference = downloadPreferences.ignoreBrokenTracks(),
+                title = stringResource(FXMR.strings.pref_download_ignore_broken_tracks),
+            ),
+            // FOX <--
             Preference.PreferenceItem.TextPreference(
                 title = stringResource(AYMR.strings.download_speed_limit),
                 subtitle = if (speedLimit == 0) {
