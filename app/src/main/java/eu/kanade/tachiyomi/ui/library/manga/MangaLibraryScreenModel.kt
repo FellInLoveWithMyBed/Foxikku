@@ -28,6 +28,7 @@ import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.HttpSource
 import eu.kanade.tachiyomi.util.chapter.getNextUnread
 import eu.kanade.tachiyomi.util.removeCovers
+import exh.util.isLewd
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.mutate
@@ -159,6 +160,9 @@ class MangaLibraryScreenModel(
                     prefs.filterBookmarked,
                     prefs.filterCompleted,
                     prefs.filterIntervalCustom,
+                    // FOX -->
+                    prefs.filterLewd,
+                    // FOX <--
                 ) +
                     trackFilter.values
                 ).any { it != TriState.DISABLED }
@@ -185,6 +189,9 @@ class MangaLibraryScreenModel(
         val filterBookmarked = prefs.filterBookmarked
         val filterCompleted = prefs.filterCompleted
         val filterIntervalCustom = prefs.filterIntervalCustom
+        // FOX -->
+        val filterLewd = prefs.filterLewd
+        // FOX <--
 
         val isNotLoggedInAnyTrack = trackingFilter.isEmpty()
 
@@ -224,6 +231,12 @@ class MangaLibraryScreenModel(
             }
         }
 
+        // FOX --> lewd filter, ported from Komikku
+        val filterFnLewd: (MangaLibraryItem) -> Boolean = {
+            applyFilter(filterLewd) { it.libraryManga.manga.isLewd() }
+        }
+        // FOX <--
+
         val filterFnTracking: (MangaLibraryItem) -> Boolean = tracking@{ item ->
             if (isNotLoggedInAnyTrack || trackFiltersIsIgnored) return@tracking true
 
@@ -244,6 +257,9 @@ class MangaLibraryScreenModel(
                 filterFnBookmarked(it) &&
                 filterFnCompleted(it) &&
                 filterFnIntervalCustom(it) &&
+                // FOX -->
+                filterFnLewd(it) &&
+                // FOX <--
                 filterFnTracking(it)
         }
 
@@ -354,6 +370,9 @@ class MangaLibraryScreenModel(
             libraryPreferences.filterBookmarkedManga().changes(),
             libraryPreferences.filterCompletedManga().changes(),
             libraryPreferences.filterIntervalCustom().changes(),
+            // FOX -->
+            libraryPreferences.filterLewd().changes(),
+            // FOX <--
         ) {
             ItemPreferences(
                 downloadBadge = it[0] as Boolean,
@@ -368,6 +387,9 @@ class MangaLibraryScreenModel(
                 filterBookmarked = it[9] as TriState,
                 filterCompleted = it[10] as TriState,
                 filterIntervalCustom = it[11] as TriState,
+                // FOX -->
+                filterLewd = it[12] as TriState,
+                // FOX <--
             )
         }
     }
@@ -750,6 +772,9 @@ class MangaLibraryScreenModel(
         val filterBookmarked: TriState,
         val filterCompleted: TriState,
         val filterIntervalCustom: TriState,
+        // FOX -->
+        val filterLewd: TriState,
+        // FOX <--
     )
 
     @Immutable

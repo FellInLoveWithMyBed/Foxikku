@@ -144,6 +144,11 @@ class LibraryPreferences(
     fun filterCompletedManga() =
         preferenceStore.getEnum("pref_filter_library_completed_v2", TriState.DISABLED)
 
+    // FOX --> lewd filter, ported from Komikku
+    fun filterLewd() =
+        preferenceStore.getEnum("pref_filter_library_lewd", TriState.DISABLED)
+    // FOX <--
+
     fun filterTrackedAnime(id: Int) =
         preferenceStore.getEnum("pref_filter_animelib_tracked_${id}_v2", TriState.DISABLED)
 
