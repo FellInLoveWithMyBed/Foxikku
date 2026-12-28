@@ -18,6 +18,10 @@ import eu.kanade.core.preference.asState
 import eu.kanade.domain.entries.manga.interactor.UpdateManga
 import eu.kanade.domain.entries.manga.model.toDomainManga
 import eu.kanade.domain.source.manga.interactor.GetMangaIncognitoState
+import tachiyomi.domain.source.manga.interactor.DeleteSavedSearchById
+import tachiyomi.domain.source.manga.interactor.GetSavedSearchBySourceId
+import tachiyomi.domain.source.manga.interactor.InsertSavedSearch
+import tachiyomi.domain.source.manga.model.SavedSearch
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.domain.track.manga.interactor.AddMangaTracks
 import eu.kanade.presentation.util.ioCoroutineScope
@@ -37,13 +41,16 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import tachiyomi.core.common.preference.CheckboxState
 import tachiyomi.core.common.preference.mapAsCheckboxState
 import tachiyomi.core.common.util.lang.launchIO
+import tachiyomi.core.common.util.lang.launchNonCancellable
 import tachiyomi.domain.category.manga.interactor.GetMangaCategories
 import tachiyomi.domain.category.manga.interactor.SetMangaCategories
 import tachiyomi.domain.category.model.Category
@@ -78,6 +85,9 @@ class BrowseMangaSourceScreenModel(
     private val updateManga: UpdateManga = Injekt.get(),
     private val addTracks: AddMangaTracks = Injekt.get(),
     private val getIncognitoState: GetMangaIncognitoState = Injekt.get(),
+    private val getSavedSearchBySourceId: GetSavedSearchBySourceId = Injekt.get(),
+    private val insertSavedSearch: InsertSavedSearch = Injekt.get(),
+    private val deleteSavedSearchById: DeleteSavedSearchById = Injekt.get(),
 ) : StateScreenModel<BrowseMangaSourceScreenModel.State>(State(Listing.valueOf(listingQuery))) {
 
     var displayMode by sourcePreferences.sourceDisplayMode().asState(screenModelScope)
@@ -106,6 +116,14 @@ class BrowseMangaSourceScreenModel(
         if (!getIncognitoState.await(source.id)) {
             sourcePreferences.lastUsedMangaSource().set(source.id)
         }
+
+        // FOX --> saved searches, ported from Anikku
+        getSavedSearchBySourceId.subscribe(sourceId)
+            .onEach { searches ->
+                mutableState.update { it.copy(savedSearches = searches.toImmutableList()) }
+            }
+            .launchIn(screenModelScope)
+        // FOX <--
     }
 
     // FOX --> bulk favourite, ported from Komikku
@@ -352,6 +370,63 @@ class BrowseMangaSourceScreenModel(
         setDialog(Dialog.Filter)
     }
 
+    // FOX --> saved searches, ported from Anikku (filter restore disabled)
+    fun onSaveSearch() {
+        screenModelScope.launchIO {
+            val names = state.value.savedSearches.map { it.name }.toImmutableList()
+            setDialog(Dialog.CreateSavedSearch(names))
+        }
+    }
+
+    fun saveSearch(name: String) {
+        screenModelScope.launchNonCancellable {
+            val source = source
+            if (source !is CatalogueSource) return@launchNonCancellable
+            val query = state.value.toolbarQuery?.takeUnless {
+                it.isBlank() || it == GetRemoteManga.QUERY_POPULAR || it == GetRemoteManga.QUERY_LATEST
+            }?.trim()
+            insertSavedSearch.await(
+                SavedSearch(
+                    id = -1,
+                    source = source.id,
+                    name = name.trim(),
+                    query = query,
+                    filtersJson = null,
+                ),
+            )
+        }
+    }
+
+    fun onSavedSearch(savedSearch: SavedSearch, onToast: (String) -> Unit) {
+        screenModelScope.launchIO {
+            val source = source
+            if (source !is CatalogueSource) return@launchIO
+            setDialog(null)
+            mutableState.update {
+                it.copy(
+                    listing = Listing.Search(
+                        query = savedSearch.query,
+                        filters = source.getFilterList(),
+                        savedSearchId = savedSearch.id,
+                    ),
+                    filters = source.getFilterList(),
+                    toolbarQuery = savedSearch.query,
+                )
+            }
+        }
+    }
+
+    fun onSavedSearchPress(savedSearch: SavedSearch) {
+        mutableState.update { it.copy(dialog = Dialog.DeleteSavedSearch(savedSearch.id, savedSearch.name)) }
+    }
+
+    fun deleteSearch(savedSearchId: Long) {
+        screenModelScope.launchNonCancellable {
+            deleteSavedSearchById.await(savedSearchId)
+        }
+    }
+    // FOX <--
+
     fun setDialog(dialog: Dialog?) {
         mutableState.update { it.copy(dialog = dialog) }
     }
@@ -363,7 +438,13 @@ class BrowseMangaSourceScreenModel(
     sealed class Listing(open val query: String?, open val filters: FilterList) {
         data object Popular : Listing(query = GetRemoteManga.QUERY_POPULAR, filters = FilterList())
         data object Latest : Listing(query = GetRemoteManga.QUERY_LATEST, filters = FilterList())
-        data class Search(override val query: String?, override val filters: FilterList) : Listing(
+        data class Search(
+            override val query: String?,
+            override val filters: FilterList,
+            // FOX --> saved search id, ported from Anikku
+            val savedSearchId: Long? = null,
+            // FOX <--
+        ) : Listing(
             query = query,
             filters = filters,
         )
@@ -388,6 +469,10 @@ class BrowseMangaSourceScreenModel(
             val initialSelection: ImmutableList<CheckboxState.State<Category>>,
         ) : Dialog
         data class Migrate(val newManga: Manga, val oldManga: Manga) : Dialog
+        // FOX --> saved searches, ported from Anikku
+        data class CreateSavedSearch(val currentSavedSearches: ImmutableList<String>) : Dialog
+        data class DeleteSavedSearch(val idToDelete: Long, val name: String) : Dialog
+        // FOX <--
     }
 
     @Immutable
@@ -396,6 +481,9 @@ class BrowseMangaSourceScreenModel(
         val filters: FilterList = FilterList(),
         val toolbarQuery: String? = null,
         val dialog: Dialog? = null,
+        // FOX --> saved searches, ported from Anikku
+        val savedSearches: ImmutableList<SavedSearch> = persistentListOf(),
+        // FOX <--
     ) {
         val isUserQuery get() = listing is Listing.Search && !listing.query.isNullOrEmpty()
     }

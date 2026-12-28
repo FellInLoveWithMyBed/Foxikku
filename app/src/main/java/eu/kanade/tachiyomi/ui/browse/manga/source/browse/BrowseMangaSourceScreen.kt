@@ -33,6 +33,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import cafe.adriel.voyager.core.model.rememberScreenModel
@@ -40,6 +42,8 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.core.util.ifMangaSourcesLoaded
 import eu.kanade.presentation.browse.RemoveEntryDialog
+import eu.kanade.presentation.browse.SavedSearchCreateDialog
+import eu.kanade.presentation.browse.SavedSearchDeleteDialog
 import eu.kanade.presentation.browse.manga.BrowseSourceContent
 import eu.kanade.presentation.browse.manga.MissingSourceScreen
 import eu.kanade.presentation.browse.manga.components.BrowseMangaSourceToolbar
@@ -247,6 +251,21 @@ data class BrowseMangaSourceScreen(
                                     },
                                 )
                             }
+                            // FOX --> saved searches, ported from Anikku
+                            state.savedSearches.forEach { savedSearch ->
+                                FilterChip(
+                                    selected = state.listing is Listing.Search &&
+                                        (state.listing as Listing.Search).savedSearchId == savedSearch.id,
+                                    onClick = { screenModel.onSavedSearch(savedSearch) { _ -> } },
+                                    modifier = Modifier.pointerInput(savedSearch.id) {
+                                        detectTapGestures(
+                                            onLongPress = { screenModel.onSavedSearchPress(savedSearch) },
+                                        )
+                                    },
+                                    label = { Text(text = savedSearch.name) },
+                                )
+                            }
+                            // FOX <--
                         }
                     }
                     // FOX <--
@@ -325,6 +344,9 @@ data class BrowseMangaSourceScreen(
                     onReset = screenModel::resetFilters,
                     onFilter = { screenModel.search(filters = state.filters) },
                     onUpdate = screenModel::setFilters,
+                    // FOX --> saved searches, ported from Anikku
+                    onSave = screenModel::onSaveSearch,
+                    // FOX <--
                 )
             }
 
@@ -363,6 +385,24 @@ data class BrowseMangaSourceScreen(
                     entryToRemove = dialog.manga.title,
                 )
             }
+
+            // FOX --> saved searches, ported from Anikku
+            is BrowseMangaSourceScreenModel.Dialog.CreateSavedSearch -> {
+                SavedSearchCreateDialog(
+                    onDismissRequest = onDismissRequest,
+                    currentSavedSearches = dialog.currentSavedSearches,
+                    saveSearch = screenModel::saveSearch,
+                )
+            }
+
+            is BrowseMangaSourceScreenModel.Dialog.DeleteSavedSearch -> {
+                SavedSearchDeleteDialog(
+                    onDismissRequest = onDismissRequest,
+                    name = dialog.name,
+                    deleteSavedSearch = { screenModel.deleteSearch(dialog.idToDelete) },
+                )
+            }
+            // FOX <--
 
             is BrowseMangaSourceScreenModel.Dialog.ChangeMangaCategory -> {
                 ChangeCategoryDialog(

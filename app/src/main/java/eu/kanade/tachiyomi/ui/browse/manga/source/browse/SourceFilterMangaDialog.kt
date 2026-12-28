@@ -20,6 +20,7 @@ import eu.kanade.tachiyomi.source.model.Filter
 import eu.kanade.tachiyomi.source.model.FilterList
 import tachiyomi.core.common.preference.TriState
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.action_add
 import tachiyomi.i18n.action_filter
 import tachiyomi.i18n.action_reset
 import tachiyomi.presentation.core.components.CheckboxItem
@@ -39,6 +40,9 @@ fun SourceFilterMangaDialog(
     onReset: () -> Unit,
     onFilter: () -> Unit,
     onUpdate: (FilterList) -> Unit,
+    // FOX --> saved searches, ported from Anikku (optional)
+    onSave: (() -> Unit)? = null,
+    // FOX <--
 ) {
     val updateFilters = { onUpdate(filters) }
 
@@ -60,6 +64,22 @@ fun SourceFilterMangaDialog(
                     }
 
                     Spacer(modifier = Modifier.weight(1f))
+
+                    // FOX --> saved searches, ported from Anikku
+                    if (onSave != null) {
+                        TextButton(onClick = {
+                            onSave()
+                            onDismissRequest()
+                        }) {
+                            Text(
+                                text = stringResource(MR.strings.action_add),
+                                style = LocalTextStyle.current.copy(
+                                    color = MaterialTheme.colorScheme.primary,
+                                ),
+                            )
+                        }
+                    }
+                    // FOX <--
 
                     Button(onClick = {
                         onFilter()
