@@ -79,6 +79,17 @@ One line per check. Tick only after you see it on the phone.
 - [ ] A challenge that cannot be solved: the request fails with the "cannot bypass" message instead of hanging, and no second WebView opens for the same host while one is solving.
 - [ ] No crash when the WebView renderer dies during a solve: only that request fails.
 
+## JVM unit tests and bug fixes (Fixer, 28 Dec 2026)
+Tests run on the computer, no phone. `:domain:testDebugUnitTest` passed (79 tests, 8 new) and `:app:testDebugUnitTest` passed (77 tests, 71 new); `spotlessCheck` passed for the whole repo (online, build lock held). Setup: the existing JUnit 5 + MockK + kotest JVM tests in `app` and `domain`; the project has no Robolectric, and no build file change was needed. Test helpers: `FakePreferenceStore`, `FakeMangaDatabaseHandler`, `LocalHttpServer` (loopback HTTP, no new dependency).
+- Saved searches and Feed: saved search and feed insert run in one open transaction and return the new id; an existing row is reused; a different query or global flag inserts a new row; feed reorder and partial updates work.
+- Feed limit: the limit is reached at 20 feeds, not 21 (bug fixed).
+- Library sync: WebDAV failed upload (412 or 500) returns null and keeps the etag; SyncYomi conflict returns null; a SyncYomi error is shown once; merge drops remote plain and obsolete secrets without private settings and moves them to private keys with private settings; a newer remote favorite change wins over a higher local version; parts not synced are dropped; remote removal unfavorites local entries; restore options follow the sync settings.
+- Secrets in backups and restore: legacy plain secrets move to private keys, obsolete keys are dropped, a filled private value wins over a plain one, an empty private value is replaced; the app backup keeps secrets out without private settings; a replaced WebDAV URL or username or SyncYomi host clears the secret under its private key (bug fixed: it deleted the old plain key).
+- Custom manga info: set/get/getAll, empty set removes, reset removes; the mapper applies edited values over the source values and keeps the og values; the backup keeps source values in the usual fields and edits in the custom fields, and restore reads them back.
+- Source categories: create, set, rename, delete, manga and anime kept apart, subscribe sorting, enabled sources show and refresh the category.
+- Lewd filter: adult tags, lewd source names, the E-Hentai/NHentai Non-H rule including E-Hentai language extensions by source name (bug fixed), old source ids, filter default off.
+- Not covered by these JVM tests: Android UI, real WebDAV/SyncYomi servers, the full backup creator/decoder and the full SyncManager (Android or Injekt needed). The phone checks above stay open.
+
 ## Notes
 - Items 16 (dock Read/Resume) and 21 (fast browsing) are parked. Andrea must define them.
 - Discord uses Anikku's application id for now; Andrea decides whether to register a Foxikku one.
