@@ -32,7 +32,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import logcat.LogPriority
 import mihon.domain.migration.usecase.MigrateMangaUseCase
-import mihon.feature.migration.list.model.ChapterInfo
+import mihon.feature.migration.list.model.MangaChapterInfo
 import mihon.feature.migration.list.model.MigratingManga
 import mihon.feature.migration.list.model.MigratingManga.SearchResult
 import mihon.feature.migration.list.search.SmartMangaSearchEngine
@@ -119,7 +119,7 @@ class MangaMigrationListScreenModel(
     }
 
     private suspend fun getChapterInfo(id: Long) = getChaptersByMangaId.await(id).let { chapters ->
-        ChapterInfo(
+        MangaChapterInfo(
             latestChapter = chapters.maxOfOrNull { it.chapterNumber },
             chapterCount = chapters.size,
         )
@@ -183,7 +183,7 @@ class MangaMigrationListScreenModel(
             if (result != null && result.first.thumbnailUrl == null) {
                 try {
                     updateManga.awaitUpdateFromSource(
-                        manga = result.first,
+                        localManga = result.first,
                         remoteManga = sourceManager.getOrStub(result.first.source)
                             .getMangaDetails(result.first.toSManga()),
                         manualFetch = true,
@@ -215,7 +215,7 @@ class MangaMigrationListScreenModel(
         manga: Manga,
         source: CatalogueSource,
         deepSearchMode: Boolean,
-    ): Pair<Manga, ChapterInfo>? {
+    ): Pair<Manga, MangaChapterInfo>? {
         return try {
             val searchResult = if (deepSearchMode) {
                 smartSearchEngine.deepSearch(source, manga.title)
@@ -301,7 +301,7 @@ class MangaMigrationListScreenModel(
 
             try {
                 updateManga.awaitUpdateFromSource(
-                    manga = result,
+                    localManga = result,
                     remoteManga = sourceManager.getOrStub(result.source).getMangaDetails(result.toSManga()),
                     manualFetch = true,
                 )

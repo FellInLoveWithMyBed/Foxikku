@@ -19,7 +19,7 @@ class MigratingManga(
 ) {
     val migrationScope = CoroutineScope(parentContext + SupervisorJob() + Dispatchers.Default)
 
-    var searchingJob: Deferred<Pair<Manga, ChapterInfo>?>? = null
+    var searchingJob: Deferred<Pair<Manga, MangaChapterInfo>?>? = null
 
     val searchResult = MutableStateFlow<SearchResult>(SearchResult.Searching)
 
@@ -35,4 +35,9 @@ class MigratingManga(
         ) : SearchResult
     }
 }
+
+data class MangaChapterInfo(
+    val chapterCount: Int,
+    val latestChapter: Double?,
+)
 // FOX <--
