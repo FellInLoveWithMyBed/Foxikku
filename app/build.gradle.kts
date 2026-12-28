@@ -344,6 +344,9 @@ dependencies {
 
     // Tests
     testImplementation(libs.bundles.test)
+    // FOX --> real SQLite in JVM tests for the database migrations
+    testImplementation(libs.sqldelight.sqlite.driver)
+    // FOX <--
 
     // For detecting memory leaks; see https://square.github.io/leakcanary/
     // debugImplementation(libs.leakcanary.android)

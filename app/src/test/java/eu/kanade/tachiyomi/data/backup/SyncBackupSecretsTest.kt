@@ -19,6 +19,8 @@ class SyncBackupSecretsTest {
     private val syncClientApiKey = "connection_sync_client_api_key"
     private val privateWebDavPasswordKey = Preference.privateKey(webDavPasswordKey)
     private val privateSyncClientApiKey = Preference.privateKey(syncClientApiKey)
+    private val legacyDiscordAccountsKey = "discord_accounts"
+    private val privateDiscordAccountsKey = Preference.privateKey(legacyDiscordAccountsKey)
 
     @Test
     fun `withPrivateKeys moves plain secrets to the private keys and drops obsolete ones`() {
@@ -27,12 +29,14 @@ class SyncBackupSecretsTest {
             BackupPreference(syncClientApiKey, StringPreferenceValue("key")),
             BackupPreference("webdav_password", StringPreferenceValue("old-dav")),
             BackupPreference("sync_client_api_key", StringPreferenceValue("old-key")),
+            BackupPreference(legacyDiscordAccountsKey, StringPreferenceValue("[]")),
             BackupPreference("theme", StringPreferenceValue("dark")),
         ).withPrivateKeys()
 
         result.associate { it.key to it.value } shouldBe mapOf(
             privateWebDavPasswordKey to StringPreferenceValue("dav"),
             privateSyncClientApiKey to StringPreferenceValue("key"),
+            privateDiscordAccountsKey to StringPreferenceValue("[]"),
             "theme" to StringPreferenceValue("dark"),
         )
     }
@@ -79,6 +83,7 @@ class SyncBackupSecretsTest {
         store.getString(syncClientApiKey, "").set("yomi-key")
         store.getString("webdav_password", "").set("obsolete-dav")
         store.getString("sync_client_api_key", "").set("obsolete-yomi")
+        store.getString(legacyDiscordAccountsKey, "").set("[]")
         store.getString("theme", "").set("dark")
         store.getString(Preference.appStateKey("last_sync_timestamp"), "").set("1")
         val creator = PreferenceBackupCreator(mockk(), mockk(), store)
@@ -95,6 +100,7 @@ class SyncBackupSecretsTest {
         store.getString(syncClientApiKey, "").set("yomi-key")
         store.getString("webdav_password", "").set("obsolete-dav")
         store.getString("sync_client_api_key", "").set("obsolete-yomi")
+        store.getString(legacyDiscordAccountsKey, "").set("[]")
         store.getString("theme", "").set("dark")
         val creator = PreferenceBackupCreator(mockk(), mockk(), store)
 
@@ -104,6 +110,7 @@ class SyncBackupSecretsTest {
         privatePreferences shouldBe mapOf(
             privateWebDavPasswordKey to StringPreferenceValue("dav-pass"),
             privateSyncClientApiKey to StringPreferenceValue("yomi-key"),
+            privateDiscordAccountsKey to StringPreferenceValue("[]"),
             "theme" to StringPreferenceValue("dark"),
         )
     }

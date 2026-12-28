@@ -1,6 +1,7 @@
 // FOX -->
 package eu.kanade.domain.sync
 
+import eu.kanade.domain.connections.service.ConnectionsPreferences
 import eu.kanade.domain.sync.models.SyncSettings
 import eu.kanade.tachiyomi.data.sync.SyncManager
 import eu.kanade.tachiyomi.data.sync.models.SyncTriggerOptions
@@ -126,6 +127,8 @@ class SyncPreferences(
         val privateKeysByLegacyKey = mapOf(
             CLIENT_API_KEY to Preference.privateKey(CLIENT_API_KEY),
             WEBDAV_PASSWORD to Preference.privateKey(WEBDAV_PASSWORD),
+            ConnectionsPreferences.LEGACY_DISCORD_ACCOUNTS_KEY to
+                Preference.privateKey(ConnectionsPreferences.LEGACY_DISCORD_ACCOUNTS_KEY),
         )
 
         /**
