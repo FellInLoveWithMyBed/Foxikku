@@ -134,3 +134,11 @@ Not run on a phone. `:app:compileReleaseKotlin` online GREEN (`Quill Home/build-
 - [ ] **Settings > Player crash.** Open Settings > Player, go Home (do not press back), and kill the app process (for example with `adb shell am kill app.foxikku` while the app is not in front, then reopen). No BadParcelableException; the app reopens.
 - [ ] **Autoscroll interval.** Reader settings, type "15" in the autoscroll interval field: the field keeps "15" while you type, and the value is saved when you tap Done or leave the field. Reopen the settings: the field shows 15.
 - [ ] **Player audio selection.** Play an episode with an external audio track. Open the Audio sheet: the selected audio track row shows selected (radio on, bold italic), and tapping an external audio track marks it selected.
+
+## Progress banner switches (Quill, 28 Dec 2026)
+
+Not run on a phone. `:app:compileReleaseKotlin` online GREEN (`Quill Home/build-check37.log`); whole-repo `spotlessCheck` GREEN (`Quill Home/spotless-check41.log`). Commit `9fb32bc4b`.
+
+- [ ] Settings > Data > Backup: the switch "Show restoring progress banner" exists and is on by default. Turn it off, start a backup restore: no restoring banner shows. Turn it on: the banner shows during the restore.
+- [ ] Settings > Data > Sync: the switch "Show syncing progress banner" exists and is on by default. With it off, a sync shows no banner; with it on, the banner shows during the sync.
+- [ ] Settings > Library > Library update: the switch "Show updating progress banner" exists and is on by default. With it off, a library update shows no banner; with it on, the banner shows during the update.
