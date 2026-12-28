@@ -48,4 +48,7 @@ val migrations: List<Migration>
         VideoOrientationMigration(),
         CategoryPreferencesCleanupMigration(),
         PrefLangMigration(),
+        // FOX --> keep Discord login tokens private
+        DiscordAccountsPrivateKeyMigration(),
+        // FOX <--
     )
