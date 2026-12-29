@@ -519,3 +519,25 @@ Phone checks for Courier:
 3. Change navigation layout in appearance, restart, and check the More/back/start tab behavior.
 4. Change app language, check Manga/Anime Extensions headers and Feed subtitles change at once, open several other screens and list any that stay old, then restart and check the language is kept.
 5. Read one chapter/episode, open Stats without restart and check the numbers change and match History/read chapters. Check an anime with child seasons.
+
+## 36. History and Extensions screens (Quill, 29 Dec 2026)
+
+Fixed (commit for history + anime history rows):
+- History rows (manga and anime) now show the source name after the chapter/episode and date line. Before, the source name was missing. `MangaHistoryItem.kt`, `AnimeHistoryItem.kt`.
+- Manga history Back button (when History is under More) opened the anime library tab. It now opens the manga library tab. `MangaHistoryTab.kt`.
+
+History, checked and already correct:
+- Rows come from the `history` view: newest first (`ORDER BY readAt DESC`), one row per manga/anime (latest chapter/episode), with the chapter/episode number and date ("Ch. 12 - 12 Dec 2026").
+- Search bar filters as you type by title (case-insensitive substring). Empty search shows the normal empty text; a search with no match shows "No results found". Search does not match the source name (upstream behaviour, noted as a gap).
+- Delete one entry (trash icon): dialog offers "remove" (this entry only) or "reset" (all history of that title). Delete all (top bar): confirm dialog, then a "History cleared" snackbar. Empty state: "No recent manga" / no recent anime.
+- Tap row: opens the chapter/episode at its stored page (reader restores `lastPageRead`; player resumes position). If no next chapter exists, shows "No next chapter".
+- Dates come from the database `history.last_read` and survive a restart.
+- Not changed: Extensions trust prompt, install/update/uninstall and repo error paths were reviewed only at the call sites. `findAvailableExtensions` shows "Extension API error" and empties the list on failure; repo add/refresh/remove show localized error messages; uninstall goes through the package installer. No defect was found in the code read.
+- Not done this round: a new unit test for the history separator/date formatting, and deep review of per-extension settings clear/reset. Listed in FEATURE_GAP.md.
+
+Phone checks for Courier:
+1. History: open it on a fresh install. Check row order (newest first), chapter/episode + date + source name on every row. Search by part of a title and by a source name (title only). Delete one entry and check only that entry goes. Do "reset" on one title and check only that title goes. Delete all with confirm.
+2. Tap a row with a half-read chapter: reader opens at the saved page. Tap an anime row: player resumes.
+3. Restart the phone and check dates and order stay.
+4. Extensions: add a repo with a bad URL and an unreachable URL (messages only), add a good repo, refresh, remove with confirm. Install an extension, check version and icon, update and check the version changes. Uninstall an extension with downloads and check the message and the source gone from Browse and Search. Check the trust prompt for a sideloaded extension.
+5. Per-extension settings: change one setting, restart, check it stays. Clear settings and check defaults return.
