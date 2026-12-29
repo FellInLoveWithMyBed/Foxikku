@@ -560,3 +560,9 @@ Phone checks for Courier:
 2. With downloads in a source of that extension, uninstall: check the sources are gone. Note if downloads stay in Downloads and can still be opened.
 3. Extension details: gear icon on a source with settings. Change a value, restart, check it stays. Check there is no clear/reset action.
 4. Repos: add "not a url", add a good URL twice, add an unreachable URL, refresh with one repo down, remove with confirm.
+
+## 24. Library screen and download engine audit (Fixer, 29 Dec 2026)
+
+Compiled and JVM tests only: `build.ps1 :app:testDebugUnitTest spotlessCheck` BUILD SUCCESSFUL, 257 app tests (3 new), 0 failed, whole-repo `spotlessCheck` green (`Fixer Home/library-download-tests.log`). Commits `277de3a8c` (library) and `666b3f0f7` (download). Not run on a phone.
+Fixed in code: global "Downloaded only" counts as an active filter; stale category index is guarded in selection/refresh/random; removed local source folders hide library entries on resume/restart; edited manga title renames its download folder; anime pause keeps items queued; retry/start wakes a running queue and requeues only failed items; restart job waits for the restored queue; network stop clears progress and pause state.
+Phone checks: see `Fixer Home/TEST_NOTES.md` section 24 (library controls, empty states, download edge cases, local source). Gaps: no in-app add/remove local source action and the favorite row stays after folder removal; no separate Retry all failed button (Resume/start retries failed); title-edit download rename is manga only.
