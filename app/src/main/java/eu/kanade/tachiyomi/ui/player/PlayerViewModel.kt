@@ -678,10 +678,16 @@ class PlayerViewModel @JvmOverloads constructor(
         activity.player.sid = _selectedSubtitles.value.first
         // FOX --> remember the primary subtitle choice by name for the next episode
         val primarySub = _selectedSubtitles.value.first
+        val primaryTrack = subtitleTracks.value.firstOrNull { it.id == primarySub }
         manualSubName = if (primarySub == -1) {
             ""
         } else {
-            subtitleTracks.value.firstOrNull { it.id == primarySub }?.name
+            primaryTrack?.name
+        }
+        // FOX --> log the manual choice in the same format as the automatic one
+        logcat(LogPriority.INFO) {
+            "Subtitle state: chosen sid=$primarySub lang=${primaryTrack?.language.orEmpty()} " +
+                "title=${primaryTrack?.name.orEmpty()} by=${if (primarySub == -1) "off" else "manual"}"
         }
         // FOX <--
     }

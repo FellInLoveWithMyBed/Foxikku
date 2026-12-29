@@ -169,6 +169,11 @@ class PlayerActivity : BaseActivity() {
     // FOX --> set once when the subtitle font fallback (sub-ass-override=strip) was applied
     private var fontFallbackApplied = false
 
+    // FOX --> re-apply subtitle rendering after mpv recreates its video output (decoder switch,
+    // hwdec fallback, vo reconfig). On some phones libass then stops drawing until the subtitle
+    // track is loaded again.
+    private var pendingSubtitleRestore: Runnable? = null
+
     // FOX <--
     val isPipSupportedAndEnabled by lazy {
         packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) &&
@@ -598,6 +603,10 @@ class PlayerActivity : BaseActivity() {
         // FOX <--
 
         player.init(mpv)
+        // FOX --> player.init applies the hwdec option without a property event; read it back so
+        // the decoder chip shows the real requested mode (Auto) instead of the mpv default (SW)
+        viewModel.getDecoder()
+        // FOX <--
 
         val fontsDirectory = mpvDir.createDirectory(MPV_FONTS_DIR)!!
         mpv.setPropertyString("sub-fonts-dir", fontsDirectory.filePath!!)
@@ -796,16 +805,60 @@ class PlayerActivity : BaseActivity() {
             "hwdec" -> {
                 viewModel.getDecoder()
                 logSubtitleState(mpv.ifInitialized()?.getPropertyString("sid") ?: "?")
+                scheduleSubtitleRestore("hwdec=$value")
             }
 
             "hwdec-current" -> {
                 viewModel.updateActiveDecoder(value)
                 logSubtitleState(mpv.ifInitialized()?.getPropertyString("sid") ?: "?")
+                scheduleSubtitleRestore("hwdec-current=$value")
             }
 
             "user-data/aniyomi" -> viewModel.handleLuaInvocation(property, value)
         }
     }
+
+    // FOX --> mpv recreates the video output on a decoder switch or hwdec fallback. Reload the
+    // selected subtitle track(s) shortly after, so libass builds a new subtitle renderer and
+    // draws text again (the track sheet keeps the same tick).
+    private fun scheduleSubtitleRestore(reason: String) {
+        if (player.isExiting || mpv.ifInitialized() == null) return
+        pendingSubtitleRestore?.let { player.removeCallbacks(it) }
+        val selected = viewModel.selectedSubtitles.value
+        if (selected.first == -1 && selected.second == -1) return
+        val runnable = Runnable { startSubtitleRestore(reason) }
+        pendingSubtitleRestore = runnable
+        player.postDelayed(runnable, 200)
+    }
+
+    private fun startSubtitleRestore(reason: String) {
+        pendingSubtitleRestore = null
+        if (player.isExiting) return
+        val m = mpv.ifInitialized() ?: return
+        val primary = m.getPropertyString("sid")?.toIntOrNull() ?: -1
+        val secondary = m.getPropertyString("secondary-sid")?.toIntOrNull() ?: -1
+        if (primary < 0 && secondary < 0) return
+        val visible = m.getPropertyBoolean("sub-visibility")
+        if (visible == false) m.setPropertyBoolean("sub-visibility", true)
+        logcat(LogPriority.INFO) {
+            "Subtitle restore: reload tracks after $reason sid=$primary secondary-sid=$secondary " +
+                "sub-visibility=$visible"
+        }
+        if (primary >= 0) m.setPropertyString("sid", "no")
+        if (secondary >= 0) m.setPropertyString("secondary-sid", "no")
+        player.postDelayed(
+            {
+                if (player.isExiting) return@postDelayed
+                val mm = mpv.ifInitialized() ?: return@postDelayed
+                if (primary >= 0) mm.setPropertyInt("sid", primary)
+                if (secondary >= 0) mm.setPropertyInt("secondary-sid", secondary)
+                viewModel.updateSubtitle(primary, secondary)
+                logSubtitleState(primary.toString())
+            },
+            120,
+        )
+    }
+    // FOX <--
 
     // FOX --> one log line per subtitle/decoder change: enough to see on a phone why no text
     // is drawn (no subtitle visible, ASS override, hardware decoder, font family)
@@ -868,6 +921,9 @@ class PlayerActivity : BaseActivity() {
             }
 
             MPV.mpvEvent.MPV_EVENT_SEEK -> viewModel.isLoading.update { true }
+
+            // FOX --> video output was recreated (decoder switch, hwdec fallback, surface change)
+            MPV.mpvEvent.MPV_EVENT_VIDEO_RECONFIG -> scheduleSubtitleRestore("video-reconfig")
 
             MPV.mpvEvent.MPV_EVENT_PLAYBACK_RESTART -> player.isExiting = false
 
