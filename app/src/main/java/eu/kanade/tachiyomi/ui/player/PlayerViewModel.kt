@@ -239,8 +239,14 @@ class PlayerViewModel @JvmOverloads constructor(
     private val _isLoadingEpisode = MutableStateFlow(false)
     val isLoadingEpisode = _isLoadingEpisode.asStateFlow()
 
+    // FOX --> requested decoder mode (the `hwdec` property) and the decoder mpv really uses
+    // (`hwdec-current`). Keep them apart so the chosen mode (Auto) never changes on its own.
     private val _currentDecoder = MutableStateFlow(getDecoderFromValue(mpv.ifInitialized()?.getPropertyString("hwdec")))
     val currentDecoder = _currentDecoder.asStateFlow()
+
+    private val _activeDecoder = MutableStateFlow("")
+    val activeDecoder = _activeDecoder.asStateFlow()
+    // FOX <--
 
     val mediaTitle = MutableStateFlow("")
     val animeTitle = MutableStateFlow("")
@@ -422,11 +428,16 @@ class PlayerViewModel @JvmOverloads constructor(
 
     fun getDecoder() {
         if (mpv.ifInitialized() == null) return
-        _currentDecoder.update { getDecoderFromValue(activity.player.hwdecActive) }
+        _currentDecoder.update { getDecoderFromValue(mpv.ifInitialized()?.getPropertyString("hwdec")) }
+    }
+
+    fun updateActiveDecoder(value: String) {
+        _activeDecoder.update { value }
     }
 
     fun updateDecoder(decoder: Decoder) {
         mpv.whenInitialized { setPropertyString("hwdec", decoder.value) }
+        _currentDecoder.update { decoder }
     }
 
     val getTrackLanguage: (Int) -> String = {
@@ -501,11 +512,24 @@ class PlayerViewModel @JvmOverloads constructor(
      */
     fun onFinishLoadingTracks() {
         // FOX --> a track picked by hand in the previous episode wins over the language preference
-        val manualSubId = manualSubName?.let { name ->
-            if (name.isEmpty()) -1 else subtitleTracks.value.firstOrNull { it.name == name }?.id
+        val manualSubOff = manualSubName == ""
+        val manualSubId = manualSubName?.takeIf { it.isNotEmpty() }?.let { name ->
+            subtitleTracks.value.firstOrNull { it.name == name }?.id
         }
         val preferredSubtitle = trackSelect.getPreferredTrackIndex(subtitleTracks.value)
-        val subId = manualSubId ?: (preferredSubtitle ?: subtitleTracks.value.firstOrNull())?.id
+        val chosenSub = when {
+            manualSubOff -> null
+            manualSubId != null -> subtitleTracks.value.firstOrNull { it.id == manualSubId }
+            preferredSubtitle != null -> preferredSubtitle
+            else -> trackSelect.getFallbackTrackIndex(subtitleTracks.value)
+        }
+        val subSource = when {
+            manualSubOff -> "off"
+            manualSubId != null -> "manual"
+            preferredSubtitle != null -> "preferred"
+            else -> "fallback"
+        }
+        val subId = if (manualSubOff) -1 else chosenSub?.id
         if (subId != null) {
             activity.player.sid = subId
             activity.player.secondarySid = -1
@@ -513,6 +537,10 @@ class PlayerViewModel @JvmOverloads constructor(
             // the sheet would show nothing as selected. Set the state here as well, like Anikku v0.2.1
             updateSubtitle(subId, -1)
             // FOX <--
+            logcat(LogPriority.INFO) {
+                "Subtitle state: chosen sid=$subId lang=${chosenSub?.language.orEmpty()} " +
+                    "title=${chosenSub?.name.orEmpty()} by=$subSource"
+            }
         }
 
         val manualAudioId = manualAudioName?.let { name ->

@@ -800,3 +800,34 @@ Andrea on the Pixel 8 (v0.9.0): the subtitle sheet lists the tracks, but no text
 - Diagnostics for the phone: on every `sid` / `hwdec-current` change PlayerActivity logs INFO `Subtitle state: sid=.. hwdec-current=.. sub-visibility=.. sub-ass-override=.. sub-font=..`.
 - Hardware decode theory (MediaCodec on the Pixel 8 + mpv 0.42 `sub/packer.c`): not confirmed and not tested on a phone. The emulator plays with software decode (`h264_mediacodec: Both surface and native_window are NULL`), so it cannot show the difference. Test on the phone: tap Decoder in the player and turn hardware decoding off (or pick the software decoder), replay the same episode: do subtitles show? The `Subtitle state` line shows which decoder is active (`hwdec-current`). No `hwdec=no` is forced by the app: that would slow down every video with subtitles and the cause is not proven.
 - Checks with build lock (log `Quill Home/build-check79.log`): `./gradlew :app:compileDebugKotlin :app:testDebugUnitTest :app:spotlessCheck` GREEN (BUILD SUCCESSFUL in 49s), 279 tests, 0 failed, spotless green. No APK, no push, no release.
+
+## 47. Pixel 8 0.9.1 report: other-language subtitles and Auto decoder (Quill, 29 Dec 2026)
+
+Andrea on the Pixel 8 (0.9.1, build 8449): (A) subtitles in other languages do not work and sometimes no subtitle shows on any track; (B) the player Decoder setting does not stay on Auto. No phone test yet.
+
+### A. Subtitle language matching and fallback
+
+Found causes in the code:
+- `PlayerActivity.setupTracks()` sent source subtitle/audio tracks with `sub-add <url> auto <lang>` / `audio-add <url> auto <lang>`. That puts the language value in the *title* argument only; mpv's language tag stays empty. The track list then shows the code (for example `it`) as the title and `track-list/N/lang` is empty. `TrackSelect.containsLang` only compared the title with the full language name ("Italian", "italiano"), so a code-only title (`it`, `en`) never matched. On the emulator the fallback picked the first track (English), so it looked fine. Now `setupTracks()` passes the value as title and language (`sub-add url auto <lang> <lang>`, same for audio).
+- `TrackSelect.containsLang` used the regex `\b<iso3>|<lang>\b` and only matched the full English/local name in the title. It missed 3-letter bibliographic tags that containers use (`fre`, `ger`, `chi`, `dut`, ...) against a 2-letter setting (`fr`, `de`, `zh`, ...), and codes in the title. New matching builds normalized keys per language: the raw setting, `locale.language`, `iso3Language`, the English display name and the local display name; for the track it checks the language tag and the title words (so `it`, `eng`, `German`, `Italiano` all match). `en`/`eng` and `fr`/`fre`/`fra` match each other through the English display name.
+- When no preferred language matched, `onFinishLoadingTracks()` took `subtitleTracks.firstOrNull()`, which could be a blacklisted, forced-only or signs/songs track. New `TrackSelect.getFallbackTrackIndex()` skips the blacklist and lines containing forced/signs/songs/commentary/sdh, then picks the first usable track.
+- The selected subtitle is now logged under the `Subtitle state` prefix: `Subtitle state: chosen sid=.. lang=.. title=.. by=preferred|manual|fallback|off` (PlayerViewModel). `PlayerActivity.logSubtitleState` also logs `sub-lang`, `sub-title`, `hwdec` (requested), `hwdec-current` and the existing `sub-visibility`/`sub-ass-override`/`sub-font`.
+- The subtitle sheet still selects two tracks (first tap = primary #1, second tap = secondary #2, as upstream: footer says secondary subtitles have no ASS styling). Not changed.
+- mpv `slang`, `sub-auto` and `sub-codepage` are not set by the app (mpv defaults). The HLS/demuxer track list is the same for all languages; the difference was the empty language tag above.
+
+### B. Decoder Auto does not stay Auto
+
+Found cause: `PlayerViewModel.getDecoder()` set `_currentDecoder` from `activity.player.hwdecActive` (`hwdec-current`, the decoder really in use), not from the requested `hwdec` property. With `hwdec=auto`, mpv reports `hwdec-current=mediacodec-copy` (or `no` when hardware decode fails), so `getDecoderFromValue()` turned Auto into `HW` (or `SW`) and the chip in the More sheet moved by itself. No preference is written on decoder failure; `pref_try_hwdec` is only written by the Settings switch and read in `AniyomiMPVView.init` (`auto`/`no`).
+
+Changes:
+- `PlayerViewModel.getDecoder()` now reads `hwdec` (requested mode); `updateDecoder()` also sets the state directly. New `activeDecoder` state gets `hwdec-current` from PlayerActivity (`hwdec-current` event calls `updateActiveDecoder`), separate from `currentDecoder`.
+- More sheet chips now list `Decoder.Auto` (`auto`) instead of `AutoCopy` (`auto-copy`, hidden because it had the same "Auto" title); values are Auto, SW, HW, HW+. The requested mode stays selected; the real decoder is shown on a small line under the chips: `<Hardware decoding label>: <hwdec-current>`.
+- `Subtitle state` log now contains both `hwdec=..` and `hwdec-current=..`.
+
+Hardware decode note: courier saw `hwdec-current=mediacodec-copy` on the AVD. If the Pixel 8 still shows no subtitle text, compare `hwdec-current` with the chips (Auto selected) and the `Subtitle fonts` lines; the app no longer hides the real decoder behind the Auto chip.
+
+### Checks
+
+Checks with build lock (log `Quill Home/build-check80.log`): `./gradlew :app:compileDebugKotlin :app:testDebugUnitTest :app:spotlessCheck` GREEN (BUILD SUCCESSFUL in 1m 13s, GRADLE_EXIT=0), 282 tests (3 new in `TrackSelectTest`: code in title with empty tag, `de` vs `ger`, fallback skips forced/blacklisted), 0 failed, spotless green. Lock removed. No APK, no push, no release.
+
+For Courier: see `.agents/courier.md`. Test on emulator and phone: set Preferred languages to `it`, play an episode with English and Italian subtitles; check the Italian track is chosen and the log has `Subtitle state: chosen sid=.. lang=.. title=.. by=preferred` and `current-tracks/sub/lang` not empty; play an episode with only another language and check the fallback skips Signs/Forced tracks and logs `by=fallback`; in More, select Auto and check Auto stays selected while the line under it shows the real decoder (`mediacodec-copy`, `no`, ...); logcat `Subtitle state` now has `hwdec=auto hwdec-current=...`; tapping Off still turns subtitles off.

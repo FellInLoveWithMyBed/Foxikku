@@ -100,6 +100,7 @@ import uy.kohesive.injekt.api.get
 fun MoreSheet(
     mpv: MPV,
     selectedDecoder: Decoder,
+    activeDecoder: String,
     onSelectDecoder: (Decoder) -> Unit,
     remainingTime: Int,
     onStartTimer: (Int) -> Unit,
@@ -179,13 +180,21 @@ fun MoreSheet(
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
             ) {
-                items(Decoder.entries.minus(Decoder.Auto)) { decoder ->
+                items(Decoder.entries.filter { it != Decoder.AutoCopy }) { decoder ->
                     FilterChip(
                         selected = decoder == selectedDecoder,
                         onClick = { onSelectDecoder(decoder) },
                         label = { Text(text = decoder.title) },
                     )
                 }
+            }
+
+            if (activeDecoder.isNotEmpty()) {
+                Text(
+                    text = "${stringResource(AYMR.strings.player_hwdec_mode)}: $activeDecoder",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
 
             Text(stringResource(AYMR.strings.player_sheets_stats_page_title))

@@ -74,6 +74,7 @@ fun PlayerSheets(
 
     // Decoders sheet
     decoder: Decoder,
+    activeDecoder: String,
     onUpdateDecoder: (Decoder) -> Unit,
 
     // Speed sheet
@@ -167,6 +168,7 @@ fun PlayerSheets(
             MoreSheet(
                 mpv,
                 selectedDecoder = decoder,
+                activeDecoder = activeDecoder,
                 onSelectDecoder = onUpdateDecoder,
                 remainingTime = sleepTimerTimeRemaining,
                 onStartTimer = onStartSleepTimer,

@@ -594,6 +594,7 @@ fun PlayerControls(
         val expandedState by viewModel.hosterExpandedList.collectAsState()
         val selectedHosterVideoIndex by viewModel.selectedHosterVideoIndex.collectAsState()
         val decoder by viewModel.currentDecoder.collectAsState()
+        val activeDecoder by viewModel.activeDecoder.collectAsState()
         val speed by viewModel.playbackSpeed.collectAsState()
         val sleepTimerTimeRemaining by viewModel.remainingTime.collectAsState()
         val showSubtitles by subtitlePreferences.screenshotSubtitles().collectAsState()
@@ -630,6 +631,7 @@ fun PlayerControls(
                 viewModel.unpause()
             },
             decoder = decoder,
+            activeDecoder = activeDecoder,
             onUpdateDecoder = viewModel::updateDecoder,
             speed = speed,
             onSpeedChange = { viewModel.mpv.setPropertyDouble("speed", it.toFixed(2).toDouble()) },

@@ -793,8 +793,13 @@ class PlayerActivity : BaseActivity() {
                 viewModel.updateSubtitle(viewModel.selectedSubtitles.value.first, it)
             }
 
-            "hwdec", "hwdec-current" -> {
+            "hwdec" -> {
                 viewModel.getDecoder()
+                logSubtitleState(mpv.ifInitialized()?.getPropertyString("sid") ?: "?")
+            }
+
+            "hwdec-current" -> {
+                viewModel.updateActiveDecoder(value)
                 logSubtitleState(mpv.ifInitialized()?.getPropertyString("sid") ?: "?")
             }
 
@@ -806,11 +811,17 @@ class PlayerActivity : BaseActivity() {
     // is drawn (no subtitle visible, ASS override, hardware decoder, font family)
     private fun logSubtitleState(sid: String) {
         val m = mpv.ifInitialized() ?: return
+        val subLang = m.getPropertyString("current-tracks/sub/lang").orEmpty()
+        val subTitle = m.getPropertyString("current-tracks/sub/title").orEmpty()
+        val hwdec = m.getPropertyString("hwdec")
+        val hwdecCurrent = m.getPropertyString("hwdec-current")
+        val subVisibility = m.getPropertyBoolean("sub-visibility")
+        val subOverride = m.getPropertyString("sub-ass-override")
+        val subFont = m.getPropertyString("sub-font")
         logcat(LogPriority.INFO) {
-            "Subtitle state: sid=$sid hwdec-current=${m.getPropertyString("hwdec-current")} " +
-                "sub-visibility=${m.getPropertyBoolean("sub-visibility")} " +
-                "sub-ass-override=${m.getPropertyString("sub-ass-override")} " +
-                "sub-font=${m.getPropertyString("sub-font")}"
+            "Subtitle state: sid=$sid sub-lang=$subLang sub-title=$subTitle " +
+                "hwdec=$hwdec hwdec-current=$hwdecCurrent " +
+                "sub-visibility=$subVisibility sub-ass-override=$subOverride sub-font=$subFont"
         }
     }
 
@@ -1522,10 +1533,10 @@ class PlayerActivity : BaseActivity() {
         }
 
         audioTracks?.forEach { audio ->
-            executeMPVCommand(arrayOf("audio-add", audio.url, "auto", audio.lang))
+            executeMPVCommand(arrayOf("audio-add", audio.url, "auto", audio.lang, audio.lang))
         }
         subtitleTracks?.forEach { sub ->
-            executeMPVCommand(arrayOf("sub-add", sub.url, "auto", sub.lang))
+            executeMPVCommand(arrayOf("sub-add", sub.url, "auto", sub.lang, sub.lang))
         }
 
         viewModel.isLoadingTracks.update { _ -> false }
