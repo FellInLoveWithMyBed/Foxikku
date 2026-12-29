@@ -8,6 +8,9 @@
         <item name="colorOnBackground">@color/amoled_onBackground</item>
         <item name="colorSurface">@color/amoled_surface</item>
         <item name="colorOnSurface">@color/amoled_onSurface</item>
+        <item name="colorSurfaceVariant">@color/amoled_surfaceContainer</item>
+        <item name="colorSurfaceContainerLowest">@color/amoled_surfaceContainer</item>
+        <item name="colorSurfaceContainerLow">@color/amoled_surfaceContainer</item>
         <item name="colorSurfaceContainer">@color/amoled_surfaceContainer</item>
         <item name="colorSurfaceContainerHigh">@color/amoled_surfaceContainerHigh</item>
         <item name="colorSurfaceContainerHighest">@color/amoled_surfaceContainerHighest</item>

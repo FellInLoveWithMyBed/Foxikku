@@ -81,7 +81,6 @@ object HomeScreen : Screen() {
 
     private val uiPreferences: UiPreferences by injectLazy()
     private val defaultTab = uiPreferences.startScreen().get().tab
-    private val moreTab = uiPreferences.navStyle().get().moreTab
 
     @Composable
     override fun Content() {
@@ -147,18 +146,20 @@ object HomeScreen : Screen() {
                 }
             }
 
+            // FOX --> read the current navigation style, so a changed style takes effect at once
             val goToStartScreen = {
-                if (defaultTab != moreTab) {
+                if (defaultTab != navStyle.moreTab) {
                     tabNavigator.current = defaultTab
                 } else {
                     tabNavigator.current = AnimeLibraryTab
                 }
             }
             BackHandler(
-                enabled = (tabNavigator.current == moreTab || tabNavigator.current != defaultTab) &&
-                    (tabNavigator.current != AnimeLibraryTab || defaultTab != moreTab),
+                enabled = (tabNavigator.current == navStyle.moreTab || tabNavigator.current != defaultTab) &&
+                    (tabNavigator.current != AnimeLibraryTab || defaultTab != navStyle.moreTab),
                 onBack = goToStartScreen,
             )
+            // FOX <--
 
             // FOX --> Discord Rich Presence: send the tab that is on screen
             val discordContext = LocalContext.current

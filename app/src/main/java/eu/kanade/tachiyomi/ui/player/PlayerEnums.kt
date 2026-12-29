@@ -17,6 +17,7 @@
 
 package eu.kanade.tachiyomi.ui.player
 
+import android.content.pm.ActivityInfo
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.ui.player.settings.DecoderPreferences
 import tachiyomi.core.common.preference.Preference
@@ -68,6 +69,21 @@ enum class PlayerOrientation(val titleRes: StringResource) {
     Landscape(MR.strings.rotation_landscape),
     ReverseLandscape(AYMR.strings.rotation_reverse_landscape),
     SensorLandscape(AYMR.strings.rotation_sensor_landscape),
+
+    ;
+
+    // FOX --> one place for the Android orientation flag, so every value can be tested
+    fun toActivityOrientation(): Int = when (this) {
+        Free -> ActivityInfo.SCREEN_ORIENTATION_SENSOR
+        Video -> ActivityInfo.SCREEN_ORIENTATION_SENSOR
+        Portrait -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        ReversePortrait -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
+        SensorPortrait -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+        Landscape -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        ReverseLandscape -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
+        SensorLandscape -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+    }
+    // FOX <--
 }
 
 enum class VideoAspect(val titleRes: StringResource) {
