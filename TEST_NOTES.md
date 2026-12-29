@@ -302,3 +302,27 @@ Clean paths checked, no change:
 - Player: progress banner switches (all three read in `MainActivity`), `PlayerSheet` and `MoreSheet` (their empty `onClick` are drag or overlay interceptors, the custom button chip uses a combined clickable overlay), `BulkSelectionToolbar` (the disabled placeholder while a job runs).
 - Settings data: `SettingsDiscordAccountsScreen` (uses `runCatching`, clears `isLoading`, shows `no_accounts_found` when empty), `CreateBackupScreen`, `RestoreBackupScreen` (catches), `ClearDatabaseScreen`, `ClearAnimeDatabaseScreen`, `PlayerSettingsEditorScreen`.
 - Preference scan: every preference in `UiPreferences`, `ReaderPreferences`, `GesturePreferences`, `AudioPreferences`, `SubtitlePreferences`, `TrackPreferences`, `DownloadPreferences`, `SourcePreferences` is read in app code; the only unread switches were Remember volume and Parallel downloads (fixed). The season and episode default prefs in `LibraryPreferences` are read by `SetAnimeDefaultEpisodeFlags` and the backup mapping only, no UI switch.
+
+## 27. Extension repos and private extension updates (Fixer, 29 Dec 2026)
+
+- Commit `34cdbcb7e`. Test log `Fixer Home/tests-29dec-9.log`: `:app:testDebugUnitTest` GREEN, 177 tests, 0 failures, 0 errors. No phone run; no push.
+- Bad/unreachable/malformed repo index: `index.pb`/`repo.json` details are now validated (`ExtensionRepoValidation`), so protobuf garbage or HTML that decodes to blank name/signing key is rejected instead of saved. Anime store fetch returns a failure for malformed details. Manga repo add and refresh failures now show a toast instead of only logging.
+- Failed or wrong private extension update: `checkPrivateExtensionInstall` now rejects unsigned new APKs (even on first install), downgrades and signature mismatch, and handles a missing current signature without an NPE. `replacePrivateExtensionFile` copies to a temp file and moves it over the target, so a failed copy or rename keeps the old extension. Used by both manga and anime private loaders.
+- Disappearing repo: a refresh failure keeps the last saved repo details (no half-updated or removed row) and now reports the failure count to the screen. Extension list isolation per repo was already present.
+- Tests: `ExtensionInstallValidationTest` (new/unsigned, downgrade, signature, failed/successful file swap, malformed store details; 5 tests).
+
+## 28. Backup import from Mihon/Komikku (Fixer, 29 Dec 2026)
+
+- Commit `358307673`. Same test log: 177 green.
+- Truncated/invalid file: `BackupDecoder` now returns a clear `IOException` for a missing content stream, truncated or corrupt gzip, and malformed data instead of an NPE or raw EOF error.
+- Unsupported schema: a backup that decodes only to default/unknown fields (and is still marked legacy) is rejected with a new "unsupported backup format" message. An empty backup written by this app (`isLegacy=false`) is still accepted.
+- Partially valid file: every restore section now runs through `launchSection`; a failure in categories, saved searches/feeds, preferences, custom buttons, extension stores or extensions is recorded in the error log and does not cancel the other sections. Per-entry manga/anime errors were already recorded; error list updates are synchronized.
+- Tests: `BackupDecoderTest` (truncated gzip, missing stream, unknown-only schema, empty app backup; 4 added) and `BackupRestorerTest` (failed section keeps other sections, one bad entry keeps good entry; 2 added).
+
+## 29. Chapter and episode read state (Fixer, 29 Dec 2026)
+
+- Commit `a7e6b8709`. Same test log: 177 green.
+- Reader progress used to write the stale local `read=false` on every page change and could overwrite a read marker from sync or a notification, and could lower `lastPageRead`. New SQL `updateProgress` keeps the DB read flag when the update sends null and keeps the highest page; `ReaderViewModel` sends `read=true` only when the chapter is actually read.
+- Player progress used to write stale `seen=false`, `bookmark`, `fillermark` and an older second. `saveEpisodeProgress` now uses `updateEpisodeProgress`, which never clears `seen` or lowers `lastSecondSeen`; bookmark/fillermark stay in their own updates.
+- History: SQLite upserts for `history` and `animehistory` now keep the newer `last_read`/`last_seen` when two updates arrive out of order; the UNIQUE chapter/episode columns still prevent duplicate rows.
+- Tests: `ReadStateConcurrencyTest` runs real in-memory SQLite: sync-read plus stale reader progress, one history row with newest time and summed duration, seen/second and anime history (3 tests).
