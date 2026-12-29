@@ -36,6 +36,7 @@ import eu.kanade.tachiyomi.network.await
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.player.loader.EpisodeLoader
 import eu.kanade.tachiyomi.ui.player.loader.HosterLoader
+import eu.kanade.tachiyomi.ui.player.loader.TrackFilter
 import eu.kanade.tachiyomi.util.storage.DiskUtil
 import eu.kanade.tachiyomi.util.storage.toFFmpegString
 import eu.kanade.tachiyomi.util.system.copyToClipboard
@@ -45,11 +46,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -804,42 +801,27 @@ class AnimeDownloader(
         return FFmpegKitConfig.parseArguments(command)
     }
 
-    // FOX --> skip broken tracks, from Anikku v0.2.1
+    // FOX --> skip broken tracks, from Anikku v0.2.1, using the shared TrackFilter helper
     private suspend fun filterTracks(tracks: List<Track>, headers: Headers): List<Track> {
-        if (!preferences.ignoreBrokenTracks().get()) return tracks
+        return TrackFilter.filter(tracks, enabled = preferences.ignoreBrokenTracks().get()) { track ->
+            val request = Request.Builder()
+                .url(track.url)
+                .headers(headers)
+                .head()
+                .build()
 
-        return coroutineScope {
-            tracks.map { track ->
-                async {
-                    // Keep non-http URL tracks
-                    if (!track.url.startsWith("http")) return@async track
-                    try {
-                        val request = Request.Builder()
-                            .url(track.url)
-                            .headers(headers)
-                            .head()
-                            .build()
+            // Same subtitle CDNs reject HEAD with 405/501; fall back to a ranged GET
+            val headCode = client.newCall(request).await().use { it.code }
+            if (headCode != 405 && headCode != 501) {
+                return@filter headCode in 200..299
+            }
 
-                        // Same subtitle CDNs reject HEAD with 405/501; fall back to a ranged GET
-                        val headCode = client.newCall(request).await().use { it.code }
-                        if (headCode != 405 && headCode != 501) {
-                            return@async if (headCode in 200..299) track else null
-                        }
-
-                        val rangedRequest = Request.Builder()
-                            .url(track.url)
-                            .headers(headers)
-                            .header("Range", "bytes=0-0")
-                            .build()
-                        return@async client.newCall(rangedRequest).await().use {
-                            if (it.isSuccessful) track else null
-                        }
-                    } catch (_: Exception) {
-                        currentCoroutineContext().ensureActive()
-                        null
-                    }
-                }
-            }.awaitAll().filterNotNull()
+            val rangedRequest = Request.Builder()
+                .url(track.url)
+                .headers(headers)
+                .header("Range", "bytes=0-0")
+                .build()
+            client.newCall(rangedRequest).await().use { it.isSuccessful }
         }
     }
     // FOX <--
