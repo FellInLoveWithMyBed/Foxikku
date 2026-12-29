@@ -214,11 +214,7 @@ private fun SearchResult(
                     // Don't show info preference
                     .filterNot { it.second is Preference.PreferenceItem.InfoPreference }
                     // Filter by search query
-                    .filter { (_, p) ->
-                        val inTitle = p.title.contains(searchKey, true)
-                        val inSummary = p.subtitle?.contains(searchKey, true) ?: false
-                        inTitle || inSummary
-                    }
+                    .filter { (_, p) -> settingMatchesQuery(p.title, p.subtitle, searchKey) }
                     // Map result data
                     .map { (categoryTitle, p) ->
                         SearchResultItem(
@@ -250,7 +246,12 @@ private fun SearchResult(
             it == null -> {}
 
             it.isEmpty() -> {
-                EmptyScreen(stringResource(MR.strings.no_results_found))
+                // FOX --> keep the empty message below the search bar
+                EmptyScreen(
+                    stringRes = MR.strings.no_results_found,
+                    modifier = Modifier.padding(contentPadding),
+                )
+                // FOX <--
             }
 
             else -> {
@@ -314,16 +315,6 @@ private fun getPlayerIndex() = playerSettingScreens
             playerSettings = true,
         )
     }
-
-private fun getLocalizedBreadcrumb(nodes: List<String>, isLtr: Boolean): String {
-    return if (isLtr) {
-        // This locale reads left to right.
-        nodes.joinToString(" > ")
-    } else {
-        // This locale reads right to left.
-        nodes.reversed().joinToString(" < ")
-    }
-}
 
 private val playerSettingScreens = listOf(
     PlayerSettingsPlayerScreen,

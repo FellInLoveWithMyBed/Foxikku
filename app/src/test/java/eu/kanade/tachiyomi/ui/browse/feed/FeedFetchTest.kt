@@ -12,7 +12,12 @@ class FeedFetchTest {
 
     @Test
     fun `a normal feed answer keeps the items and has no error`(): Unit = runBlocking {
-        val mangas = listOf(SManga.create().apply { url = "/a"; title = "A" })
+        val mangas = listOf(
+            SManga.create().apply {
+                url = "/a"
+                title = "A"
+            },
+        )
 
         val result = fetchFeed { mangas }
 
