@@ -4,6 +4,7 @@ import android.content.Context
 import aniyomi.core.common.torrent.DisabledTorrServerException
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.util.system.isOnline
+import exh.recs.sources.NoResultsException
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.domain.items.chapter.model.NoChaptersException
 import tachiyomi.domain.items.episode.model.NoEpisodesException
@@ -35,7 +36,7 @@ val Throwable.formattedMessage: String
                 }
             }
 
-            is NoChaptersException, is NoEpisodesException -> return context.stringResource(
+            is NoChaptersException, is NoEpisodesException, is NoResultsException -> return context.stringResource(
                 MR.strings.no_results_found,
             )
 
