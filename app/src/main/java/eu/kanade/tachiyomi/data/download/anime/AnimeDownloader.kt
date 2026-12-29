@@ -23,6 +23,7 @@ import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
 import eu.kanade.tachiyomi.data.download.downloadIncompleteMessage
 import eu.kanade.tachiyomi.data.download.isAnimeDownloadComplete
+import eu.kanade.tachiyomi.data.download.isLowDiskSpace
 import eu.kanade.tachiyomi.data.download.requireDownloadComplete
 import eu.kanade.tachiyomi.data.download.requireDownloadDirectory
 import eu.kanade.tachiyomi.data.download.requireDownloadRenamed
@@ -211,10 +212,12 @@ class AnimeDownloader(
      * Stops the downloader.
      */
     fun stop(reason: String? = null) {
-        cancelDownloaderJob()
+        // FOX --> mark stopped items first, so their temp folders are cleaned on cancel
         queueState.value
             .filter { it.status == AnimeDownload.State.DOWNLOADING }
             .forEach { it.status = AnimeDownload.State.ERROR }
+        cancelDownloaderJob()
+        // FOX <--
 
         if (reason != null) {
             // FOX --> dismiss the progress notification and clear the pause state on a network stop
@@ -240,20 +243,23 @@ class AnimeDownloader(
      * Pauses the downloader
      */
     fun pause() {
-        cancelDownloaderJob()
+        // FOX --> set QUEUE before cancel, so pause keeps the temp folder for resume
         queueState.value
             .filter { it.status == AnimeDownload.State.DOWNLOADING }
             .forEach { it.status = AnimeDownload.State.QUEUE }
         isPaused = true
+        cancelDownloaderJob()
+        // FOX <--
     }
 
     /**
      * Removes everything from the queue.
      */
     fun clearQueue() {
-        cancelDownloaderJob()
-
+        // FOX --> mark NOT_DOWNLOADED first, so cancelled items clean their temp folders
         internalClearQueue()
+        cancelDownloaderJob()
+        // FOX <--
         notifier.dismissProgress()
     }
 
@@ -409,19 +415,20 @@ class AnimeDownloader(
      * @param download the episode to be downloaded.
      */
     private suspend fun downloadEpisode(download: AnimeDownload) {
+        var tmpDir: UniFile? = null
         try {
             val animeDir = provider.getAnimeDir(download.anime.title, download.source)
 
-            val availSpace = DiskUtil.getAvailableStorageSpace(animeDir)
-            if (availSpace != -1L && availSpace < MIN_DISK_SPACE) {
+            if (isLowDiskSpace(DiskUtil.getAvailableStorageSpace(animeDir))) {
                 throw IOException(context.stringResource(AYMR.strings.download_insufficient_space))
             }
 
             val episodeDirname = provider.getEpisodeDirName(download.episode.name, download.episode.scanlator)
-            val tmpDir = requireDownloadDirectory(
+            val episodeTmpDir = requireDownloadDirectory(
                 animeDir.createDirectory(episodeDirname + TMP_DIR_SUFFIX),
                 context.stringResource(MR.strings.invalid_location, episodeDirname),
             )
+            tmpDir = episodeTmpDir
             if (download.video == null) {
                 // Pull video from network and add them to download object
                 val hosters = EpisodeLoader.getHosters(download.episode, download.anime, download.source)
@@ -434,12 +441,12 @@ class AnimeDownloader(
             }
 
             withIOContext {
-                getOrDownloadVideoFile(download, tmpDir)
+                getOrDownloadVideoFile(download, episodeTmpDir)
             }
 
-            val lowSpace = DiskUtil.getAvailableStorageSpace(animeDir).let { it != -1L && it < MIN_DISK_SPACE }
+            val lowSpace = isLowDiskSpace(DiskUtil.getAvailableStorageSpace(animeDir))
             requireDownloadComplete(
-                isDownloadSuccessful(download, tmpDir),
+                isDownloadSuccessful(download, episodeTmpDir),
                 downloadIncompleteMessage(
                     lowSpace,
                     context.stringResource(AYMR.strings.download_insufficient_space),
@@ -448,16 +455,29 @@ class AnimeDownloader(
             )
 
             val filename = DiskUtil.buildValidFilename("${download.anime.title} - ${download.episode.name}")
-            tmpDir.findFile("${filename}_tmp.mkv")?.delete()
-            requireDownloadRenamed(tmpDir.renameTo(episodeDirname), episodeDirname)
+            episodeTmpDir.findFile("${filename}_tmp.mkv")?.delete()
+            requireDownloadRenamed(episodeTmpDir.renameTo(episodeDirname), episodeDirname)
+            tmpDir = null
 
             cache.addEpisode(episodeDirname, animeDir, download.anime)
 
-            DiskUtil.createNoMediaFile(tmpDir, context)
+            DiskUtil.createNoMediaFile(episodeTmpDir, context)
 
             download.status = AnimeDownload.State.DOWNLOADED
         } catch (error: Throwable) {
-            if (error is CancellationException) throw error
+            if (error is CancellationException) {
+                // FOX --> clean a cancelled item, but keep the temp folder on pause or reorder
+                if (download.status == AnimeDownload.State.NOT_DOWNLOADED ||
+                    download.status == AnimeDownload.State.ERROR
+                ) {
+                    deleteTempDir(tmpDir, download.episode.name)
+                }
+                // FOX <--
+                throw error
+            }
+            // FOX --> a final failure removes its temp folder, so a retry starts clean
+            deleteTempDir(tmpDir, download.episode.name)
+            // FOX <--
             // If the video threw, it will resume here
             logcat(LogPriority.ERROR, error)
             download.status = AnimeDownload.State.ERROR
@@ -467,6 +487,15 @@ class AnimeDownloader(
                 download.anime.title,
                 download.anime.id,
             )
+        }
+    }
+
+    private fun deleteTempDir(tmpDir: UniFile?, episodeName: String) {
+        if (tmpDir == null) return
+        try {
+            tmpDir.delete()
+        } catch (e: Exception) {
+            logcat(LogPriority.ERROR, e) { "Failed to delete temp folder for $episodeName" }
         }
     }
 
@@ -1070,6 +1099,3 @@ class AnimeDownloader(
         private const val DOWNLOADS_QUEUED_WARNING_THRESHOLD = 20
     }
 }
-
-// Arbitrary minimum required space to start a download: 200 MB
-private const val MIN_DISK_SPACE = 200L * 1024 * 1024

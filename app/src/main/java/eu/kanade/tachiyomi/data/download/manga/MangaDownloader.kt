@@ -9,10 +9,13 @@ import eu.kanade.domain.items.chapter.model.toSChapter
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.data.cache.ChapterCache
 import eu.kanade.tachiyomi.data.download.downloadIncompleteMessage
+import eu.kanade.tachiyomi.data.download.isLowDiskSpace
 import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
 import eu.kanade.tachiyomi.data.download.requireDownloadComplete
 import eu.kanade.tachiyomi.data.download.requireDownloadDirectory
 import eu.kanade.tachiyomi.data.download.requireDownloadRenamed
+import eu.kanade.tachiyomi.data.download.requireImageExtension
+import eu.kanade.tachiyomi.data.download.requireValidImage
 import eu.kanade.tachiyomi.data.download.selectActiveDownloads
 import eu.kanade.tachiyomi.data.library.manga.MangaLibraryUpdateNotifier
 import eu.kanade.tachiyomi.data.notification.NotificationHandler
@@ -48,7 +51,6 @@ import kotlinx.coroutines.supervisorScope
 import logcat.LogPriority
 import mihon.core.archive.ZipWriter
 import nl.adaptivity.xmlutil.serialization.XML
-import okhttp3.Response
 import okio.Throttler
 import okio.buffer
 import tachiyomi.core.common.i18n.stringResource
@@ -69,6 +71,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.i18n.aniyomi.download_insufficient_space
 import tachiyomi.i18n.aniyomi.download_queue_size_warning
+import tachiyomi.i18n.decode_image_error
 import tachiyomi.i18n.download_notifier_split_page_not_found
 import tachiyomi.i18n.download_notifier_unknown_error
 import tachiyomi.i18n.invalid_location
@@ -192,10 +195,12 @@ class MangaDownloader(
      * Stops the downloader.
      */
     fun stop(reason: String? = null) {
-        cancelDownloaderJob()
+        // FOX --> mark stopped items first, so their temp folders are cleaned on cancel
         queueState.value
             .filter { it.status == MangaDownload.State.DOWNLOADING }
             .forEach { it.status = MangaDownload.State.ERROR }
+        cancelDownloaderJob()
+        // FOX <--
 
         if (reason != null) {
             // FOX --> dismiss the progress notification and clear the pause state on a network stop
@@ -221,20 +226,23 @@ class MangaDownloader(
      * Pauses the downloader
      */
     fun pause() {
-        cancelDownloaderJob()
+        // FOX --> set QUEUE before cancel, so pause keeps the temp folder for resume
         queueState.value
             .filter { it.status == MangaDownload.State.DOWNLOADING }
             .forEach { it.status = MangaDownload.State.QUEUE }
         isPaused = true
+        cancelDownloaderJob()
+        // FOX <--
     }
 
     /**
      * Removes everything from the queue.
      */
     fun clearQueue() {
-        cancelDownloaderJob()
-
+        // FOX --> mark NOT_DOWNLOADED first, so cancelled items clean their temp folders
         internalClearQueue()
+        cancelDownloaderJob()
+        // FOX <--
         notifier.dismissProgress()
     }
 
@@ -374,19 +382,20 @@ class MangaDownloader(
      * @param download the chapter to be downloaded.
      */
     private suspend fun downloadChapter(download: MangaDownload) {
+        var tmpDir: UniFile? = null
         try {
             val mangaDir = provider.getMangaDir(download.manga.title, download.source)
 
-            val availSpace = DiskUtil.getAvailableStorageSpace(mangaDir)
-            if (availSpace != -1L && availSpace < MIN_DISK_SPACE) {
+            if (isLowDiskSpace(DiskUtil.getAvailableStorageSpace(mangaDir))) {
                 throw IOException(context.stringResource(AYMR.strings.download_insufficient_space))
             }
 
             val chapterDirname = provider.getChapterDirName(download.chapter.name, download.chapter.scanlator)
-            val tmpDir = requireDownloadDirectory(
+            val chapterTmpDir = requireDownloadDirectory(
                 mangaDir.createDirectory(chapterDirname + TMP_DIR_SUFFIX),
                 context.stringResource(MR.strings.invalid_location, chapterDirname),
             )
+            tmpDir = chapterTmpDir
             // If the page list already exists, start from the file
             val pageList = download.pages ?: run {
                 // Otherwise, pull page list from network and add them to download object
@@ -415,7 +424,7 @@ class MangaDownloader(
             }
 
             // Delete all temporary (unfinished) files
-            tmpDir.listFiles()
+            chapterTmpDir.listFiles()
                 ?.filter { it.extension == "tmp" }
                 ?.forEach { it.delete() }
 
@@ -436,7 +445,7 @@ class MangaDownloader(
                             }
                         }
 
-                        withIOContext { getOrDownloadImage(page, download, tmpDir, dataSaver) }
+                        withIOContext { getOrDownloadImage(page, download, chapterTmpDir, dataSaver) }
                         emit(page)
                     }.flowOn(Dispatchers.IO)
                 }
@@ -446,9 +455,9 @@ class MangaDownloader(
                 }
 
             // Do after download completes
-            val lowSpace = DiskUtil.getAvailableStorageSpace(mangaDir).let { it != -1L && it < MIN_DISK_SPACE }
+            val lowSpace = isLowDiskSpace(DiskUtil.getAvailableStorageSpace(mangaDir))
             requireDownloadComplete(
-                isDownloadSuccessful(download, tmpDir),
+                isDownloadSuccessful(download, chapterTmpDir),
                 downloadIncompleteMessage(
                     lowSpace,
                     context.stringResource(AYMR.strings.download_insufficient_space),
@@ -457,7 +466,7 @@ class MangaDownloader(
             )
 
             createComicInfoFile(
-                tmpDir,
+                chapterTmpDir,
                 download.manga,
                 download.chapter,
                 download.source,
@@ -465,17 +474,30 @@ class MangaDownloader(
 
             // Only rename the directory if it's downloaded
             if (downloadPreferences.saveChaptersAsCBZ().get()) {
-                archiveChapter(mangaDir, chapterDirname, tmpDir)
+                archiveChapter(mangaDir, chapterDirname, chapterTmpDir)
             } else {
-                requireDownloadRenamed(tmpDir.renameTo(chapterDirname), chapterDirname)
+                requireDownloadRenamed(chapterTmpDir.renameTo(chapterDirname), chapterDirname)
             }
+            tmpDir = null
             cache.addChapter(chapterDirname, mangaDir, download.manga)
 
-            DiskUtil.createNoMediaFile(tmpDir, context)
+            DiskUtil.createNoMediaFile(chapterTmpDir, context)
 
             download.status = MangaDownload.State.DOWNLOADED
         } catch (error: Throwable) {
-            if (error is CancellationException) throw error
+            if (error is CancellationException) {
+                // FOX --> clean a cancelled item, but keep the temp folder on pause or reorder
+                if (download.status == MangaDownload.State.NOT_DOWNLOADED ||
+                    download.status == MangaDownload.State.ERROR
+                ) {
+                    deleteTempDir(tmpDir, download.chapter.name)
+                }
+                // FOX <--
+                throw error
+            }
+            // FOX --> a final failure removes its temp folder, so a retry starts clean
+            deleteTempDir(tmpDir, download.chapter.name)
+            // FOX <--
             // If the page list threw, it will resume here
             logcat(LogPriority.ERROR, error)
             download.status = MangaDownload.State.ERROR
@@ -485,6 +507,15 @@ class MangaDownloader(
                 download.manga.title,
                 download.manga.id,
             )
+        }
+    }
+
+    private fun deleteTempDir(tmpDir: UniFile?, chapterName: String) {
+        if (tmpDir == null) return
+        try {
+            tmpDir.delete()
+        } catch (e: Exception) {
+            logcat(LogPriority.ERROR, e) { "Failed to delete temp folder for $chapterName" }
         }
     }
 
@@ -513,13 +544,15 @@ class MangaDownloader(
         // Delete temp file if it exists
         tmpFile?.delete()
 
-        // Try to find the image file
-        val imageFile = tmpDir.listFiles()?.firstOrNull {
+        // Try to find the image file. Drop old files that are not decodable images.
+        val matchingFiles = tmpDir.listFiles()?.filter {
             it.name!!.startsWith("$filename.") ||
                 it.name!!.startsWith(
                     "${filename}__001",
                 )
-        }
+        }.orEmpty()
+        val imageFile = matchingFiles.firstOrNull { ImageUtil.isValidImage { it.openInputStream() } }
+        matchingFiles.filter { it != imageFile }.forEach { it.delete() }
 
         try {
             // If the image is already downloaded, do nothing. Otherwise download from network
@@ -576,7 +609,11 @@ class MangaDownloader(
                 val throttledSource = throttler.source(response.body.source()).buffer()
                 throttledSource.saveTo(file.openOutputStream())
                 throttledSource.close()
-                val extension = getImageExtension(response, file)
+                val extension = getImageExtension(file)
+                requireValidImage(
+                    ImageUtil.isValidImage { file.openInputStream() },
+                    context.stringResource(MR.strings.decode_image_error),
+                )
                 requireDownloadRenamed(file.renameTo("$filename.$extension"), "$filename.$extension")
             } catch (e: Exception) {
                 response.close()
@@ -612,9 +649,14 @@ class MangaDownloader(
                 input.copyTo(output)
             }
         }
+        val message = context.stringResource(MR.strings.decode_image_error)
         val extension = ImageUtil.findImageType(cacheFile.inputStream()) ?: run {
             tmpFile.delete()
-            error("Unknown image type")
+            error(message)
+        }
+        if (!ImageUtil.isValidImage { tmpFile.openInputStream() }) {
+            tmpFile.delete()
+            requireValidImage(false, message)
         }
         requireDownloadRenamed(tmpFile.renameTo("$filename.${extension.extension}"), "$filename.${extension.extension}")
         cacheFile.delete()
@@ -622,15 +664,14 @@ class MangaDownloader(
     }
 
     /**
-     * Returns the extension of the downloaded image from the network response, or if it's null,
-     * analyze the file. If everything fails, assume it's a jpg.
-     *
-     * @param response the network response of the image.
-     * @param file the file where the image is already downloaded.
+     * Returns the extension of the downloaded image from its bytes.
+     * Non-image data fails instead of being saved as a jpg.
      */
-    private fun getImageExtension(response: Response, file: UniFile): String {
-        val mime = response.body.contentType()?.run { if (type == "image") "image/$subtype" else null }
-        return ImageUtil.getExtensionFromMimeType(mime) { file.openInputStream() }
+    private fun getImageExtension(file: UniFile): String {
+        return requireImageExtension(
+            ImageUtil.findImageType { file.openInputStream() }?.extension,
+            context.stringResource(MR.strings.decode_image_error),
+        )
     }
 
     private fun splitTallImageIfNeeded(page: Page, tmpDir: UniFile) {
@@ -829,6 +870,3 @@ class MangaDownloader(
         private const val DOWNLOADS_QUEUED_WARNING_THRESHOLD = 30
     }
 }
-
-// Arbitrary minimum required space to start a download: 200 MB
-private const val MIN_DISK_SPACE = 200L * 1024 * 1024

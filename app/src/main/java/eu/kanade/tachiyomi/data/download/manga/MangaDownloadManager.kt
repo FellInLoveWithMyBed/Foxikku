@@ -315,10 +315,7 @@ class MangaDownloadManager(
 
     private fun removeFromDownloadQueue(chapters: List<Chapter>) {
         val wasRunning = downloader.isRunning
-        if (wasRunning) {
-            downloader.pause()
-        }
-
+        // FOX --> mark NOT_DOWNLOADED for the removed items before their jobs cancel
         downloader.removeFromQueue(chapters)
 
         if (wasRunning) {
@@ -328,6 +325,7 @@ class MangaDownloadManager(
                 downloader.start()
             }
         }
+        // FOX <--
     }
 
     /**

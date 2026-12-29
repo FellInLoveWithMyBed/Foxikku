@@ -3,8 +3,10 @@ package eu.kanade.tachiyomi.util.storage
 import android.content.Context
 import android.media.MediaScannerConnection
 import android.net.Uri
+import android.os.Build
 import android.os.Environment
 import android.os.StatFs
+import android.provider.DocumentsContract
 import androidx.core.content.ContextCompat
 import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.util.lang.Hash
@@ -72,14 +74,48 @@ object DiskUtil {
     /**
      * Gets the available space for the disk that a file path points to, in bytes.
      */
+    // FOX --> read free space from the real volume behind the SAF tree URI
     fun getAvailableStorageSpace(f: UniFile): Long {
         return try {
-            val stat = StatFs(f.uri.path)
+            val stat = StatFs(getStoragePath(f.uri))
             stat.availableBlocksLong * stat.blockSizeLong
         } catch (_: Exception) {
             -1L
         }
     }
+
+    private fun getStoragePath(uri: Uri): String {
+        if (uri.scheme == "file") {
+            return uri.path ?: error("Missing storage path")
+        }
+
+        val documentId = runCatching {
+            if (DocumentsContract.isTreeUri(uri)) {
+                DocumentsContract.getTreeDocumentId(uri)
+            } else {
+                DocumentsContract.getDocumentId(uri)
+            }
+        }.getOrNull()
+        val volume = documentId?.substringBefore(':', missingDelimiterValue = "").orEmpty()
+        if (volume.isNotEmpty()) {
+            if (volume.equals("primary", ignoreCase = true)) {
+                @Suppress("DEPRECATION")
+                val external = Environment.getExternalStorageDirectory()
+                if (external.exists()) return external.absolutePath
+            } else {
+                val storageRoot = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    Environment.getStorageDirectory()
+                } else {
+                    File("/storage")
+                }
+                val volumeDir = File(storageRoot, volume)
+                if (volumeDir.exists()) return volumeDir.absolutePath
+            }
+        }
+
+        return Environment.getDataDirectory().absolutePath
+    }
+    // FOX <--
 
     /**
      * Don't display downloaded chapters in gallery apps creating `.nomedia`.

@@ -4,6 +4,34 @@ import com.hippo.unifile.UniFile
 import java.io.IOException
 
 /**
+ * Minimum free space required before a download starts or finishes: 200 MB.
+ */
+internal const val MIN_DISK_SPACE = 200L * 1024 * 1024
+
+/**
+ * Returns true when the free space check failed or is below the threshold.
+ */
+internal fun isLowDiskSpace(availableSpace: Long, minSpace: Long = MIN_DISK_SPACE): Boolean {
+    return availableSpace != -1L && availableSpace < minSpace
+}
+
+/**
+ * Returns the image extension detected from the file bytes. Fails for non-image data.
+ */
+internal fun requireImageExtension(extension: String?, message: String): String {
+    return extension ?: throw IOException(message)
+}
+
+/**
+ * Fails when the downloaded page cannot be decoded as an image.
+ */
+internal fun requireValidImage(valid: Boolean, message: String) {
+    if (!valid) {
+        throw IOException(message)
+    }
+}
+
+/**
  * Fails when a finished download could not be moved to its final name.
  * Without this check a chapter or episode is marked downloaded while its file is missing.
  */

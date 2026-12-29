@@ -8,6 +8,29 @@ import java.io.IOException
 class DownloadFilesTest {
 
     @Test
+    fun `the low space warning uses the 200 MB threshold`() {
+        isLowDiskSpace(150L * 1024 * 1024) shouldBe true
+        isLowDiskSpace(200L * 1024 * 1024 - 1) shouldBe true
+        isLowDiskSpace(200L * 1024 * 1024) shouldBe false
+        isLowDiskSpace(500L * 1024 * 1024) shouldBe false
+        isLowDiskSpace(-1L) shouldBe false
+    }
+
+    @Test
+    fun `non-image page data fails the image extension check`() {
+        val error = shouldThrow<IOException> {
+            requireImageExtension(null, "The image couldn't be loaded")
+        }
+        error.message shouldBe "The image couldn't be loaded"
+        requireImageExtension("jpg", "The image couldn't be loaded") shouldBe "jpg"
+
+        val decodeError = shouldThrow<IOException> {
+            requireValidImage(false, "The image couldn't be loaded")
+        }
+        decodeError.message shouldBe "The image couldn't be loaded"
+    }
+
+    @Test
     fun `a failed final folder move throws`() {
         shouldThrow<IOException> {
             requireDownloadRenamed(false, "Chapter 1")

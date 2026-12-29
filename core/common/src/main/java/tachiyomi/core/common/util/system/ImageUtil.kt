@@ -69,6 +69,37 @@ object ImageUtil {
         return type?.extension ?: "jpg"
     }
 
+    /**
+     * Returns true when the stream holds an image with a known type that can be decoded.
+     */
+    fun isValidImage(openStream: () -> InputStream): Boolean {
+        return try {
+            val type = openStream().use { findImageType(it) } ?: return false
+            when (type) {
+                ImageType.AVIF, ImageType.HEIF, ImageType.JXL -> {
+                    val decoder = openStream().use { ImageDecoder.newInstance(it) } ?: return false
+                    try {
+                        if (decoder.width <= 0 || decoder.height <= 0) return false
+                        val sampleSize = max(1, max(decoder.width, decoder.height) / 256)
+                        val bitmap = decoder.decode(sampleSize = sampleSize) ?: return false
+                        bitmap.recycle()
+                    } finally {
+                        decoder.recycle()
+                    }
+                }
+
+                else -> {
+                    val options = BitmapFactory.Options().apply { inSampleSize = 8 }
+                    val bitmap = openStream().use { BitmapFactory.decodeStream(it, null, options) } ?: return false
+                    bitmap.recycle()
+                }
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     fun isAnimatedAndSupported(source: BufferedSource): Boolean {
         return try {
             val type = getImageType(source.peek().inputStream()) ?: return false
