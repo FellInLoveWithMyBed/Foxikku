@@ -1850,15 +1850,14 @@ class PlayerViewModel @JvmOverloads constructor(
      */
     private suspend fun saveEpisodeProgress(episode: Episode) {
         if (!incognitoMode || hasTrackers) {
-            updateEpisode.await(
-                EpisodeUpdate(
-                    id = episode.id!!,
-                    seen = episode.seen,
-                    bookmark = episode.bookmark,
-                    fillermark = episode.fillermark,
-                    lastSecondSeen = episode.last_second_seen,
-                    totalSeconds = episode.total_seconds,
-                ),
+            updateEpisode.awaitProgress(
+                episodeId = episode.id!!,
+                // Never write seen=false from playback progress: a sync may have marked the
+                // episode seen while this player still has a stale unseen copy. Bookmark and
+                // fillermark have their own updates, so do not overwrite them here.
+                seen = if (episode.seen) true else null,
+                lastSecondSeen = episode.last_second_seen,
+                totalSeconds = episode.total_seconds,
             )
         }
     }

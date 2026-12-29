@@ -12,6 +12,8 @@ interface ChapterRepository {
 
     suspend fun updateAllChapters(chapterUpdates: List<ChapterUpdate>)
 
+    suspend fun updateChapterProgress(chapterId: Long, read: Boolean?, lastPageRead: Long)
+
     suspend fun removeChaptersWithIds(chapterIds: List<Long>)
 
     suspend fun getChapterByMangaId(mangaId: Long, applyScanlatorFilter: Boolean = false): List<Chapter>

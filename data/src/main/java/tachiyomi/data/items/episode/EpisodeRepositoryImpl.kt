@@ -54,6 +54,22 @@ class EpisodeRepositoryImpl(
         partialUpdate(*episodeUpdates.toTypedArray())
     }
 
+    override suspend fun updateEpisodeProgress(
+        episodeId: Long,
+        seen: Boolean?,
+        lastSecondSeen: Long,
+        totalSeconds: Long,
+    ) {
+        handler.await {
+            episodesQueries.updateProgress(
+                seen = seen,
+                lastSecondSeen = lastSecondSeen,
+                totalSeconds = totalSeconds,
+                episodeId = episodeId,
+            )
+        }
+    }
+
     private suspend fun partialUpdate(vararg episodeUpdates: EpisodeUpdate) {
         handler.await(inTransaction = true) {
             episodeUpdates.forEach { episodeUpdate ->

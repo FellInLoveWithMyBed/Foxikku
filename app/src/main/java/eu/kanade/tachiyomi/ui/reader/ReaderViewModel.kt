@@ -553,12 +553,12 @@ class ReaderViewModel @JvmOverloads constructor(
                 updateChapterProgressOnComplete(readerChapter)
             }
 
-            updateChapter.await(
-                ChapterUpdate(
-                    id = readerChapter.chapter.id!!,
-                    read = readerChapter.chapter.read,
-                    lastPageRead = readerChapter.chapter.last_page_read.toLong(),
-                ),
+            updateChapter.awaitProgress(
+                chapterId = readerChapter.chapter.id!!,
+                // Never write read=false from page progress: a sync or another reader may have
+                // marked the chapter read while this reader still has a stale unread copy.
+                read = if (readerChapter.chapter.read) true else null,
+                lastPageRead = readerChapter.chapter.last_page_read.toLong(),
             )
         }
     }

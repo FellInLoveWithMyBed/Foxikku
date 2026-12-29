@@ -61,5 +61,9 @@ VALUES (:episodeId, :seenAt)
 ON CONFLICT(episode_id)
 DO UPDATE
 SET
-    last_seen = :seenAt
+    last_seen = CASE
+        WHEN :seenAt IS NULL THEN last_seen
+        WHEN last_seen IS NULL OR :seenAt > last_seen THEN :seenAt
+        ELSE last_seen
+    END
 WHERE episode_id = :episodeId;

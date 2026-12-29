@@ -24,4 +24,17 @@ class UpdateEpisode(
             logcat(LogPriority.ERROR, e)
         }
     }
+
+    suspend fun awaitProgress(
+        episodeId: Long,
+        seen: Boolean?,
+        lastSecondSeen: Long,
+        totalSeconds: Long,
+    ) {
+        try {
+            episodeRepository.updateEpisodeProgress(episodeId, seen, lastSecondSeen, totalSeconds)
+        } catch (e: Exception) {
+            logcat(LogPriority.ERROR, e)
+        }
+    }
 }

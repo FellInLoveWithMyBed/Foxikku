@@ -24,4 +24,12 @@ class UpdateChapter(
             logcat(LogPriority.ERROR, e)
         }
     }
+
+    suspend fun awaitProgress(chapterId: Long, read: Boolean?, lastPageRead: Long) {
+        try {
+            chapterRepository.updateChapterProgress(chapterId, read, lastPageRead)
+        } catch (e: Exception) {
+            logcat(LogPriority.ERROR, e)
+        }
+    }
 }

@@ -117,5 +117,16 @@ SET anime_id = coalesce(:animeId, anime_id),
     memo = coalesce(:memo, memo)
 WHERE _id = :episodeId;
 
+updateProgress:
+UPDATE episodes
+SET seen = coalesce(:seen, seen),
+    last_second_seen = CASE
+        WHEN :lastSecondSeen IS NULL THEN last_second_seen
+        ELSE max(coalesce(last_second_seen, 0), :lastSecondSeen)
+    END,
+    total_seconds = coalesce(:totalSeconds, total_seconds),
+    is_syncing = 0
+WHERE _id = :episodeId;
+
 selectLastInsertedRowId:
 SELECT last_insert_rowid();

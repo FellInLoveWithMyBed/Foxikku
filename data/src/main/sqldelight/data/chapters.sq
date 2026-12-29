@@ -124,5 +124,15 @@ SET manga_id = coalesce(:mangaId, manga_id),
     -- FOX <--
 WHERE _id = :chapterId;
 
+updateProgress:
+UPDATE chapters
+SET read = coalesce(:read, read),
+    last_page_read = CASE
+        WHEN :lastPageRead IS NULL THEN last_page_read
+        ELSE max(coalesce(last_page_read, 0), :lastPageRead)
+    END,
+    is_syncing = 0
+WHERE _id = :chapterId;
+
 selectLastInsertedRowId:
 SELECT last_insert_rowid();

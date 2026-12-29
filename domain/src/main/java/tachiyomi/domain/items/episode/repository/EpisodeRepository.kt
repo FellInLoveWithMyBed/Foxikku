@@ -12,6 +12,13 @@ interface EpisodeRepository {
 
     suspend fun updateAllEpisodes(episodeUpdates: List<EpisodeUpdate>)
 
+    suspend fun updateEpisodeProgress(
+        episodeId: Long,
+        seen: Boolean?,
+        lastSecondSeen: Long,
+        totalSeconds: Long,
+    )
+
     suspend fun removeEpisodesWithIds(episodeIds: List<Long>)
 
     suspend fun getEpisodeByAnimeId(animeId: Long): List<Episode>

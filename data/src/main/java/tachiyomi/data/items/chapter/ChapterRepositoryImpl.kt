@@ -52,6 +52,16 @@ class ChapterRepositoryImpl(
         partialUpdate(*chapterUpdates.toTypedArray())
     }
 
+    override suspend fun updateChapterProgress(chapterId: Long, read: Boolean?, lastPageRead: Long) {
+        handler.await {
+            chaptersQueries.updateProgress(
+                read = read,
+                lastPageRead = lastPageRead,
+                chapterId = chapterId,
+            )
+        }
+    }
+
     private suspend fun partialUpdate(vararg chapterUpdates: ChapterUpdate) {
         handler.await(inTransaction = true) {
             chapterUpdates.forEach { chapterUpdate ->
