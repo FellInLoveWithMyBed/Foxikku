@@ -227,7 +227,8 @@ class MangaDownloader(
                             it.status.value <= MangaDownload.State.DOWNLOADING.value
                         } // Ignore completed downloads, leave them in the queue
                         .groupBy { it.source }
-                        .toList().take(5) // Concurrently download from 5 different sources
+                        // FOX --> use the Parallel downloads setting (1 to 5), it was never read
+                        .toList().take(downloadPreferences.numberOfDownloads().get().coerceIn(1, 5))
                         .map { (_, downloads) -> downloads.first() }
                     emit(activeDownloads)
 
