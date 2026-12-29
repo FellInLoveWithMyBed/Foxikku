@@ -72,8 +72,16 @@ class AnimeExtensionStoresScreenModel(
             updateSuccessState {
                 it.copy(
                     dialog = when (it.dialog) {
-                        is AnimeExtensionStoreDialog.Create -> it.dialog.copy(processing = true)
-                        is AnimeExtensionStoreDialog.Confirm -> it.dialog.copy(processing = true)
+                        // FOX --> clear the old error, so a retry does not look failed
+                        is AnimeExtensionStoreDialog.Create -> it.dialog.copy(
+                            processing = true,
+                            errorMessage = null,
+                        )
+                        is AnimeExtensionStoreDialog.Confirm -> it.dialog.copy(
+                            processing = true,
+                            errorMessage = null,
+                        )
+                        // FOX <--
                         else -> it.dialog
                     },
                 )
