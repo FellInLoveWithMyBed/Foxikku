@@ -13,8 +13,11 @@ import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runInterruptible
@@ -25,6 +28,7 @@ import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.withIOContext
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.PriorityBlockingQueue
 import java.util.concurrent.atomic.AtomicInteger
@@ -63,8 +67,13 @@ internal class HttpPageLoader(
     private val dataSaver = DataSaver(source, sourcePreferences)
     // SY <--
 
-    init {
-        scope.launchIO {
+    // FOX --> stop queued prefetch work when the reader moves to another chapter
+    private val prefetchGuard = PrefetchGuard()
+    private var workerJob: Job? = null
+
+    private fun startWorker() {
+        if (workerJob?.isActive == true) return
+        workerJob = scope.launchIO {
             flow {
                 while (true) {
                     // FOX --> retry downloads the image again (Komikku v1.14.3)
@@ -76,6 +85,11 @@ internal class HttpPageLoader(
                 // FOX --> retry downloads the image again (Komikku v1.14.3)
                 .filter { it.page.status == Page.State.QUEUE || it.priority == PriorityPage.RETRY }
                 .collect {
+                    if (it.priority == PriorityPage.PREFETCH &&
+                        !prefetchGuard.isCurrent(it.prefetchGeneration)
+                    ) {
+                        return@collect
+                    }
                     loadPageExclusively(
                         page = it.page,
                         force = it.priority == PriorityPage.RETRY,
@@ -85,6 +99,19 @@ internal class HttpPageLoader(
             // FOX <--
         }
     }
+
+    init {
+        startWorker()
+    }
+
+    override fun cancelPrefetch() {
+        prefetchGuard.cancel()
+        queue.removeIf { it.priority == PriorityPage.PREFETCH }
+        workerJob?.cancel()
+        workerJob = null
+        startWorker()
+    }
+    // FOX <--
 
     override var isLocal: Boolean = false
 
@@ -174,7 +201,7 @@ internal class HttpPageLoader(
 
         // Cache current page list progress for online chapters to allow a faster reopen
         chapter.pages?.let { pages ->
-            launchIO {
+            scope.launch(NonCancellable) {
                 try {
                     // Convert to pages without reader information
                     val pagesToSave = pages.map { Page(it.index, it.url, it.imageUrl) }
@@ -205,7 +232,7 @@ internal class HttpPageLoader(
             .subList(pageIndex + 1, min(pageIndex + 1 + amount, pages.size))
             .mapNotNull {
                 if (it.status == Page.State.QUEUE) {
-                    PriorityPage(it, 0).apply { queue.offer(this) }
+                    PriorityPage(it, PriorityPage.PREFETCH, prefetchGuard.current()).apply { queue.offer(this) }
                 } else {
                     null
                 }
@@ -237,20 +264,39 @@ internal class HttpPageLoader(
             }
             val imageUrl = page.imageUrl!!
 
-            if (force || !chapterCache.isImageInCache(imageUrl)) {
+            // FOX --> validate image bytes before caching or marking the page ready
+            if (force ||
+                !chapterCache.isImageInCache(imageUrl) ||
+                !isValidImageFile(chapterCache.getImageFile(imageUrl))
+            ) {
                 // FOX <--
                 page.status = Page.State.DOWNLOAD_IMAGE
                 val imageResponse = source.getImage(page, dataSaver)
-                chapterCache.putImageToCache(imageUrl, imageResponse)
+                try {
+                    val header = imageResponse.peekBody(16).bytes()
+                    if (!isImageHeader(header)) {
+                        throw IOException("No image data")
+                    }
+                    chapterCache.putImageToCache(imageUrl, imageResponse)
+                } finally {
+                    imageResponse.close()
+                }
+                if (!isValidImageFile(chapterCache.getImageFile(imageUrl))) {
+                    throw IOException("No image data")
+                }
             }
 
             page.stream = { chapterCache.getImageFile(imageUrl).inputStream() }
             page.status = Page.State.READY
+        } catch (e: CancellationException) {
+            // A chapter switch cancels queued prefetch work. Put the page back in the queue so it
+            // loads again when the user returns, and do not show an error for a cancelled load.
+            if (page.stream == null) {
+                page.status = Page.State.QUEUE
+            }
+            throw e
         } catch (e: Throwable) {
             page.status = Page.State.ERROR
-            if (e is CancellationException) {
-                throw e
-            }
         }
     }
 }
@@ -261,9 +307,12 @@ internal class HttpPageLoader(
 private class PriorityPage(
     val page: ReaderPage,
     val priority: Int,
+    val prefetchGeneration: Int = 0,
 ) : Comparable<PriorityPage> {
     companion object {
         private val idGenerator = AtomicInteger()
+
+        const val PREFETCH = 0
 
         // FOX --> retry downloads the image again (Komikku v1.14.3)
         const val RETRY = 2

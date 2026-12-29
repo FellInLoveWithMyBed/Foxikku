@@ -36,6 +36,12 @@ abstract class PageLoader {
     open fun retryPage(page: ReaderPage) {}
 
     /**
+     * Stops page prefetch work when the reader moves to another chapter. Pages that are already
+     * visible keep their stream.
+     */
+    open fun cancelPrefetch() {}
+
+    /**
      * Recycles this loader. Implementations must override this method to clean up any active
      * resources.
      */

@@ -324,6 +324,11 @@ class ReaderViewModel @JvmOverloads constructor(
             chapterList.getOrNull(chapterPos + 1),
         )
 
+        val oldChapters = mutableState.value.viewerChapters
+        if (oldChapters?.currChapter !== chapter) {
+            oldChapters?.currChapter?.pageLoader?.cancelPrefetch()
+        }
+
         withUIContext {
             mutableState.update {
                 // Add new references first to avoid unnecessary recycling
