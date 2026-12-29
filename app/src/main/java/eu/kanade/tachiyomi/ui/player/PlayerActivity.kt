@@ -1313,7 +1313,10 @@ class PlayerActivity : BaseActivity() {
     }
 
     private suspend fun torrentLinkHandler(videoUrl: String, title: String, videoOptions: String) {
-        var index = 0
+        // FOX --> 0-based file index, as in the magnet "index" from torrent extensions (Torrentio
+        // fileIdx, e.g. 0 for the first file). getTorrentPlayLink adds 1 for the torrent server.
+        var fileIndex = 0
+        // FOX <--
 
         // check if link is from localSource
         if (videoUrl.startsWith("content://")) {
@@ -1338,7 +1341,7 @@ class PlayerActivity : BaseActivity() {
         // check if link is from magnet, in that check if index is present
         if (videoUrl.startsWith("magnet")) {
             if (videoUrl.contains("index=")) {
-                index = try {
+                fileIndex = try {
                     videoUrl.substringAfter("index=").substringBefore("&").toInt()
                 } catch (_: NumberFormatException) {
                     0
@@ -1347,7 +1350,7 @@ class PlayerActivity : BaseActivity() {
         }
 
         val currentTorrent = torrentServerApi.addTorrent(videoUrl, title, "", "", false)
-        val videoTorrentUrl = torrentServerUtils.getTorrentPlayLink(currentTorrent, index)
+        val videoTorrentUrl = torrentServerUtils.getTorrentPlayLink(currentTorrent, fileIndex)
 
         mpv.whenInitialized {
             command(

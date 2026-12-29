@@ -63,9 +63,18 @@ object TorrentUtils {
     private fun torrentToTorrentInfo(torrent: Torrent, overrideTitle: String?): TorrentInfo {
         return TorrentInfo(
             overrideTitle ?: torrent.title,
+            // FOX --> file ids from the torrent server and the torrent parser start at 1;
+            // the magnet "index" is 0-based (Torrentio fileIdx), so store the 0-based position
             torrent.fileStats?.map { file ->
-                TorrentFile(file.path, file.id ?: 0, file.length, torrent.hash!!, torrent.trackers ?: emptyList())
+                TorrentFile(
+                    file.path,
+                    (file.id ?: 1) - 1,
+                    file.length,
+                    torrent.hash!!,
+                    torrent.trackers ?: emptyList(),
+                )
             } ?: emptyList(),
+            // FOX <--
             torrent.hash!!,
             torrent.torrentSize ?: -1,
             torrent.trackers ?: emptyList(),

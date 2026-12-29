@@ -640,23 +640,26 @@ class AnimeDownloader(
     ) {
         val video = download.video!!
         TorrentServerService.start()
+        // FOX --> 0-based file index, as in the magnet "index" from torrent extensions (Torrentio
+        // fileIdx). getTorrentPlayLink adds 1 for the torrent server.
+        var fileIndex = 0
         if (video.videoUrl.startsWith(torrentServerApi.hostUrl)) {
+            // A saved play link has the 1-based torrent server file id in its "index"
             val hash = video.videoUrl.substringAfter("link=").substringBefore("&")
-            val index = video.videoUrl.substringAfter("index=").substringBefore("&").toInt()
-            val magnet = "magnet:?xt=urn:btih:$hash&index=$index"
-            video.videoUrl = magnet
-        }
-        val currentTorrent = torrentServerApi.addTorrent(video.videoUrl, video.videoTitle, "", "", false)
-        var index = 0
-        if (video.videoUrl.contains("index=")) {
-            index = try {
+            val fileId = video.videoUrl.substringAfter("index=").substringBefore("&").toIntOrNull() ?: 1
+            fileIndex = (fileId - 1).coerceAtLeast(0)
+            video.videoUrl = "magnet:?xt=urn:btih:$hash&index=$fileIndex"
+        } else if (video.videoUrl.contains("index=")) {
+            fileIndex = try {
                 video.videoUrl.substringAfter("index=")
                     .substringBefore("&").toInt()
             } catch (_: Exception) {
                 0
             }
         }
-        val torrentUrl = torrentServerUtils.getTorrentPlayLink(currentTorrent, index)
+        val currentTorrent = torrentServerApi.addTorrent(video.videoUrl, video.videoTitle, "", "", false)
+        val torrentUrl = torrentServerUtils.getTorrentPlayLink(currentTorrent, fileIndex)
+        // FOX <--
         video.videoUrl = torrentUrl
         ffmpegDownload(download, tmpDir, videoFile, filename)
     }
