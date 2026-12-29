@@ -26,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import eu.kanade.core.preference.asToggleableState
+import eu.kanade.presentation.category.isCategoryNameTaken
+import eu.kanade.presentation.category.newCategoryName
 import eu.kanade.presentation.category.visualName
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
@@ -60,15 +62,17 @@ fun CategoryCreateDialog(
     var name by remember { mutableStateOf("") }
 
     val focusRequester = remember { FocusRequester() }
-    val nameAlreadyExists = remember(name) { categories.contains(name) }
+    val trimmedName = name.trim()
+    val nameAlreadyExists = isCategoryNameTaken(trimmedName, categories)
+    val canCreate = newCategoryName(name, categories) != null
 
     AlertDialog(
         onDismissRequest = onDismissRequest,
         confirmButton = {
             TextButton(
-                enabled = name.isNotEmpty() && !nameAlreadyExists,
+                enabled = canCreate,
                 onClick = {
-                    onCreate(name)
+                    onCreate(trimmedName)
                     onDismissRequest()
                 },
             ) {
@@ -93,14 +97,14 @@ fun CategoryCreateDialog(
                     Text(text = stringResource(MR.strings.name))
                 },
                 supportingText = {
-                    val msgRes = if (name.isNotEmpty() && nameAlreadyExists) {
+                    val msgRes = if (nameAlreadyExists) {
                         MR.strings.error_category_exists
                     } else {
                         MR.strings.information_required_plain
                     }
                     Text(text = stringResource(msgRes))
                 },
-                isError = name.isNotEmpty() && nameAlreadyExists,
+                isError = nameAlreadyExists,
                 singleLine = true,
             )
         },
@@ -121,18 +125,20 @@ fun CategoryRenameDialog(
     category: String,
 ) {
     var name by remember { mutableStateOf(category) }
-    var valueHasChanged by remember { mutableStateOf(false) }
 
     val focusRequester = remember { FocusRequester() }
-    val nameAlreadyExists = remember(name) { categories.contains(name) }
+    val trimmedName = name.trim()
+    val valueHasChanged = trimmedName != category
+    val nameAlreadyExists = valueHasChanged && isCategoryNameTaken(trimmedName, categories, category)
+    val canRename = newCategoryName(name, categories, category) != null
 
     AlertDialog(
         onDismissRequest = onDismissRequest,
         confirmButton = {
             TextButton(
-                enabled = valueHasChanged && !nameAlreadyExists,
+                enabled = canRename,
                 onClick = {
-                    onRename(name)
+                    onRename(trimmedName)
                     onDismissRequest()
                 },
             ) {
@@ -152,19 +158,18 @@ fun CategoryRenameDialog(
                 modifier = Modifier.focusRequester(focusRequester),
                 value = name,
                 onValueChange = {
-                    valueHasChanged = name != it
                     name = it
                 },
                 label = { Text(text = stringResource(MR.strings.name)) },
                 supportingText = {
-                    val msgRes = if (valueHasChanged && nameAlreadyExists) {
+                    val msgRes = if (nameAlreadyExists) {
                         MR.strings.error_category_exists
                     } else {
                         MR.strings.information_required_plain
                     }
                     Text(text = stringResource(msgRes))
                 },
-                isError = valueHasChanged && nameAlreadyExists,
+                isError = nameAlreadyExists,
                 singleLine = true,
             )
         },
