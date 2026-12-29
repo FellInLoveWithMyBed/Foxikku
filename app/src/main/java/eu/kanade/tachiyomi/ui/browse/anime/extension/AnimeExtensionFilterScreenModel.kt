@@ -8,6 +8,7 @@ import eu.kanade.domain.source.interactor.ToggleLanguage
 import eu.kanade.domain.source.service.SourcePreferences
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
@@ -41,6 +42,11 @@ class AnimeExtensionFilterScreenModel(
             ) { a, b -> a to b }
                 .catch { throwable ->
                     logcat(LogPriority.ERROR, throwable)
+                    // FOX --> leave the loading state, so an error does not show a spinner forever
+                    mutableState.update {
+                        AnimeExtensionFilterState.Success(languages = persistentListOf())
+                    }
+                    // FOX <--
                     _events.send(AnimeExtensionFilterEvent.FailedFetchingLanguages)
                 }
                 .collectLatest { (extensionLanguages, enabledLanguages) ->
