@@ -25,6 +25,7 @@ import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.launchNonCancellable
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.category.model.Category
+import kotlin.coroutines.cancellation.CancellationException
 
 abstract class BulkFavoriteScreenModel<T : Any>(
     initialState: State<T> = State(),
@@ -116,12 +117,22 @@ abstract class BulkFavoriteScreenModel<T : Any>(
     fun addFavorite() {
         screenModelScope.launch {
             startRunning()
-            val duplicate = findDuplicate()
-            if (duplicate != null) {
-                setDialog(Dialog.AddDuplicate(duplicate.first, duplicate.second))
-            } else {
-                addFavoriteDuplicate()
+            // FOX --> leave the running state on errors, not keep the bulk buttons disabled
+            try {
+                val duplicate = findDuplicate()
+                if (duplicate != null) {
+                    setDialog(Dialog.AddDuplicate(duplicate.first, duplicate.second))
+                } else {
+                    addFavoriteDuplicate()
+                }
+            } catch (e: CancellationException) {
+                stopRunning()
+                throw e
+            } catch (e: Exception) {
+                logcat(LogPriority.ERROR, e)
+                stopRunning()
             }
+            // FOX <--
         }
     }
 
@@ -161,34 +172,44 @@ abstract class BulkFavoriteScreenModel<T : Any>(
      */
     private fun addFavoriteDuplicate() {
         screenModelScope.launch {
-            val entries = state.value.selection
-            if (entries.isEmpty()) {
+            // FOX --> leave the running state if the category lookup fails
+            try {
+                val entries = state.value.selection
+                if (entries.isEmpty()) {
+                    stopRunning()
+                    toggleSelectionMode(false)
+                    return@launch
+                }
+                val categories = userCategories()
+                val defaultCategoryId = defaultCategoryId()
+                val defaultCategory = categories.find { it.id == defaultCategoryId.toLong() }
+
+                when {
+                    // Default category set
+                    defaultCategory != null -> {
+                        stopRunning()
+                        setCategories(entries, listOf(defaultCategory.id), emptyList())
+                    }
+
+                    // Automatic 'Default' or no categories
+                    defaultCategoryId == 0 || categories.isEmpty() -> {
+                        stopRunning()
+                        setCategories(entries, emptyList(), emptyList())
+                    }
+
+                    else -> {
+                        stopRunning()
+                        setDialog(Dialog.ChangeCategory(entries, categorySelection(entries, categories)))
+                    }
+                }
+            } catch (e: CancellationException) {
                 stopRunning()
-                toggleSelectionMode(false)
-                return@launch
+                throw e
+            } catch (e: Exception) {
+                logcat(LogPriority.ERROR, e)
+                stopRunning()
             }
-            val categories = userCategories()
-            val defaultCategoryId = defaultCategoryId()
-            val defaultCategory = categories.find { it.id == defaultCategoryId.toLong() }
-
-            when {
-                // Default category set
-                defaultCategory != null -> {
-                    stopRunning()
-                    setCategories(entries, listOf(defaultCategory.id), emptyList())
-                }
-
-                // Automatic 'Default' or no categories
-                defaultCategoryId == 0 || categories.isEmpty() -> {
-                    stopRunning()
-                    setCategories(entries, emptyList(), emptyList())
-                }
-
-                else -> {
-                    stopRunning()
-                    setDialog(Dialog.ChangeCategory(entries, categorySelection(entries, categories)))
-                }
-            }
+            // FOX <--
         }
     }
 
@@ -210,16 +231,23 @@ abstract class BulkFavoriteScreenModel<T : Any>(
     fun setCategories(entries: List<T>, addCategories: List<Long>, removeCategories: List<Long>) {
         screenModelScope.launchNonCancellable {
             startRunning()
-            entries.fastForEach { entry ->
-                val categoryIds = categoriesOf(idOf(entry))
-                    .map { it.id }
-                    .subtract(removeCategories.toSet())
-                    .plus(addCategories)
-                    .toList()
+            // FOX --> always leave the running state
+            try {
+                entries.fastForEach { entry ->
+                    val categoryIds = categoriesOf(idOf(entry))
+                        .map { it.id }
+                        .subtract(removeCategories.toSet())
+                        .plus(addCategories)
+                        .toList()
 
-                moveToCategoriesAndAddToLibrary(entry, categoryIds)
+                    moveToCategoriesAndAddToLibrary(entry, categoryIds)
+                }
+            } catch (e: Exception) {
+                logcat(LogPriority.ERROR, e)
+            } finally {
+                stopRunning()
             }
-            stopRunning()
+            // FOX <--
         }
         toggleSelectionMode(false)
     }
