@@ -16,6 +16,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
@@ -162,6 +164,10 @@ private fun RelatedAnimeItem(
             EntryComfortableGridItem(
                 title = anime.title,
                 titleMaxLines = 3,
+                // FOX --> panorama cover, ported from Komikku/Anikku
+                usePanoramaCover = displayMode == LibraryDisplayMode.ComfortableGridPanorama,
+                coverRatio = remember { mutableFloatStateOf(1f) },
+                // FOX <--
                 coverData = anime.asAnimeCover(),
                 coverAlpha = coverAlpha,
                 coverBadgeStart = { InLibraryBadge(enabled = anime.favorite) },

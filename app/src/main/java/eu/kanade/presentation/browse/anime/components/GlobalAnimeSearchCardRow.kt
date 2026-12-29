@@ -12,9 +12,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.browse.InLibraryBadge
+import eu.kanade.presentation.entries.components.RATIO_SWITCH_TO_PANORAMA
 import eu.kanade.presentation.library.components.CommonEntryItemDefaults
 import eu.kanade.presentation.library.components.EntryComfortableGridItem
 import tachiyomi.domain.entries.anime.model.Anime
@@ -24,6 +28,9 @@ import tachiyomi.i18n.MR
 import tachiyomi.i18n.no_results_found
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.collectAsState
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 
 @Composable
 fun GlobalAnimeSearchCardRow(
@@ -40,6 +47,10 @@ fun GlobalAnimeSearchCardRow(
         return
     }
 
+    // FOX --> panorama cover, ported from Komikku/Anikku
+    val usePanoramaCover by remember { Injekt.get<UiPreferences>().usePanoramaCoverFlow() }.collectAsState()
+    // FOX <--
+
     LazyRow(
         contentPadding = PaddingValues(MaterialTheme.padding.small),
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
@@ -53,6 +64,9 @@ fun GlobalAnimeSearchCardRow(
                 onClick = { onClick(title) },
                 onLongClick = { onLongClick(title) },
                 isSelected = title.id in selectionIds,
+                // FOX --> panorama cover, ported from Komikku/Anikku
+                usePanoramaCover = usePanoramaCover,
+                // FOX <--
             )
         }
     }
@@ -68,13 +82,25 @@ private fun AnimeItem(
     // FOX --> bulk favourite, ported from Komikku
     isSelected: Boolean = false,
     // FOX <--
+    // FOX --> panorama cover, ported from Komikku/Anikku
+    usePanoramaCover: Boolean = false,
+    // FOX <--
 ) {
-    Box(modifier = Modifier.width(96.dp)) {
+    // FOX --> panorama cover, ported from Komikku/Anikku
+    val coverRatio = remember { mutableFloatStateOf(1f) }
+    val coverIsWide = coverRatio.floatValue <= RATIO_SWITCH_TO_PANORAMA
+    val cardWidth = if (usePanoramaCover && coverIsWide) 205.dp else 96.dp
+    // FOX <--
+    Box(modifier = Modifier.width(cardWidth)) {
         EntryComfortableGridItem(
             isSelected = isSelected,
             title = title,
             titleMaxLines = 3,
             coverData = cover,
+            // FOX --> panorama cover, ported from Komikku/Anikku
+            usePanoramaCover = usePanoramaCover,
+            coverRatio = coverRatio,
+            // FOX <--
             coverBadgeStart = {
                 InLibraryBadge(enabled = isFavorite)
             },
