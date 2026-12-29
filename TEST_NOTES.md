@@ -634,3 +634,55 @@ Phone checks for Courier:
 4. Sources tab: browse a source, restart, check the last used source is on top; check in incognito mode it does not move. Uninstall an extension, check its sources leave both Sources tabs.
 5. Global search from Browse: one phrase, wait for all groups, check results per source; with a failing source (test extension error mode) the other groups still show and the failed group shows its error with retry; tap a result and check it opens.
 6. Anime detail: Share with a source that throws (if available): check the toast says "Unknown error". Check the video server list and that a chosen server is used.
+
+## 40. Player in depth (Quill, 29 Dec 2026)
+
+TabbedScreen audit: only TabbedScreen has the even/odd page rule. HistoriesTab is anime tab 0 and manga tab 1 and passes the matching query and model (correct). CategoriesTab, StatsTab, StorageTab and UpdatesTab do not enable the search bar, so they cannot mix the slots. BrowseTab was the only wrong one and is fixed (section 39).
+
+Fixed:
+- Source with no video: `loadHosters` threw `ExceptionWithStringResource` inside an uncaught coroutine, so the global uncaught handler showed the raw English message (or nothing when it had no text) and closed the player. It is now caught and shown as the translated message (`no_available_videos` / new `player_videos_load_failed`) and the player closes with the message. A failing server picked from the sheet now shows "Could not load this video. Try another server." and keeps the other servers listed; automatic fallback to the preferred or first valid video still runs.
+- Server choice for the next episode: `loadVideo` saves the server name and quality index. On an episode change the player passes them to `loadHosters` when the new list has the same server name (`savedQualityFor`); otherwise it falls back to the preferred or first valid video as before.
+- Audio and subtitle track choice: a track picked by hand is remembered by name (and Off), and the next episode picks the same name when it exists, before the language preference. If the track is missing, the language preference applies again.
+- Subtitle and audio file that cannot be opened now shows "Could not open the subtitle file" / "Could not open the audio file" instead of nothing. mpv open errors (including a failed subtitle download URL) already show the mpv error text with the HTTP error in `PlayerObserver.efEvent`.
+- External player: the fallback message "Cannot open episode" is now the translated `cannot_open_episode`; `setInitialEpisodeError` shows "Unknown error" when the error has no text.
+- New test `HosterLoaderTest` (6 tests): preferred video first, first video with URL, skip ERROR and LOAD_VIDEO states, skip empty URL, no usable video returns (-1, -1).
+
+Already correct in code:
+- Quality sheet: hosters list with Ready, Loading, Error and Idle states; a lazy (Idle) hoster loads when tapped and then shows its videos; an Error hoster stays listed with its state and is not selectable; selecting a video pauses, loads, updates the selected index and dismisses the sheet.
+- Subtitle controls: secondary subtitle, delay (`subtitlesDelay`, `subtitlesSecondaryDelay`), font, size/scale, border, colours, style, justification, position (`subtitlePos`), ASS override, speed, all saved in SubtitlePreferences and applied through mpv properties. Audio preferences (preferred languages) saved in AudioPreferences.
+- Gestures and controls (settings in GesturePreferences/PlayerPreferences): volume and brightness on each side with swap option, horizontal seek gesture, double tap left/centre/right with per-area action and seek length (`skipLengthPreference`, `seekAmountForward/Back`), lock controls, rotation lock (`cycleScreenRotations`), resize mode (`aspectState`), screenshot (`picture_saved` toast).
+- Playback: audio focus loss / pause on call via mpv `pause` and Android audio focus in the player; background play (`pauseOnTheFeed`/media session), picture in picture (`enablePip`, `pipOnExit`, toasts), external player intents, progress saved on exit (`saveCurrentEpisodeWatchingProgress`) and on non-config change.
+- Gesture math and orientation already have tests (`GestureMathTest`, `PlayerOrientationTest`, `VideoAspectTest`, `TrackSelectTest`).
+
+Gaps:
+- The global `Thread.setDefaultUncaughtExceptionHandler` in `PlayerActivity.onCreate` is not restored after the player closes (upstream Aniyomi style). Not changed this round.
+- Picture in picture, background play, audio focus and call handling were read in code only, not tested on a device.
+- Manual server/video memory matches by server name and quality index, so a server that reorders quality between episodes falls back to the automatic choice.
+
+Phone checks for Courier (see `.agents/courier.md` for the anime repo):
+1. Anime repo `https://raw.githubusercontent.com/yuzono/anime-repo/repo/index.min.json`: add it, install an anime extension, open an anime and an episode.
+2. Quality sheet: pick another server/quality, check it reloads; go to next episode and check the same server is picked. Tap a broken server: message and other servers still listed.
+3. Tracks: change audio and subtitle, check they hold; go to next episode with the same tracks and check they stay. Change subtitle delay, font size, style and position; check they apply and stay. Add a bad subtitle file: check the message.
+4. Gestures: brightness and volume left/right, swap; double tap left/centre/right with a changed seek length; hold the forward/back buttons with their settings; lock, rotation lock, resize mode, screenshot.
+5. Playback: pause on call / audio focus loss and resume; background play off and on; PiP; external player; exit back to episode list and check the saved position.
+6. Failure: episode with no video (source returns empty video list) -> toast naming the problem and player closes; episode URL that fails -> mpv error message; subtitle URL that fails -> message.
+
+## 40. Download page validation, temp cleanup, SAF free space, extension strings and backup export (Fixer, 29 Dec 2026)
+
+Compiled and JVM tests only: `build.ps1 :app:testDebugUnitTest spotlessCheck` BUILD SUCCESSFUL, 272 app tests (3 new), 0 failed, whole-repo `spotlessCheck` green (`Fixer Home/download-fixes-tests5.log`). Commits `65a2eec10` (download), `e2822e12c` (extension strings), `4ad60df61` (backup test).
+Fixed in code:
+- A page that is HTML (status 200) or cannot be decoded now fails the chapter with `decode_image_error`. Every page is checked before rename and before it enters the CBZ. Existing same-name leftovers are validated and deleted when invalid. A failed chapter is ERROR, not downloaded; the final folder/CBZ is removed.
+- Chapter and episode `_tmp` folders are deleted on cancel and on a final failure. Pause keeps `_tmp` for resume. Retry starts clean. Cancel no longer pauses first, so the item does not stay queued.
+- `DiskUtil.getAvailableStorageSpace` resolves the SAF tree/document ID to the real storage volume, then reads `StatFs`, so the 200 MB low-space warning runs for the default SAF download folder. `DownloadFilesTest` covers the threshold and non-image page rejection.
+- The five extension failure strings now use `i18n-fox` (`FXMR`); the upstream `i18n` base copy is removed; wording is unchanged.
+- Backup export was already covered for a full backup (library, categories, settings), decode/validate, restore on a clean profile and write failure (file deleted and error rethrown). Added an empty-library export test in `BackupCreatorTest`; `BackupRestorerTest` covers restore on a clean profile.
+
+Phone checks (none done yet):
+1. Bad pages: source returns HTTP 200 HTML for a page. Start a chapter download. Check: chapter error, not downloaded, no CBZ/final folder, no HTML saved as `.jpg`, no `_tmp` left. Fix the page and retry: it downloads.
+2. Temp cleanup: cancel a slow chapter (and episode if available). Check: `_tmp` is gone and other queue items keep running. Force a final failure with airplane mode: `_tmp` is gone. Turn network on and retry: clean start and finish.
+3. Pause/resume during a slow download: item resumes and finishes, no error.
+4. Free space: about 150 MB free with the default SAF download folder: low-space warning shows and no download starts. Free above 200 MB: download works.
+5. Extension failure toasts (install failed, downgrade, unsigned, signature mismatch, copy failed): text shows in the current language.
+6. Backup export full: library with entries, categories and settings -> export -> restore on a clean profile -> entries, categories and settings come back.
+7. Backup export empty library on a clean profile: writes without error and restores clean.
+8. Backup export write failure (unwritable target or full storage): error shows and no partial file stays.
