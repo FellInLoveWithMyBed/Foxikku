@@ -17,6 +17,7 @@ import eu.kanade.tachiyomi.util.system.LocaleHelper
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -28,7 +29,9 @@ import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import logcat.LogPriority
 import tachiyomi.core.common.util.lang.launchIO
+import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.ext_installed
 import tachiyomi.i18n.ext_updates_pending
@@ -136,6 +139,12 @@ class AnimeExtensionsScreenModel(
 
                 itemsGroups
             }
+                // FOX --> leave the loading state, so an error does not show a spinner forever
+                .catch {
+                    logcat(LogPriority.ERROR, it)
+                    mutableState.update { state -> state.copy(isLoading = false) }
+                }
+                // FOX <--
                 .collectLatest {
                     mutableState.update { state ->
                         state.copy(
