@@ -33,16 +33,18 @@ interface SecureActivityDelegate {
 
         fun onApplicationStopped() {
             val preferences = Injekt.get<SecurityPreferences>()
-            if (!preferences.useAuthenticator().get()) return
-
-            if (!AuthenticatorUtil.isAuthenticating) {
-                // Return if app is closed in locked state
-                if (requireUnlock) return
-                // Save app close time if lock is delayed
-                if (preferences.lockAppAfter().get() > 0) {
-                    preferences.lastAppClosed().set(System.currentTimeMillis())
-                }
+            val lockDelay = preferences.lockAppAfter().get()
+            if (
+                !shouldSaveLastAppClosed(
+                    useAuthenticator = preferences.useAuthenticator().get(),
+                    isAuthenticating = AuthenticatorUtil.isAuthenticating,
+                    requireUnlock = requireUnlock,
+                    lockDelayMinutes = lockDelay,
+                )
+            ) {
+                return
             }
+            preferences.lastAppClosed().set(System.currentTimeMillis())
         }
 
         /**
@@ -53,19 +55,13 @@ interface SecureActivityDelegate {
             if (!preferences.useAuthenticator().get()) return
 
             val lastClosedPref = preferences.lastAppClosed()
-
-            // `requireUnlock` can be true on process start or if app was closed in locked state
-            if (!AuthenticatorUtil.isAuthenticating && !requireUnlock) {
-                requireUnlock = when (val lockDelay = preferences.lockAppAfter().get()) {
-                    -1 -> false
-
-                    // Never
-                    0 -> true
-
-                    // Always
-                    else -> lastClosedPref.get() + lockDelay * 60_000 <= System.currentTimeMillis()
-                }
-            }
+            requireUnlock = shouldRequireUnlockOnAppStart(
+                requireUnlock = requireUnlock,
+                isAuthenticating = AuthenticatorUtil.isAuthenticating,
+                lockDelayMinutes = preferences.lockAppAfter().get(),
+                lastClosedAt = lastClosedPref.get(),
+                now = System.currentTimeMillis(),
+            )
 
             lastClosedPref.delete()
         }
@@ -99,9 +95,13 @@ class SecureActivityDelegateImpl : SecureActivityDelegate, DefaultLifecycleObser
     private fun setSecureScreen() {
         val secureScreenFlow = securityPreferences.secureScreen().changes()
         val incognitoModeFlow = preferences.incognitoMode().changes()
-        combine(secureScreenFlow, incognitoModeFlow) { secureScreen, incognitoMode ->
-            secureScreen == SecurityPreferences.SecureScreenMode.ALWAYS ||
-                (secureScreen == SecurityPreferences.SecureScreenMode.INCOGNITO && incognitoMode)
+        val useAuthenticatorFlow = securityPreferences.useAuthenticator().changes()
+        combine(secureScreenFlow, incognitoModeFlow, useAuthenticatorFlow) {
+                secureScreen,
+                incognitoMode,
+                useAuthenticator,
+            ->
+            shouldSecureScreenForAppLock(useAuthenticator, secureScreen, incognitoMode)
         }
             .onEach(activity.window::setSecureScreen)
             .launchIn(activity.lifecycleScope)
@@ -111,6 +111,7 @@ class SecureActivityDelegateImpl : SecureActivityDelegate, DefaultLifecycleObser
         if (!securityPreferences.useAuthenticator().get()) return
         if (activity.isAuthenticationSupported()) {
             if (!SecureActivityDelegate.requireUnlock) return
+            activity.window.setSecureScreen(true)
             activity.startActivity(Intent(activity, UnlockActivity::class.java))
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN, 0, 0)
