@@ -187,3 +187,22 @@ Not run on a phone. `:app:compileReleaseKotlin` online GREEN (`Quill Home/build-
 - Discord legacy backup key: the plain `discord_accounts` key (with login tokens) now moves to its private key on backup and restore, like the WebDAV password and SyncYomi key. `SyncBackupSecretsTest` covers it. Courier's `DiscordAccountsPrivateKeyMigration` handles the on-device move.
 - Sync triggers: `SyncDataJob.startNow(context)` (app start, resume, chapter open/seen) used the periodic work name `SyncDataJob:auto` with `ExistingWorkPolicy.KEEP`, so a configured periodic sync dropped the one-time sync. One-time auto sync now uses its own unique name `SyncDataJob:now`; `stop()` does not re-enqueue the periodic task when it cancels a one-time sync. `SyncDataJobTest` (2).
 - Out of lane, noted for Courier: Discord Rich Presence still lacks the "hide NSFW or unknown entries" check in `data/connections/discord/DiscordRPCService.kt`.
+
+## Defect hunt on manga/anime parity, history, updates and global search (Quill, 29 Dec 2026)
+
+Not run on a phone. `:app:compileReleaseKotlin` online GREEN (`Quill Home/build-check41.log`); whole-repo `spotlessCheck` GREEN (`Quill Home/spotless-check46.log`; the first run failed on an import order in `BrowseRecommendsScreen.kt`, fixed). Six fixes, one commit each.
+
+- [ ] **Anime history panorama cover** (`f91d2da19`). History > Anime with a wide (landscape) cover in the list: the cover shows wide, like the manga history rows. The shared pref (`use_panorama_cover_grid`) is on by default and had no anime reader before.
+- [ ] **Anime updates panorama cover** (`fae8b4bec`). Updates > Anime with a recent episode that has a wide cover: the cover shows wide, like the manga updates rows.
+- [ ] **Panorama Cover Flow in anime global search and related rows** (`cc215fd88`). Settings > Appearance > "Panorama Cover Flow" OFF: Browse > Global Search for an anime with a wide cover shows a normal card; turn it ON: the card widens to the panorama box (same as manga global search). On an anime detail page, set the browse display mode to "Comfortable grid (panorama)": the related anime rows show wide covers as panorama.
+- [ ] **Panorama Cover Flow in suggestions** (`888e9c2eb`). Manga > Recommendations (Suggestions screen): with "Panorama Cover Flow" ON, wide covers in the card rows and the grid show as panorama; with it OFF, normal covers.
+- [ ] **Updates error state** (`9082e213e`). Hard to trigger by hand. If the update list query throws, Updates no longer shows a spinner forever: it shows the empty state ("No recent updates") plus the "Something went wrong" snackbar, for manga and anime.
+- [ ] **History error state** (`c7b769897`). Hard to trigger by hand. If the history query throws, History shows the empty state plus the snackbar instead of a permanent spinner, and the app start does not wait on `MainActivity.ready` (manga and anime).
+
+Found clean, no change:
+- Library settings dialogs: Filter, Sort and Display pages symmetric for manga and anime (panorama chip in both after `4c911ed07`; lewd row is manga-only by design). `MangaLibraryScreenModel` vs `AnimeLibraryScreenModel`: same pref set, same filter flows.
+- `SettingsLibraryScreen`: global update group and both behaviour groups symmetric; FOX updating banner switch is shared. `SettingsDownloadScreen`: auto download, download ahead (watching and reading), delete chapters, category excludes and external downloader groups symmetric; `ignoreBrokenTracks` is anime-only by design and read by `AnimeDownloader`.
+- Search field and history: shared `SearchToolbar`; the app has no search-history preference or store.
+- Toolbars and menus: `BrowseMangaSourceToolbar` vs `BrowseAnimeSourceToolbar` identical actions; `EntryToolbar` overflow FOX actions (edit info, related mangas, recommendations) are manga-only because anime has its own relation rows.
+- Global search screens, toolbars and models symmetric: per-source Loading item resolves to Success or Error, error shows `GlobalSearchErrorResultItem` with the message, single-source shortcut leaves the loading screen on error or empty result; blank query leaves an empty result list (no spinner).
+- History and Updates: empty list shows `EmptyScreen`, null/true loading shows `LoadingScreen` only while loading; `InternalError` event shows the snackbar in all four tabs.
