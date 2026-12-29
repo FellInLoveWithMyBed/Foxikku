@@ -27,8 +27,10 @@ import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.entries.components.PanoramaAwareCover
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.presentation.util.formatEpisodeNumber
+import eu.kanade.tachiyomi.source.anime.getNameForAnimeInfo
 import eu.kanade.tachiyomi.util.lang.toTimestampString
 import tachiyomi.domain.history.anime.model.AnimeHistoryWithRelations
+import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.action_delete
 import tachiyomi.i18n.add_to_library
@@ -36,6 +38,8 @@ import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.i18n.aniyomi.recent_anime_time
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 
 private val HistoryItemHeight = 96.dp
 
@@ -87,16 +91,23 @@ fun AnimeHistoryItem(
                 style = textStyle,
             )
             val seenAt = remember { history.seenAt?.toTimestampString() ?: "" }
+            // FOX --> show the source name, so rows list the source too
+            val sourceName = remember {
+                Injekt.get<AnimeSourceManager>().getOrStub(history.coverData.sourceId).getNameForAnimeInfo()
+            }
+            // FOX <--
             Text(
-                text = if (history.episodeNumber > -1) {
-                    stringResource(
-                        AYMR.strings.recent_anime_time,
-                        formatEpisodeNumber(history.episodeNumber),
-                        seenAt,
-                    )
-                } else {
-                    seenAt
-                },
+                text = (
+                    if (history.episodeNumber > -1) {
+                        stringResource(
+                            AYMR.strings.recent_anime_time,
+                            formatEpisodeNumber(history.episodeNumber),
+                            seenAt,
+                        )
+                    } else {
+                        seenAt
+                    }
+                    ) + " • " + sourceName,
                 modifier = Modifier.padding(top = 4.dp),
                 style = textStyle,
             )

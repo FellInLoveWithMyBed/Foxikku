@@ -28,14 +28,18 @@ import eu.kanade.presentation.entries.components.ItemCover
 import eu.kanade.presentation.entries.components.PanoramaAwareCover
 import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.presentation.util.formatChapterNumber
+import eu.kanade.tachiyomi.source.manga.getNameForMangaInfo
 import eu.kanade.tachiyomi.util.lang.toTimestampString
 import tachiyomi.domain.history.manga.model.MangaHistoryWithRelations
+import tachiyomi.domain.source.manga.service.MangaSourceManager
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.action_delete
 import tachiyomi.i18n.add_to_library
 import tachiyomi.i18n.recent_manga_time
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 
 private val HISTORY_ITEM_HEIGHT = 96.dp
 
@@ -87,16 +91,23 @@ fun MangaHistoryItem(
                 style = textStyle,
             )
             val readAt = remember { history.readAt?.toTimestampString() ?: "" }
+            // FOX --> show the source name, so rows list the source too
+            val sourceName = remember {
+                Injekt.get<MangaSourceManager>().getOrStub(history.coverData.sourceId).getNameForMangaInfo()
+            }
+            // FOX <--
             Text(
-                text = if (history.chapterNumber > -1) {
-                    stringResource(
-                        MR.strings.recent_manga_time,
-                        formatChapterNumber(history.chapterNumber),
-                        readAt,
-                    )
-                } else {
-                    readAt
-                },
+                text = (
+                    if (history.chapterNumber > -1) {
+                        stringResource(
+                            MR.strings.recent_manga_time,
+                            formatChapterNumber(history.chapterNumber),
+                            readAt,
+                        )
+                    } else {
+                        readAt
+                    }
+                    ) + " • " + sourceName,
                 modifier = Modifier.padding(top = 4.dp),
                 style = textStyle,
             )
