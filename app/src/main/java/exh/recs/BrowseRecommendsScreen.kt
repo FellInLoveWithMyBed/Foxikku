@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -35,16 +37,21 @@ import eu.kanade.presentation.library.components.EntryComfortableGridItem
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.webview.WebViewActivity
+import exh.recs.sources.NoResultsException
 import exh.recs.sources.RECOMMENDS_SOURCE
+import kotlinx.collections.immutable.persistentListOf
 import mihon.presentation.core.util.collectAsLazyPagingItems
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.entries.manga.model.asMangaCover
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.action_retry
+import tachiyomi.i18n.internal_error
 import tachiyomi.i18n.no_results_found
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
+import tachiyomi.presentation.core.screens.EmptyScreenAction
 import tachiyomi.presentation.core.screens.LoadingScreen
 import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
@@ -109,39 +116,59 @@ class BrowseRecommendsScreen(
                         CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
                     }
                 }
-            } else if (mangaList.itemCount == 0 && mangaList.loadState.refresh is LoadState.NotLoading) {
-                EmptyScreen(
-                    stringRes = MR.strings.no_results_found,
-                    modifier = Modifier.padding(paddingValues),
-                )
             } else {
-                // FOX <--
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(128.dp),
-                    contentPadding = PaddingValues(MaterialTheme.padding.small),
-                    horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
-                    verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
-                ) {
-                    items(count = mangaList.itemCount) { index ->
-                        val item = mangaList[index]
-                        if (item == null) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .aspectRatio(1f),
-                            ) {
-                                CircularProgressIndicator(
+                // FOX --> zero results from the recommendation source arrive as LoadState.Error with
+                // NoResultsException. Show the empty message for that case and a real error with a
+                // retry for every other failure, instead of a title bar with an empty box.
+                val refreshState = mangaList.loadState.refresh
+                val noResults = refreshState is LoadState.Error && refreshState.error is NoResultsException
+                if (mangaList.itemCount == 0 && (refreshState is LoadState.NotLoading || noResults)) {
+                    EmptyScreen(
+                        stringRes = MR.strings.no_results_found,
+                        modifier = Modifier.padding(paddingValues),
+                    )
+                } else if (mangaList.itemCount == 0 && refreshState is LoadState.Error) {
+                    EmptyScreen(
+                        message = refreshState.error.message
+                            ?: stringResource(MR.strings.internal_error),
+                        modifier = Modifier.padding(paddingValues),
+                        actions = persistentListOf(
+                            EmptyScreenAction(
+                                stringRes = MR.strings.action_retry,
+                                icon = Icons.Outlined.Refresh,
+                                onClick = mangaList::refresh,
+                            ),
+                        ),
+                    )
+                } else {
+                    // FOX <--
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(128.dp),
+                        contentPadding = PaddingValues(MaterialTheme.padding.small),
+                        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
+                        verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
+                    ) {
+                        items(count = mangaList.itemCount) { index ->
+                            val item = mangaList[index]
+                            if (item == null) {
+                                Box(
                                     modifier = Modifier
-                                        .align(Alignment.Center),
-                                    strokeWidth = 2.dp,
+                                        .fillMaxWidth()
+                                        .aspectRatio(1f),
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier
+                                            .align(Alignment.Center),
+                                        strokeWidth = 2.dp,
+                                    )
+                                }
+                            } else {
+                                RecommendationGridItem(
+                                    manga = item,
+                                    onClick = { onClickItem(item) },
+                                    onLongClick = { onClickItem(item) },
                                 )
                             }
-                        } else {
-                            RecommendationGridItem(
-                                manga = item,
-                                onClick = { onClickItem(item) },
-                                onLongClick = { onClickItem(item) },
-                            )
                         }
                     }
                 }
