@@ -75,6 +75,9 @@ class MangaHistoryScreenModel(
                     .distinctUntilChanged()
                     .catch { error ->
                         logcat(LogPriority.ERROR, error)
+                        // FOX --> leave the loading state, so an error does not show a spinner forever
+                        mutableState.update { it.copy(list = it.list ?: emptyList()) }
+                        // FOX <--
                         _events.send(Event.InternalError)
                     }
                     .map { it.toHistoryUiModels() }
