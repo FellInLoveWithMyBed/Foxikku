@@ -35,6 +35,7 @@ import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.library.components.CommonEntryItemDefaults
 import eu.kanade.presentation.library.components.EntryComfortableGridItem
 import eu.kanade.presentation.util.Screen
+import eu.kanade.presentation.util.formattedMessage
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreen
 import eu.kanade.tachiyomi.ui.webview.WebViewActivity
 import exh.recs.sources.NoResultsException
@@ -45,7 +46,6 @@ import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.entries.manga.model.asMangaCover
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.action_retry
-import tachiyomi.i18n.internal_error
 import tachiyomi.i18n.no_results_found
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
@@ -129,8 +129,7 @@ class BrowseRecommendsScreen(
                     )
                 } else if (mangaList.itemCount == 0 && refreshState is LoadState.Error) {
                     EmptyScreen(
-                        message = refreshState.error.message
-                            ?: stringResource(MR.strings.internal_error),
+                        message = with(context) { refreshState.error.formattedMessage },
                         modifier = Modifier.padding(paddingValues),
                         actions = persistentListOf(
                             EmptyScreenAction(
