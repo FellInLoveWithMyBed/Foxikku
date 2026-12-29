@@ -846,27 +846,10 @@ class PlayerViewModel @JvmOverloads constructor(
 
     @Suppress("DEPRECATION")
     fun changeVideoAspect(aspect: VideoAspect) {
-        var ratio = -1.0
-        var pan = 1.0
-        when (aspect) {
-            VideoAspect.Crop -> {
-                pan = 1.0
-            }
-
-            VideoAspect.Fit -> {
-                pan = 0.0
-                MPVLib.setPropertyDouble("panscan", 0.0)
-            }
-
-            VideoAspect.Stretch -> {
-                val dm = DisplayMetrics()
-                activity.windowManager.defaultDisplay.getRealMetrics(dm)
-                ratio = dm.widthPixels / dm.heightPixels.toDouble()
-                pan = 0.0
-            }
-        }
-        MPVLib.setPropertyDouble("panscan", pan)
-        MPVLib.setPropertyDouble("video-aspect-override", ratio)
+        val dm = DisplayMetrics()
+        activity.windowManager.defaultDisplay.getRealMetrics(dm)
+        MPVLib.setPropertyDouble("panscan", aspect.panscanValue())
+        MPVLib.setPropertyDouble("video-aspect-override", aspect.aspectOverrideValue(dm.widthPixels, dm.heightPixels))
         playerPreferences.aspectState().set(aspect)
         playerUpdate.update { PlayerUpdates.AspectRatio }
     }

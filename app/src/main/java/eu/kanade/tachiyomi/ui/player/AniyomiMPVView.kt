@@ -153,6 +153,16 @@ class AniyomiMPVView(context: Context, attributes: AttributeSet) : BaseMPVView(c
 
         setupSubtitlesOptions()
         setupAudioOptions()
+
+        // FOX --> apply the saved resize mode when playback starts; before it was only applied on rotation
+        val aspect = playerPreferences.aspectState().get()
+        val displayMetrics = context.resources.displayMetrics
+        MPVLib.setOptionString("panscan", aspect.panscanValue().toString())
+        MPVLib.setOptionString(
+            "video-aspect-override",
+            aspect.aspectOverrideValue(displayMetrics.widthPixels, displayMetrics.heightPixels).toString(),
+        )
+        // FOX <--
     }
 
     override fun observeProperties() {
