@@ -8,11 +8,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.core.screen.Screen
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
+import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.TabContent
@@ -43,6 +45,9 @@ import tachiyomi.i18n.clear_history_completed
 import tachiyomi.i18n.internal_error
 import tachiyomi.i18n.pref_clear_history
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.collectAsState
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
 
 val resumeLastEpisodeSeenEvent = Channel<Unit>()
@@ -58,6 +63,9 @@ fun Screen.animeHistoryTab(
     val screenModel = rememberScreenModel { AnimeHistoryScreenModel() }
     val state by screenModel.state.collectAsState()
     val searchQuery by screenModel.query.collectAsState()
+    // FOX --> panorama cover, ported from Komikku/Anikku
+    val usePanoramaCover by remember { Injekt.get<UiPreferences>().usePanoramaCoverAlways() }.collectAsState()
+    // FOX <--
 
     suspend fun openEpisode(context: Context, episode: Episode?) {
         val playerPreferences: PlayerPreferences by injectLazy()
@@ -94,6 +102,9 @@ fun Screen.animeHistoryTab(
                 onClickResume = screenModel::getNextEpisodeForAnime,
                 onDialogChange = screenModel::setDialog,
                 onClickFavorite = screenModel::addFavorite,
+                // FOX --> panorama cover, ported from Komikku/Anikku
+                usePanoramaCover = usePanoramaCover,
+                // FOX <--
             )
 
             val onDismissRequest = { screenModel.setDialog(null) }
