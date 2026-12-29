@@ -103,7 +103,7 @@ fun GestureHandler(
         viewModel.hideSeekBar()
     }
 
-    val gestureVolumeBrightness = gesturePreferences.gestureVolumeBrightness().get()
+    val gestureVolumeBrightness by gesturePreferences.gestureVolumeBrightness().collectAsState()
     val swapVolumeBrightness by gesturePreferences.swapVolumeBrightness().collectAsState()
     val seekGesture by gesturePreferences.gestureHorizontalSeek().collectAsState()
     val preciseSeeking by gesturePreferences.playerSmoothSeek().collectAsState()
@@ -112,7 +112,7 @@ fun GestureHandler(
     val currentVolume by viewModel.currentVolume.collectAsState()
     val currentMPVVolume by viewModel.currentMPVVolume.collectAsState()
     val currentBrightness by viewModel.currentBrightness.collectAsState()
-    val volumeBoostingCap = audioPreferences.volumeBoostCap().get()
+    val volumeBoostingCap by audioPreferences.volumeBoostCap().collectAsState()
     val haptics = LocalHapticFeedback.current
 
     Box(
@@ -179,7 +179,7 @@ fun GestureHandler(
                     },
                 )
             }
-            .pointerInput(areControlsLocked) {
+            .pointerInput(areControlsLocked, seekGesture, preciseSeeking, showSeekbar) {
                 if (!seekGesture || areControlsLocked) return@pointerInput
                 var startingPosition = position.toInt()
                 var startingX = 0f
@@ -216,7 +216,7 @@ fun GestureHandler(
                     if (showSeekbar) viewModel.showSeekBar()
                 }
             }
-            .pointerInput(areControlsLocked) {
+            .pointerInput(areControlsLocked, gestureVolumeBrightness, swapVolumeBrightness, volumeBoostingCap) {
                 if (!gestureVolumeBrightness || areControlsLocked) return@pointerInput
                 var startingY = 0f
                 var mpvVolumeStartingY = 0f

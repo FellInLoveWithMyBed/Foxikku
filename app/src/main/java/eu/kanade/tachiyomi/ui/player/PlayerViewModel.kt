@@ -296,7 +296,9 @@ class PlayerViewModel @JvmOverloads constructor(
     private val _pausedState = MutableStateFlow<Boolean?>(false)
     val pausedState = _pausedState.asStateFlow()
 
-    private val _controlsShown = MutableStateFlow(!playerPreferences.hideControls().get())
+    private val _controlsShown = MutableStateFlow(
+        savedState.get<Boolean>("controls_shown") ?: !playerPreferences.hideControls().get(),
+    )
     val controlsShown = _controlsShown.asStateFlow()
     private val _seekBarShown = MutableStateFlow(!playerPreferences.hideControls().get())
     val seekBarShown = _seekBarShown.asStateFlow()
@@ -708,11 +710,13 @@ class PlayerViewModel @JvmOverloads constructor(
         if (showStatusBar) {
             activity.windowInsetsController.show(WindowInsetsCompat.Type.statusBars())
         }
+        savedState["controls_shown"] = true
         _controlsShown.update { true }
     }
 
     fun hideControls() {
         activity.windowInsetsController.hide(WindowInsetsCompat.Type.statusBars())
+        savedState["controls_shown"] = false
         _controlsShown.update { false }
     }
 
@@ -1005,16 +1009,16 @@ class PlayerViewModel @JvmOverloads constructor(
         inputMethodManager.toggleSoftInput(InputMethodManager.SHOW_IMPLICIT, 0)
     }
 
-    private val doubleTapToSeekDuration = gesturePreferences.skipLengthPreference().get()
-    private val preciseSeek = gesturePreferences.playerSmoothSeek().get()
-    private val showSeekBar = gesturePreferences.showSeekBar().get()
+    private val doubleTapToSeekDuration: Int get() = gesturePreferences.skipLengthPreference().get()
+    private val preciseSeek: Boolean get() = gesturePreferences.playerSmoothSeek().get()
+    private val showSeekBarOnSeek: Boolean get() = gesturePreferences.showSeekBar().get()
 
     private fun seekToWithText(seekValue: Int, text: String?) {
         _isSeekingForwards.value = seekValue > 0
         _doubleTapSeekAmount.value = seekValue - pos.value.toInt()
         _seekText.update { _ -> text }
         seekTo(seekValue, preciseSeek)
-        if (showSeekBar) showSeekBar()
+        if (showSeekBarOnSeek) showSeekBar()
     }
 
     private fun seekByWithText(value: Int, text: String?) {
@@ -1030,7 +1034,7 @@ class PlayerViewModel @JvmOverloads constructor(
         _seekText.update { text }
         _isSeekingForwards.value = value > 0
         seekBy(value, preciseSeek)
-        if (showSeekBar) showSeekBar()
+        if (showSeekBarOnSeek) showSeekBar()
     }
 
     fun updateSeekAmount(amount: Int) {
@@ -1047,7 +1051,7 @@ class PlayerViewModel @JvmOverloads constructor(
         }
         _isSeekingForwards.value = false
         seekBy(-doubleTapToSeekDuration, preciseSeek)
-        if (showSeekBar) showSeekBar()
+        if (showSeekBarOnSeek) showSeekBar()
     }
 
     fun rightSeek() {
@@ -1056,7 +1060,7 @@ class PlayerViewModel @JvmOverloads constructor(
         }
         _isSeekingForwards.value = true
         seekBy(doubleTapToSeekDuration, preciseSeek)
-        if (showSeekBar) showSeekBar()
+        if (showSeekBarOnSeek) showSeekBar()
     }
 
     /**
