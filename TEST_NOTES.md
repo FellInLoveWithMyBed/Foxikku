@@ -566,3 +566,41 @@ Phone checks for Courier:
 Compiled and JVM tests only: `build.ps1 :app:testDebugUnitTest spotlessCheck` BUILD SUCCESSFUL, 257 app tests (3 new), 0 failed, whole-repo `spotlessCheck` green (`Fixer Home/library-download-tests.log`). Commits `277de3a8c` (library) and `666b3f0f7` (download). Not run on a phone.
 Fixed in code: global "Downloaded only" counts as an active filter; stale category index is guarded in selection/refresh/random; removed local source folders hide library entries on resume/restart; edited manga title renames its download folder; anime pause keeps items queued; retry/start wakes a running queue and requeues only failed items; restart job waits for the restored queue; network stop clears progress and pause state.
 Phone checks: see `Fixer Home/TEST_NOTES.md` section 24 (library controls, empty states, download edge cases, local source). Gaps: no in-app add/remove local source action and the favorite row stays after folder removal; no separate Retry all failed button (Resume/start retries failed); title-edit download rename is manga only.
+
+## 38. Manga detail screen, incognito mode, categories (Quill, 29 Dec 2026)
+
+Fixed:
+- Category save failure now shows a message (commits `4744471d4`). `SetMangaCategories` and `SetAnimeCategories` swallowed database errors. When the database is busy or fails, the detail screen now shows "Internal error" and the saved categories stay as before (the list reads from the database, so it stays correct).
+- Copy link (long-press the browser icon) crashed when the source URL function threw (commit `678ccda27`). It now uses the safe helper and shows "Could not get the link" (new i18n-fox string `could_not_get_link`) when there is no URL. Share now shows "Unknown error" when the error has no text.
+- New test `ChapterListOrderTest` (7 tests, commit `e2166b91d`): chapter sort by number, upload date, name and source order with both directions, and the unread, bookmarked and downloaded filters and their AND combination.
+
+Manga detail, already correct:
+- Chapter row shows title from the display mode (chapter number or name), unread dot, bookmark icon, date, read progress ("page x", only when not read), scanlator and the download indicator.
+- Sort mode and direction are stored in `manga.chapterFlags` and survive a restart. Filters (unread, downloaded, bookmarked) are tri-state values stored the same way, combine with AND, and the scanlator filter is stored in excluded scanlators.
+- Actions: swipe or selection mark read/unread, bookmark/unbookmark, mark previous as read, download start/stop, delete download, delete chapters (removes from database with confirm), selection mode read state. Mark read updates the tracker when the auto track setting is ALWAYS, asks with a snackbar on ASK, and skips on NEVER.
+- Header: favourite on/off (adds to library, category dialog when needed, binds trackers), change category (favourite only), track (opens login settings when no tracker is logged in), share and open in WebView (HTTP sources only), refresh, download actions, migrate, settings, edit info, related mangas.
+- Cover, author, description, status and genres come from the extension through `getMangaUpdate` and are saved in the database.
+
+Gaps:
+- Alternate titles: Mihon and Foxikku do not store or show alternate titles for manga. Nothing to show.
+- The same share fallback is still missing in the anime detail screen (`AnimeScreen.kt`, `context.toast(e.message)`). Not changed (anime screen out of this round).
+- Category delete: manga stay in the library, they are removed from the deleted category only (default category setting and the update/download category lists are cleaned by `DeleteMangaCategory`).
+
+Incognito mode, already correct:
+- The switch is in More. It is stored as an app key in shared preferences, so it survives a restart. A notification shows while it is on and has a disable action.
+- Reader: history and last page/read state are not saved while incognito is on (`updateHistory`, `updateChapterProgress`), and tracker progress is not updated (`updateTrackChapterRead`). Per-extension incognito is also respected (`GetMangaIncognitoState`, `GetAnimeIncognitoState`).
+- Player: history and seen state are skipped while incognito is on. Note: when a title has trackers, the player still tracks progress (upstream rule).
+
+Categories:
+- Create, rename and delete (confirm dialog) call the domain interactors and show "Internal error" on failure. Reorder is drag and drop; the new order is saved by `ReorderMangaCategory`.
+- Delete keeps the manga in the library, removes them from the deleted category, renumbers the remaining order, and removes the id from the default category, update include/exclude, and download category lists.
+- Adding/removing a manga from a category on its own (detail screen category dialog), from selection mode in the library (include/exclude tri-state dialog) and tab counts are in the library screen; not edited (Fixer's area).
+- Exclude from update: settings > library uses tri-state include/exclude lists for manga and anime; `MangaLibraryUpdateJob` and `AnimeLibraryUpdateJob` apply include first and then remove excludes. A single category update updates that category only (exclude list does not apply to an explicit category update, as upstream).
+
+Phone checks for Courier:
+1. Manga detail: sort by number/date/name/source, both directions, restart and check order stays. Turn on unread, downloaded, bookmarked filters together, restart, check they stay. Set the scanlator filter.
+2. Chapter actions: swipe read/unread, long-press selection: bookmark, mark read/unread, mark previous, download, delete download, delete chapters. Check delete chapters confirm and download indicator states.
+3. Header: favourite on/off, change category (while in library), track with no account (opens settings) and with account (dialog), share, browser icon, long-press browser icon (copies link). Check a source with a broken URL function if you can build one: no crash, toast.
+4. Incognito: More > Incognito mode on. Read a chapter: no new History row, last page not saved, tracker progress unchanged. Restart: incognito still on. Turn it off.
+5. Categories: create, rename, drag to reorder, delete with confirm. Check the manga of the deleted category are still in the library and no longer in that category. Counts on library tabs. Settings > Library: exclude a category from update, then update all and check that category is skipped. Update one category from the library.
+6. Fill the database or turn on airplane mode to force a category save failure if possible: check the "Internal error" toast and that the old categories remain.
