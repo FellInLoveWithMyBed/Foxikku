@@ -20,7 +20,9 @@ fun LinkIcon(
     val uriHandler = LocalUriHandler.current
     IconButton(
         modifier = modifier.padding(4.dp),
-        onClick = { uriHandler.openUri(url) },
+        // FOX --> do not crash when no app can open the link
+        onClick = { runCatching { uriHandler.openUri(url) } },
+        // FOX <--
     ) {
         Icon(
             imageVector = icon,

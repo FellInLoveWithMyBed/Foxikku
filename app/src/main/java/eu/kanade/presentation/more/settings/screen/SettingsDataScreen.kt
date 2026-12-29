@@ -51,6 +51,7 @@ import eu.kanade.presentation.more.settings.screen.data.SyncSettingsSelector
 import eu.kanade.presentation.more.settings.screen.data.SyncTriggerOptionsScreen
 import eu.kanade.presentation.more.settings.widget.BasePreferenceWidget
 import eu.kanade.presentation.more.settings.widget.PrefsHorizontalPadding
+import eu.kanade.presentation.util.openUriCatching
 import eu.kanade.presentation.util.relativeTimeSpanString
 import eu.kanade.tachiyomi.data.backup.create.BackupCreateJob
 import eu.kanade.tachiyomi.data.backup.restore.BackupRestoreJob
@@ -155,8 +156,9 @@ object SettingsDataScreen : SearchableSettings {
 
     @Composable
     override fun RowScope.AppBarAction() {
+        val context = LocalContext.current
         val uriHandler = LocalUriHandler.current
-        IconButton(onClick = { uriHandler.openUri(HELP_URL) }) {
+        IconButton(onClick = { uriHandler.openUriCatching(context, HELP_URL) }) {
             Icon(
                 imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
                 contentDescription = stringResource(MR.strings.tracking_guide),
@@ -497,6 +499,9 @@ object SettingsDataScreen : SearchableSettings {
                         subcomponent = {
                             StorageInfo(
                                 modifier = Modifier.padding(horizontal = PrefsHorizontalPadding),
+                                // FOX --> recompute the free space after the cache is cleared
+                                refreshKey = cacheReadableSizeSema,
+                                // FOX <--
                             )
                         },
                     )

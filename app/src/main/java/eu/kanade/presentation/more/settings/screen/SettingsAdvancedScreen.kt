@@ -33,6 +33,7 @@ import eu.kanade.presentation.more.settings.Preference
 import eu.kanade.presentation.more.settings.screen.advanced.ClearAnimeDatabaseScreen
 import eu.kanade.presentation.more.settings.screen.advanced.ClearDatabaseScreen
 import eu.kanade.presentation.more.settings.screen.debug.DebugInfoScreen
+import eu.kanade.presentation.util.openUriCatching
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
 import eu.kanade.tachiyomi.data.library.anime.AnimeLibraryUpdateJob
@@ -250,7 +251,7 @@ object SettingsAdvancedScreen : SearchableSettings {
                 Preference.PreferenceItem.TextPreference(
                     title = "Don't kill my app!",
                     subtitle = stringResource(MR.strings.about_dont_kill_my_app),
-                    onClick = { uriHandler.openUri("https://dontkillmyapp.com/") },
+                    onClick = { uriHandler.openUriCatching(context, "https://dontkillmyapp.com/") },
                 ),
             ),
         )
@@ -303,8 +304,15 @@ object SettingsAdvancedScreen : SearchableSettings {
                 Preference.PreferenceItem.TextPreference(
                     title = stringResource(MR.strings.pref_clear_cookies),
                     onClick = {
-                        networkHelper.cookieJar.removeAll()
-                        context.toast(MR.strings.cookies_cleared)
+                        // FOX --> report a failure instead of crashing
+                        try {
+                            networkHelper.cookieJar.removeAll()
+                            context.toast(MR.strings.cookies_cleared)
+                        } catch (e: Throwable) {
+                            logcat(LogPriority.ERROR, e)
+                            context.toast(MR.strings.cache_delete_error)
+                        }
+                        // FOX <--
                     },
                 ),
                 Preference.PreferenceItem.TextPreference(
@@ -499,7 +507,7 @@ object SettingsAdvancedScreen : SearchableSettings {
                     TextButton(
                         onClick = {
                             dismiss()
-                            uriHandler.openUri("https://shizuku.rikka.app/download")
+                            uriHandler.openUriCatching(context, "https://shizuku.rikka.app/download")
                         },
                     ) {
                         Text(text = stringResource(MR.strings.action_ok))

@@ -26,16 +26,19 @@ import java.io.File
 @Composable
 fun StorageInfo(
     modifier: Modifier = Modifier,
+    // FOX --> bump this to recompute the free space without a restart
+    refreshKey: Int = 0,
+    // FOX <--
 ) {
     val context = LocalContext.current
-    val storages = remember { DiskUtil.getExternalStorages(context) }
+    val storages = remember(refreshKey) { DiskUtil.getExternalStorages(context) }
 
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
     ) {
         storages.forEach {
-            StorageInfo(it)
+            StorageInfo(it, refreshKey)
         }
     }
 }
@@ -43,12 +46,13 @@ fun StorageInfo(
 @Composable
 private fun StorageInfo(
     file: File,
+    refreshKey: Int,
 ) {
     val context = LocalContext.current
 
-    val available = remember(file) { DiskUtil.getAvailableStorageSpace(file) }
+    val available = remember(file, refreshKey) { DiskUtil.getAvailableStorageSpace(file) }
     val availableText = remember(available) { Formatter.formatFileSize(context, available) }
-    val total = remember(file) { DiskUtil.getTotalStorageSpace(file) }
+    val total = remember(file, refreshKey) { DiskUtil.getTotalStorageSpace(file) }
     val totalText = remember(total) { Formatter.formatFileSize(context, total) }
 
     Column(

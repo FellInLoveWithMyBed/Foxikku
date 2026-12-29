@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -18,6 +19,7 @@ import com.google.android.material.textview.MaterialTextView
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.util.Screen
+import eu.kanade.presentation.util.openUriCatching
 import kotlinx.collections.immutable.persistentListOf
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.website
@@ -33,6 +35,7 @@ class OpenSourceLibraryLicenseScreen(
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
+        val context = LocalContext.current
         val uriHandler = LocalUriHandler.current
 
         Scaffold(
@@ -47,7 +50,7 @@ class OpenSourceLibraryLicenseScreen(
                                     AppBar.Action(
                                         title = stringResource(MR.strings.website),
                                         icon = Icons.Default.Public,
-                                        onClick = { uriHandler.openUri(website) },
+                                        onClick = { uriHandler.openUriCatching(context, website) },
                                     ),
                                 ),
                             )
