@@ -420,7 +420,7 @@ Phone checks for Courier:
 ## 32. Global search, browse filters and migration (Fixer, 29 Dec 2026)
 
 - Commits `4e10fb575` (search), `29809fbe4` (browse), `28eba3c5f` (migration).
-- Test logs: `Fixer Home/search-browse-migrate-test4.log` full `:app:testDebugUnitTest` GREEN, 232 tests, 0 failures, 0 errors. `Fixer Home/search-browse-migrate-test5.log` focused `GlobalSearchLogicTest` GREEN, 7 tests (the timeout test was added after the full run, so the suite now has 233 tests). No phone run; no push. No new i18n string.
+- Test logs: `Fixer Home/search-browse-migrate-test4.log` full `:app:testDebugUnitTest` GREEN, 232 tests, 0 failures, 0 errors. `Fixer Home/search-browse-migrate-test5.log` focused `GlobalSearchLogicTest` GREEN, 7 tests (the timeout test was added after the full run, so the suite now has 233 tests). Rename commit `ecd6b43c9` fixed the two ktlint filename lints. Spotless log `Fixer Home/search-browse-migrate-spotless2.log` listed only those two filenames (now renamed) and another agent's `FeedFetch.kt` filename; the final whole-repo run did not start because the build lock was held by another build. No phone run; no push. No new i18n string.
 - Global search, fixed:
   - The pinned/all source filter was only in screen state. It is now saved per manga and anime (`global_manga_search_pinned_only`, `global_anime_search_pinned_only`). The language filter was already saved by the source filter screen (`source_languages`).
   - Anime search now cancels the previous search job like manga search. Both models cancel the search job and close their executor on dispose.
