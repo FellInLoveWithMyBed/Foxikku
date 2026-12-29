@@ -469,7 +469,7 @@ Phone checks for Courier:
 
 ## 35. Trackers and anime detail screen (Quill, 29 Dec 2026)
 
-Fixed (commits `80b325b47`-range, see git log):
+Fixed (commit `ae4265db9`):
 - Tracker add and remote update failures (manga and anime) now always show a message: "Unknown error" when the exception has no text. Before, the toast could be empty.
 - Tracking settings: the help icon now uses the safe link helper, so a device without a browser does not crash. A failed login now shows "Unknown error" instead of the word "null" when the exception has no text.
 - `TrackChapter.kt`: removed a repeated nested check that did nothing.
