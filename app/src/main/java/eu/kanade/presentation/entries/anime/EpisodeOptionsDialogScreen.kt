@@ -26,11 +26,13 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Input
 import androidx.compose.material.icons.outlined.NavigateNext
 import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.SystemUpdateAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -61,15 +63,16 @@ import eu.kanade.tachiyomi.ui.player.controls.components.sheets.getChangedAt
 import eu.kanade.tachiyomi.ui.player.loader.EpisodeLoader
 import eu.kanade.tachiyomi.ui.player.loader.HosterLoader
 import eu.kanade.tachiyomi.util.system.toast
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import logcat.LogPriority
 import tachiyomi.core.common.util.lang.launchIO
-import tachiyomi.core.common.util.lang.launchUI
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.anime.interactor.GetAnime
@@ -78,6 +81,7 @@ import tachiyomi.domain.items.episode.interactor.GetEpisode
 import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.action_retry
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.i18n.aniyomi.action_play_externally
 import tachiyomi.i18n.aniyomi.action_play_internally
@@ -86,6 +90,7 @@ import tachiyomi.i18n.aniyomi.action_start_download_internally
 import tachiyomi.i18n.aniyomi.choose_video_quality
 import tachiyomi.i18n.aniyomi.copied_video_link_to_clipboard
 import tachiyomi.i18n.copy
+import tachiyomi.i18n.internal_error
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.LoadingScreen
@@ -134,6 +139,9 @@ class EpisodeOptionsDialogScreen(
             onClickHoster = sm::onClickHoster,
             onClickVideo = sm::onClickVideo,
             getHosterList = sm::getHosterList,
+            // FOX --> retry after a load error
+            onRetry = sm::retry,
+            // FOX <--
         )
     }
 
@@ -143,9 +151,9 @@ class EpisodeOptionsDialogScreen(
 }
 
 class EpisodeOptionsDialogScreenModel(
-    episodeId: Long,
-    animeId: Long,
-    sourceId: Long,
+    private val episodeId: Long,
+    private val animeId: Long,
+    private val sourceId: Long,
 ) : ScreenModel {
     private val sourceManager: AnimeSourceManager = Injekt.get()
 
@@ -173,52 +181,84 @@ class EpisodeOptionsDialogScreenModel(
     val showAllQualities = _showAllQualities.asStateFlow()
 
     init {
+        load()
+    }
+
+    private var loadJob: Job? = null
+
+    // FOX --> retry after a load error
+    fun retry() {
+        _hosterState.update { _ -> null }
+        _currentVideo.update { _ -> null }
+        _selectedHosterVideoIndex.update { _ -> Pair(-1, -1) }
+        load()
+    }
+    // FOX <--
+
+    private fun load() {
+        loadJob?.cancel()
+        loadJob = screenModelScope.launchIO {
+            try {
+                loadHosters()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logcat(LogPriority.ERROR, e)
+                _hosterState.update { _ -> Result.failure(e) }
+            }
+        }
+    }
+
+    private suspend fun loadHosters() {
         val hasFoundPreferredVideo = AtomicBoolean(false)
 
-        screenModelScope.launchIO {
-            val episode = Injekt.get<GetEpisode>().await(episodeId)!!
-            val anime = Injekt.get<GetAnime>().await(animeId)!!
-            val source = sourceManager.getOrStub(sourceId)
+        val episode = Injekt.get<GetEpisode>().await(episodeId)
+        val anime = Injekt.get<GetAnime>().await(animeId)
+        if (episode == null || anime == null) {
+            throw NoSuchElementException("Episode or anime not found")
+        }
+        val source = sourceManager.getOrStub(sourceId)
 
-            _episode.update { _ -> episode }
-            _anime.update { _ -> anime }
-            _source.update { _ -> source }
+        _episode.update { _ -> episode }
+        _anime.update { _ -> anime }
+        _source.update { _ -> source }
 
-            val hosterListResult = withIOContext {
-                try {
-                    Result.success(EpisodeLoader.getHosters(episode, anime, source))
-                } catch (e: Exception) {
-                    Result.failure(e)
-                }
-            }
-
-            if (hosterListResult.isFailure) {
-                _hosterState.update { _ -> Result.failure(hosterListResult.exceptionOrNull()!!) }
-                return@launchIO
-            }
-
-            val hosterList = hosterListResult.getOrThrow()
-            _hosterList.update { _ -> hosterList }
-            _hosterExpandedList.update { _ ->
-                List(hosterList.size) { true }
-            }
-
-            val initialHosterState = hosterList.map { hoster ->
-                if (hoster.videoList == null) {
-                    HosterState.Loading(hoster.hosterName)
-                } else {
-                    val videoList = hoster.videoList!!
-                    HosterState.Ready(
-                        hoster.hosterName,
-                        videoList,
-                        List(videoList.size) { Video.State.LOAD_VIDEO },
-                    )
-                }
-            }
-
-            _hosterState.update { _ -> Result.success(initialHosterState) }
-
+        val hosterListResult = withIOContext {
             try {
+                Result.success(EpisodeLoader.getHosters(episode, anime, source))
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+
+        if (hosterListResult.isFailure) {
+            _hosterState.update { _ -> Result.failure(hosterListResult.exceptionOrNull()!!) }
+            return
+        }
+
+        val hosterList = hosterListResult.getOrThrow()
+        _hosterList.update { _ -> hosterList }
+        _hosterExpandedList.update { _ ->
+            List(hosterList.size) { true }
+        }
+
+        val initialHosterState = hosterList.map { hoster ->
+            if (hoster.videoList == null) {
+                HosterState.Loading(hoster.hosterName)
+            } else {
+                val videoList = hoster.videoList!!
+                HosterState.Ready(
+                    hoster.hosterName,
+                    videoList,
+                    List(videoList.size) { Video.State.LOAD_VIDEO },
+                )
+            }
+        }
+
+        _hosterState.update { _ -> Result.success(initialHosterState) }
+
+        try {
+            coroutineScope {
                 hosterList.mapIndexed { hosterIdx, hoster ->
                     async {
                         val hosterState = EpisodeLoader.loadHosterVideos(source, hoster)
@@ -248,7 +288,7 @@ class EpisodeOptionsDialogScreenModel(
                             _hosterState.update { _ ->
                                 Result.failure(NoSuchElementException("No available videos"))
                             }
-                            return@launchIO
+                            return@coroutineScope
                         }
 
                         val video = (hosterStateList[hosterIdx] as HosterState.Ready).videoList[videoIdx]
@@ -256,13 +296,9 @@ class EpisodeOptionsDialogScreenModel(
                         loadVideo(source, video, hosterIdx, videoIdx)
                     }
                 }
-            } catch (e: CancellationException) {
-                _hosterState.update { _ ->
-                    Result.success(hosterList.map { HosterState.Idle(it.hosterName) })
-                }
-
-                throw e
             }
+        } catch (e: CancellationException) {
+            throw e
         }
     }
 
@@ -414,9 +450,9 @@ fun EpisodeOptionsDialog(
     onClickHoster: (Int) -> Unit,
     onClickVideo: (Int, Int) -> Unit,
     getHosterList: () -> List<Hoster>?,
+    onRetry: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
 
     Column(
         modifier = Modifier
@@ -442,16 +478,39 @@ fun EpisodeOptionsDialog(
             style = MaterialTheme.typography.bodyMedium,
         )
 
-        val onError: () -> Unit = {
-            logcat(LogPriority.ERROR) { "Error getting links" }
-            scope.launchUI { context.toast("No available videos") }
-            EpisodeOptionsDialogScreen.onDismissDialog()
-        }
-        if (resultList?.isFailure == true) {
-            onError()
-        }
+        val error = resultList?.exceptionOrNull()
+        val isEmptyResult = resultList != null && error == null && resultList.getOrNull().isNullOrEmpty()
 
-        if (resultList == null || episode == null || anime == null || currentVideo == null) {
+        // FOX --> error and empty handling outside composition
+        LaunchedEffect(resultList) {
+            if (error != null) {
+                logcat(LogPriority.ERROR, error) { "Error getting links" }
+            }
+            if (isEmptyResult) {
+                context.toast("No available videos")
+                EpisodeOptionsDialogScreen.onDismissDialog()
+            }
+        }
+        // FOX <--
+
+        if (error != null) {
+            // FOX --> show the load error with a retry, not a spinner forever
+            Column(
+                modifier = Modifier.padding(horizontal = TabbedDialogPaddings.Horizontal),
+                verticalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
+            ) {
+                Text(
+                    text = error.message ?: stringResource(MR.strings.internal_error),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                ClickableRow(
+                    text = stringResource(MR.strings.action_retry),
+                    icon = Icons.Outlined.Refresh,
+                    onClick = onRetry,
+                )
+            }
+            // FOX <--
+        } else if (resultList == null || episode == null || anime == null || currentVideo == null) {
             LoadingScreen()
         } else {
             val hosterStateList = resultList.getOrNull()
@@ -471,7 +530,7 @@ fun EpisodeOptionsDialog(
                     getHosterList = getHosterList,
                 )
             } else {
-                onError()
+                LoadingScreen()
             }
         }
     }
