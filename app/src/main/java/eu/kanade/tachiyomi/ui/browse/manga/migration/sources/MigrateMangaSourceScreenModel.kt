@@ -37,6 +37,9 @@ class MigrateMangaSourceScreenModel(
             getSourcesWithFavoriteCount.subscribe()
                 .catch {
                     logcat(LogPriority.ERROR, it)
+                    // FOX --> leave the loading state, so an error does not show a spinner forever
+                    mutableState.update { state -> state.copy(isLoading = false) }
+                    // FOX <--
                     _channel.send(Event.FailedFetchingSourcesWithCount)
                 }
                 .collectLatest { sources ->
