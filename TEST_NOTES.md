@@ -604,3 +604,33 @@ Phone checks for Courier:
 4. Incognito: More > Incognito mode on. Read a chapter: no new History row, last page not saved, tracker progress unchanged. Restart: incognito still on. Turn it off.
 5. Categories: create, rename, drag to reorder, delete with confirm. Check the manga of the deleted category are still in the library and no longer in that category. Counts on library tabs. Settings > Library: exclude a category from update, then update all and check that category is skipped. Update one category from the library.
 6. Fill the database or turn on airplane mode to force a category save failure if possible: check the "Internal error" toast and that the old categories remain.
+
+## 39. Source browse screens, source switcher, global search (Quill, 29 Dec 2026)
+
+Fixed:
+- A source with no entries showed a blank grid in manga and anime browse. It now shows the "No results found" empty screen (`BrowseMangaSourceScreen.kt`, `BrowseAnimeSourceScreen.kt`). A source with no entries no longer looks stuck on a spinner: loading shows the loading screen only while `refresh` is Loading.
+- Browse extension search bar typed into the wrong list. The Feed tab (page 0) shifted the page numbers, so the even/odd rule in `TabbedScreen` picked the opposite extension model: typing in Manga extensions searched Anime extensions and the text came from the other model. `BrowseTab.kt` now passes the two models in the slots that match the pages.
+- Anime detail Share showed an empty toast when the error had no text. It now shows "Unknown error", like the manga one (`AnimeScreen.kt`).
+- New test `SourceFilterCopyTest` (6 tests): manga and anime filter sheet copy into the fresh default list (text, checkbox, tri-state, select, sort, nested group, clamping, shorter source list).
+
+Already correct in code:
+- Browse source: toolbar Popular/Latest tabs switch the listing; the search bar path sets `Listing.Search` with the query and applies filters; the pager uses a new filter list per listing so a filter change reloads; PagingConfig page size 25 appends pages, and `NetworkToLocalManga` + `GetManga.subscribe` map each item to one local row, so no duplicates by URL and no gaps from paging.
+- Filters: the sheet edits `state.filters`, Apply calls `search(query, filters)` with `SourceFilterCopy`, Reset reloads the source defaults and copies them into the listing. Filters are kept in the screen model while the screen lives (rotation keeps the screen model); a full close and reopen resets to source defaults (upstream behaviour).
+- Loading and errors: first load shows the loading screen; a refresh error with no items shows the error screen with Retry and WebView/Help; an append error with items shows a snackbar with Retry (`retry()`, which retries the failed append); a refresh with items is not blocked.
+- Anime source screen is the same model logic (side-by-side diff: only names, filter types and saved-search extras differ). Saved searches are manga-only.
+- Episode list, episode sort and filter, and the video server choice live on the anime detail screen (episode list and filters checked in section 35). Video server choice is in the player (`PlayerViewModel`): the server list comes from the extension and the selected server is remembered per episode/source by the player; not changed.
+- Source switcher: the Sources tab lists manga sources and the Sources tab shows anime sources as separate tabs (Browse has both Sources tabs). The last browsed source is saved per type (`lastUsedMangaSource`, `lastUsedAnimeSource`, app state keys in shared preferences, so they survive a restart) and shown in the "Last used" group. In incognito mode browsing a source does not update the last used source (by design, so the Sources list does not reveal browsing). Uninstalled extensions drop their sources because the source managers watch the installed extension flow (checked in section 36).
+- Global search (manga and anime): one query runs `getSearchManga(1, query, filters)` per enabled source with a timeout; each source is its own async group with Loading, Success, or Error. One source failing or timing out only sets that group to Error; the others finish and stay visible. `MangaSearchStateLogic` / `AnimeSearchStateLogic` cover progress, total and the "only show with results" filter (tested earlier). Each group has its own retry (`retrySource`). Result cards open the manga or anime. Cancelling a job does not report an error.
+
+Gaps:
+- Filters, sort and query are not saved across a full close of a source browse screen (upstream Mihon behaviour). Saved searches exist for manga only.
+- The Browse tab page itself is not saved across an app restart; the last used source and the library/sources tabs are.
+- Video server choice was not changed or deep-checked this round.
+
+Phone checks for Courier:
+1. Test extension modes: popular OK, empty (no results), and error (network). Check manga and anime: loading screen, empty screen "No results found" (not a spinner, not a blank grid), error screen with Retry, and Retry loads. Scroll a long list (normal mode) to the bottom: spinner at the bottom, then more items, no duplicates.
+2. Search bar in a source: type a query, check the results change. Open filters, change two filters, Apply: both apply. Rotate the phone: filters stay. Close and reopen: source defaults. Reset: values go back.
+3. Browse > Manga extensions: type in the search bar, check the Manga extensions list filters (and not the Anime one). Do the same on Anime extensions.
+4. Sources tab: browse a source, restart, check the last used source is on top; check in incognito mode it does not move. Uninstall an extension, check its sources leave both Sources tabs.
+5. Global search from Browse: one phrase, wait for all groups, check results per source; with a failing source (test extension error mode) the other groups still show and the failed group shows its error with retry; tap a result and check it opens.
+6. Anime detail: Share with a source that throws (if available): check the toast says "Unknown error". Check the video server list and that a chosen server is used.
