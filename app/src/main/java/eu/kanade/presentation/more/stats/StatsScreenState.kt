@@ -7,6 +7,11 @@ sealed interface StatsScreenState {
     @Immutable
     data object Loading : StatsScreenState
 
+    // FOX --> show an error with a retry, not a spinner that never ends
+    @Immutable
+    data object Error : StatsScreenState
+    // FOX <--
+
     @Immutable
     data class SuccessManga(
         val overview: StatsData.MangaOverview,

@@ -13,8 +13,12 @@ import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.data.track.AnimeTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.update
+import logcat.LogPriority
 import tachiyomi.core.common.util.lang.launchIO
+import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.anime.interactor.GetLibraryAnime
 import tachiyomi.domain.items.episode.interactor.GetEpisodesByAnimeId
 import tachiyomi.domain.library.anime.LibraryAnime
@@ -39,51 +43,76 @@ class AnimeStatsScreenModel(
 
     private val loggedInTrackers by lazy { trackerManager.loggedInTrackers().filter { it is AnimeTracker } }
 
+    // FOX --> retry and error state, so a failed load does not show a spinner forever
+    private var loadJob: Job? = null
+
     init {
-        screenModelScope.launchIO {
-            val animelibAnime = getAnimelibAnime.await()
+        load()
+    }
 
-            val distinctLibraryAnime = animelibAnime.fastDistinctBy { it.id }
+    fun retry() {
+        mutableState.update { StatsScreenState.Loading }
+        load()
+    }
 
-            val animeTrackMap = getAnimeTrackMap(distinctLibraryAnime)
-            val scoredAnimeTrackerMap = getScoredAnimeTrackMap(animeTrackMap)
-
-            val meanScore = getTrackMeanScore(scoredAnimeTrackerMap)
-
-            val overviewStatData = StatsData.AnimeOverview(
-                libraryAnimeCount = distinctLibraryAnime.size,
-                completedAnimeCount = distinctLibraryAnime.count {
-                    it.anime.status.toInt() == SAnime.COMPLETED && it.unseenCount == 0L
-                },
-                totalSeenDuration = getWatchTime(distinctLibraryAnime),
-            )
-
-            val titlesStatData = StatsData.AnimeTitles(
-                globalUpdateItemCount = getGlobalUpdateItemCount(animelibAnime),
-                startedAnimeCount = distinctLibraryAnime.count { it.hasStarted },
-                localAnimeCount = distinctLibraryAnime.count { it.anime.isLocal() },
-            )
-
-            val chaptersStatData = StatsData.Episodes(
-                totalEpisodeCount = distinctLibraryAnime.sumOf { it.totalCount }.toInt(),
-                readEpisodeCount = distinctLibraryAnime.sumOf { it.seenCount }.toInt(),
-                downloadCount = downloadManager.getDownloadCount(),
-            )
-
-            val trackersStatData = StatsData.Trackers(
-                trackedTitleCount = animeTrackMap.count { it.value.isNotEmpty() },
-                meanScore = meanScore,
-                trackerCount = loggedInTrackers.size,
-            )
-
-            mutableState.update {
-                StatsScreenState.SuccessAnime(
-                    overview = overviewStatData,
-                    titles = titlesStatData,
-                    episodes = chaptersStatData,
-                    trackers = trackersStatData,
-                )
+    private fun load() {
+        loadJob?.cancel()
+        loadJob = screenModelScope.launchIO {
+            try {
+                loadState()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logcat(LogPriority.ERROR, e)
+                mutableState.update { StatsScreenState.Error }
             }
+        }
+    }
+    // FOX <--
+
+    private suspend fun loadState() {
+        val animelibAnime = getAnimelibAnime.await()
+
+        val distinctLibraryAnime = animelibAnime.fastDistinctBy { it.id }
+
+        val animeTrackMap = getAnimeTrackMap(distinctLibraryAnime)
+        val scoredAnimeTrackerMap = getScoredAnimeTrackMap(animeTrackMap)
+
+        val meanScore = getTrackMeanScore(scoredAnimeTrackerMap)
+
+        val overviewStatData = StatsData.AnimeOverview(
+            libraryAnimeCount = distinctLibraryAnime.size,
+            completedAnimeCount = distinctLibraryAnime.count {
+                it.anime.status.toInt() == SAnime.COMPLETED && it.unseenCount == 0L
+            },
+            totalSeenDuration = getWatchTime(distinctLibraryAnime),
+        )
+
+        val titlesStatData = StatsData.AnimeTitles(
+            globalUpdateItemCount = getGlobalUpdateItemCount(animelibAnime),
+            startedAnimeCount = distinctLibraryAnime.count { it.hasStarted },
+            localAnimeCount = distinctLibraryAnime.count { it.anime.isLocal() },
+        )
+
+        val chaptersStatData = StatsData.Episodes(
+            totalEpisodeCount = distinctLibraryAnime.sumOf { it.totalCount }.toInt(),
+            readEpisodeCount = distinctLibraryAnime.sumOf { it.seenCount }.toInt(),
+            downloadCount = downloadManager.getDownloadCount(),
+        )
+
+        val trackersStatData = StatsData.Trackers(
+            trackedTitleCount = animeTrackMap.count { it.value.isNotEmpty() },
+            meanScore = meanScore,
+            trackerCount = loggedInTrackers.size,
+        )
+
+        mutableState.update {
+            StatsScreenState.SuccessAnime(
+                overview = overviewStatData,
+                titles = titlesStatData,
+                episodes = chaptersStatData,
+                trackers = trackersStatData,
+            )
         }
     }
 

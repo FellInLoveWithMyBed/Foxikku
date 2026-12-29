@@ -13,8 +13,12 @@ import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.data.track.MangaTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.source.model.SManga
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.update
+import logcat.LogPriority
 import tachiyomi.core.common.util.lang.launchIO
+import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.manga.interactor.GetLibraryManga
 import tachiyomi.domain.history.manga.interactor.GetTotalReadDuration
 import tachiyomi.domain.library.manga.LibraryManga
@@ -39,51 +43,76 @@ class MangaStatsScreenModel(
 
     private val loggedInTrackers by lazy { trackerManager.loggedInTrackers().filter { it is MangaTracker } }
 
+    // FOX --> retry and error state, so a failed load does not show a spinner forever
+    private var loadJob: Job? = null
+
     init {
-        screenModelScope.launchIO {
-            val libraryManga = getLibraryManga.await()
+        load()
+    }
 
-            val distinctLibraryManga = libraryManga.fastDistinctBy { it.id }
+    fun retry() {
+        mutableState.update { StatsScreenState.Loading }
+        load()
+    }
 
-            val mangaTrackMap = getMangaTrackMap(distinctLibraryManga)
-            val scoredMangaTrackerMap = getScoredMangaTrackMap(mangaTrackMap)
-
-            val meanScore = getTrackMeanScore(scoredMangaTrackerMap)
-
-            val overviewStatData = StatsData.MangaOverview(
-                libraryMangaCount = distinctLibraryManga.size,
-                completedMangaCount = distinctLibraryManga.count {
-                    it.manga.status.toInt() == SManga.COMPLETED && it.unreadCount == 0L
-                },
-                totalReadDuration = getTotalReadDuration.await(),
-            )
-
-            val titlesStatData = StatsData.MangaTitles(
-                globalUpdateItemCount = getGlobalUpdateItemCount(libraryManga),
-                startedMangaCount = distinctLibraryManga.count { it.hasStarted },
-                localMangaCount = distinctLibraryManga.count { it.manga.isLocal() },
-            )
-
-            val chaptersStatData = StatsData.Chapters(
-                totalChapterCount = distinctLibraryManga.sumOf { it.totalChapters }.toInt(),
-                readChapterCount = distinctLibraryManga.sumOf { it.readCount }.toInt(),
-                downloadCount = downloadManager.getDownloadCount(),
-            )
-
-            val trackersStatData = StatsData.Trackers(
-                trackedTitleCount = mangaTrackMap.count { it.value.isNotEmpty() },
-                meanScore = meanScore,
-                trackerCount = loggedInTrackers.size,
-            )
-
-            mutableState.update {
-                StatsScreenState.SuccessManga(
-                    overview = overviewStatData,
-                    titles = titlesStatData,
-                    chapters = chaptersStatData,
-                    trackers = trackersStatData,
-                )
+    private fun load() {
+        loadJob?.cancel()
+        loadJob = screenModelScope.launchIO {
+            try {
+                loadState()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logcat(LogPriority.ERROR, e)
+                mutableState.update { StatsScreenState.Error }
             }
+        }
+    }
+    // FOX <--
+
+    private suspend fun loadState() {
+        val libraryManga = getLibraryManga.await()
+
+        val distinctLibraryManga = libraryManga.fastDistinctBy { it.id }
+
+        val mangaTrackMap = getMangaTrackMap(distinctLibraryManga)
+        val scoredMangaTrackerMap = getScoredMangaTrackMap(mangaTrackMap)
+
+        val meanScore = getTrackMeanScore(scoredMangaTrackerMap)
+
+        val overviewStatData = StatsData.MangaOverview(
+            libraryMangaCount = distinctLibraryManga.size,
+            completedMangaCount = distinctLibraryManga.count {
+                it.manga.status.toInt() == SManga.COMPLETED && it.unreadCount == 0L
+            },
+            totalReadDuration = getTotalReadDuration.await(),
+        )
+
+        val titlesStatData = StatsData.MangaTitles(
+            globalUpdateItemCount = getGlobalUpdateItemCount(libraryManga),
+            startedMangaCount = distinctLibraryManga.count { it.hasStarted },
+            localMangaCount = distinctLibraryManga.count { it.manga.isLocal() },
+        )
+
+        val chaptersStatData = StatsData.Chapters(
+            totalChapterCount = distinctLibraryManga.sumOf { it.totalChapters }.toInt(),
+            readChapterCount = distinctLibraryManga.sumOf { it.readCount }.toInt(),
+            downloadCount = downloadManager.getDownloadCount(),
+        )
+
+        val trackersStatData = StatsData.Trackers(
+            trackedTitleCount = mangaTrackMap.count { it.value.isNotEmpty() },
+            meanScore = meanScore,
+            trackerCount = loggedInTrackers.size,
+        )
+
+        mutableState.update {
+            StatsScreenState.SuccessManga(
+                overview = overviewStatData,
+                titles = titlesStatData,
+                chapters = chaptersStatData,
+                trackers = trackersStatData,
+            )
         }
     }
 
