@@ -92,7 +92,12 @@ open class FeedScreenModel(
                 }
                 getFeed(items)
             }
-            .catch { _events.send(Event.FailedFetchingSources) }
+            .catch {
+                // FOX --> leave the loading state, so an error does not show a spinner forever
+                mutableState.update { state -> state.copy(items = state.items ?: persistentListOf()) }
+                // FOX <--
+                _events.send(Event.FailedFetchingSources)
+            }
             .launchIn(screenModelScope)
     }
 
