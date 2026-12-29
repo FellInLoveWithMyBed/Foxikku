@@ -20,7 +20,7 @@ val foxikkuVersionName = System.getenv("FOXIKKU_VERSION")
     ?.trim()
     ?.removePrefix("v")
     ?.takeIf { it.isNotEmpty() }
-    ?: "0.7.0"
+    ?: "0.9.0"
 val foxikkuVersionCode = getCommitCount().toIntOrNull() ?: 13
 
 // FOX --> -Prequire-signing stops the build when the release key is missing,
