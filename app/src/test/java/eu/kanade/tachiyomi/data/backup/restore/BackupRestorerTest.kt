@@ -224,6 +224,59 @@ class BackupRestorerTest {
         file.delete()
     }
 
+    @Test
+    fun `restore keeps other sections and reports a failed section`(@TempDir cacheDir: File): Unit = runBlocking {
+        val file = backupFile(allPartsBackup())
+        every { context.externalCacheDir } returns cacheDir
+        val restorer = restorer()
+        coEvery { savedSearchRestorer.restoreSavedSearches(any()) } throws IllegalStateException("search failed")
+
+        restorer.restore(uri, RestoreOptions())
+
+        coVerify(exactly = 1) { savedSearchRestorer.restoreSavedSearches(any()) }
+        coVerify(exactly = 1) { feedRestorer.restoreFeeds(any()) }
+        coVerify(exactly = 1) { mangaRestorer.restore(any(), any()) }
+        coVerify(exactly = 1) { preferenceRestorer.restoreApp(any(), any()) }
+        File(cacheDir, "aniyomi_restore_error.txt").readText().contains("Saved searches: search failed") shouldBe true
+        verify(exactly = 1) { notifier.showRestoreComplete(any(), 1, any(), "aniyomi_restore_error.txt", true) }
+        file.delete()
+    }
+
+    @Test
+    fun `restore keeps good entries when one entry fails`(@TempDir cacheDir: File): Unit = runBlocking {
+        val backup = Backup(
+            backupManga = listOf(
+                BackupManga(source = 1L, url = "good", title = "Good", favorite = true),
+                BackupManga(source = 1L, url = "bad", title = "Bad", favorite = true),
+            ),
+            isLegacy = false,
+        )
+        val file = backupFile(backup)
+        every { context.externalCacheDir } returns cacheDir
+        val restorer = restorer()
+        val restored = mutableListOf<String>()
+        coEvery { mangaRestorer.restore(match { it.title == "Bad" }, any()) } throws IllegalStateException("broken")
+        coEvery { mangaRestorer.restore(match { it.title == "Good" }, any()) } answers { restored += "Good" }
+
+        restorer.restore(
+            uri,
+            RestoreOptions(
+                libraryEntries = true,
+                categories = false,
+                appSettings = false,
+                extensionStores = false,
+                customButtons = false,
+                sourceSettings = false,
+                extensions = false,
+            ),
+        )
+
+        restored shouldBe listOf("Good")
+        File(cacheDir, "aniyomi_restore_error.txt").readText().contains("Bad [1]: broken") shouldBe true
+        verify(exactly = 1) { notifier.showRestoreComplete(any(), 1, any(), "aniyomi_restore_error.txt", true) }
+        file.delete()
+    }
+
     private fun backupFile(backup: Backup): File {
         val encoded = ProtoBuf.Default.encodeToByteArray(Backup.serializer(), backup)
         val output = ByteArrayOutputStream()

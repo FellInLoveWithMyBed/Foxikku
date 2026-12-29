@@ -27,6 +27,7 @@ import eu.kanade.tachiyomi.data.backup.restore.restorers.MangaRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.PreferenceRestorer
 import eu.kanade.tachiyomi.data.backup.restore.restorers.SavedSearchRestorer
 import eu.kanade.tachiyomi.util.system.createFileInCacheDir
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
@@ -88,7 +89,7 @@ class BackupRestorer(
 
         notifier.showRestoreComplete(
             time,
-            errors.size,
+            errorCount(),
             logFile.parent,
             logFile.name,
             isSync,
@@ -165,10 +166,21 @@ class BackupRestorer(
     private fun CoroutineScope.restoreCategories(
         backupAnimeCategories: List<BackupCategory>,
         backupMangaCategories: List<BackupCategory>,
-    ) = launch {
-        ensureActive()
-        animeCategoriesRestorer(backupAnimeCategories)
-        mangaCategoriesRestorer(backupMangaCategories)
+    ) = launchSection(context.stringResource(MR.strings.categories)) {
+        try {
+            animeCategoriesRestorer(backupAnimeCategories)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            recordError("Anime categories: ${e.message}")
+        }
+        try {
+            mangaCategoriesRestorer(backupMangaCategories)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            recordError("Manga categories: ${e.message}")
+        }
 
         restoreProgress += 1
         notifier.showRestoreProgress(
@@ -192,7 +204,7 @@ class BackupRestorer(
                     animeRestorer.restore(it, backupAnimeCategories, seasons)
                 } catch (e: Exception) {
                     val sourceName = animeSourceMapping[it.source] ?: it.source.toString()
-                    errors.add(Date() to "${it.title} [$sourceName]: ${e.message}")
+                    recordError("${it.title} [$sourceName]: ${e.message}")
                 }
 
                 restoreProgress += 1
@@ -212,7 +224,7 @@ class BackupRestorer(
                     mangaRestorer.restore(it, backupMangaCategories)
                 } catch (e: Exception) {
                     val sourceName = mangaSourceMapping[it.source] ?: it.source.toString()
-                    errors.add(Date() to "${it.title} [$sourceName]: ${e.message}")
+                    recordError("${it.title} [$sourceName]: ${e.message}")
                 }
 
                 restoreProgress += 1
@@ -223,10 +235,21 @@ class BackupRestorer(
     private fun CoroutineScope.restoreSavedSearchesAndFeeds(
         backupSavedSearches: List<BackupSavedSearch>,
         backupFeeds: List<BackupFeed>,
-    ) = launch {
-        ensureActive()
-        savedSearchRestorer.restoreSavedSearches(backupSavedSearches)
-        feedRestorer.restoreFeeds(backupFeeds)
+    ) = launchSection(context.stringResource(MR.strings.label_library)) {
+        try {
+            savedSearchRestorer.restoreSavedSearches(backupSavedSearches)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            recordError("Saved searches: ${e.message}")
+        }
+        try {
+            feedRestorer.restoreFeeds(backupFeeds)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            recordError("Feeds: ${e.message}")
+        }
 
         restoreProgress += 1
         notifier.showRestoreProgress(
@@ -240,8 +263,7 @@ class BackupRestorer(
     private fun CoroutineScope.restoreAppPreferences(
         preferences: List<BackupPreference>,
         categories: List<BackupCategory>?,
-    ) = launch {
-        ensureActive()
+    ) = launchSection(context.stringResource(MR.strings.app_settings)) {
         preferenceRestorer.restoreApp(
             preferences,
             categories,
@@ -256,23 +278,23 @@ class BackupRestorer(
         )
     }
 
-    private fun CoroutineScope.restoreSourcePreferences(preferences: List<BackupSourcePreferences>) = launch {
-        ensureActive()
-        preferenceRestorer.restoreSource(preferences)
+    private fun CoroutineScope.restoreSourcePreferences(preferences: List<BackupSourcePreferences>) =
+        launchSection(context.stringResource(MR.strings.source_settings)) {
+            preferenceRestorer.restoreSource(preferences)
 
-        restoreProgress += 1
-        notifier.showRestoreProgress(
-            context.stringResource(MR.strings.source_settings),
-            restoreProgress,
-            restoreAmount,
-            isSync,
-        )
-    }
+            restoreProgress += 1
+            notifier.showRestoreProgress(
+                context.stringResource(MR.strings.source_settings),
+                restoreProgress,
+                restoreAmount,
+                isSync,
+            )
+        }
 
     private fun CoroutineScope.restoreExtensionStores(
         backupAnimeExtensionStores: List<BackupExtensionStore>,
         backupMangaExtensionRepo: List<BackupExtensionRepos>,
-    ) = launch {
+    ) = launchSection(context.stringResource(MR.strings.extensionStores)) {
         backupAnimeExtensionStores
             .forEach {
                 ensureActive()
@@ -280,7 +302,7 @@ class BackupRestorer(
                 try {
                     animeExtensionStoreRestorer(it)
                 } catch (e: Exception) {
-                    errors.add(Date() to "Error Adding Anime Repo: ${it.name} : ${e.message}")
+                    recordError("Error Adding Anime Repo: ${it.name} : ${e.message}")
                 }
 
                 restoreProgress += 1
@@ -299,7 +321,7 @@ class BackupRestorer(
                 try {
                     mangaExtensionRepoRestorer(it)
                 } catch (e: Exception) {
-                    errors.add(Date() to "Error Adding Manga Repo: ${it.name} : ${e.message}")
+                    recordError("Error Adding Manga Repo: ${it.name} : ${e.message}")
                 }
 
                 restoreProgress += 1
@@ -312,40 +334,64 @@ class BackupRestorer(
             }
     }
 
-    private fun CoroutineScope.restoreCustomButtons(customButtons: List<BackupCustomButtons>) = launch {
-        ensureActive()
-        customButtonRestorer(customButtons)
+    private fun CoroutineScope.restoreCustomButtons(customButtons: List<BackupCustomButtons>) =
+        launchSection(context.stringResource(AYMR.strings.custom_button_settings)) {
+            customButtonRestorer(customButtons)
 
-        restoreProgress += 1
-        notifier.showRestoreProgress(
-            context.stringResource(AYMR.strings.custom_button_settings),
-            restoreProgress,
-            restoreAmount,
-            isSync,
-        )
+            restoreProgress += 1
+            notifier.showRestoreProgress(
+                context.stringResource(AYMR.strings.custom_button_settings),
+                restoreProgress,
+                restoreAmount,
+                isSync,
+            )
+        }
+
+    private fun CoroutineScope.restoreExtensions(extensions: List<BackupExtension>) =
+        launchSection(context.stringResource(MR.strings.source_settings)) {
+            extensionsRestorer.restoreExtensions(extensions)
+
+            restoreProgress += 1
+            notifier.showRestoreProgress(
+                context.stringResource(MR.strings.source_settings),
+                restoreProgress,
+                restoreAmount,
+                isSync,
+            )
+        }
+
+    /**
+     * Runs one restore section in isolation. A failure is recorded in the error log and does not
+     * cancel or skip the other sections of a partially valid backup.
+     */
+    private fun CoroutineScope.launchSection(label: String, block: suspend () -> Unit) = launch {
+        ensureActive()
+        try {
+            block()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            recordError("$label: ${e.message}")
+        }
     }
 
-    private fun CoroutineScope.restoreExtensions(extensions: List<BackupExtension>) = launch {
-        ensureActive()
-        extensionsRestorer.restoreExtensions(extensions)
-
-        restoreProgress += 1
-        notifier.showRestoreProgress(
-            context.stringResource(MR.strings.source_settings),
-            restoreProgress,
-            restoreAmount,
-            isSync,
-        )
+    private fun recordError(message: String) {
+        synchronized(errors) {
+            errors.add(Date() to message)
+        }
     }
+
+    private fun errorCount(): Int = synchronized(errors) { errors.size }
 
     private fun writeErrorLog(): File {
         try {
-            if (errors.isNotEmpty()) {
+            val snapshot = synchronized(errors) { errors.toList() }
+            if (snapshot.isNotEmpty()) {
                 val file = context.createFileInCacheDir("aniyomi_restore_error.txt")
                 val sdf = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.getDefault())
 
                 file.bufferedWriter().use { out ->
-                    errors.forEach { (date, message) ->
+                    snapshot.forEach { (date, message) ->
                         out.write("[${sdf.format(date)}] $message\n")
                     }
                 }

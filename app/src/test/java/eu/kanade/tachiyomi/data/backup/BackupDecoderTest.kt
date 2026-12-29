@@ -114,6 +114,38 @@ class BackupDecoderTest {
         shouldThrow<IOException> { decodeBytes(gzip("{}".toByteArray())) }
     }
 
+    @Test
+    fun `rejects a truncated gzip file with a clear IO error`() {
+        val bytes = gzip(ProtoBuf.Default.encodeToByteArray(Backup.serializer(), Backup(
+            backupManga = listOf(BackupManga(source = 1L, url = "manga", title = "Manga", favorite = true)),
+            isLegacy = false,
+        )))
+        shouldThrow<IOException> { decodeBytes(bytes.dropLast(8).toByteArray()) }
+    }
+
+    @Test
+    fun `rejects a missing input stream with a clear IO error`() {
+        every { context.contentResolver } returns resolver
+        every { resolver.openInputStream(uri) } returns null
+        shouldThrow<IOException> { decoder.decode(uri) }
+    }
+
+    @Test
+    fun `rejects a backup with only unknown schema fields`() {
+        // Field 999, varint value 1: a valid protobuf message that this backup schema does not know.
+        val unknownOnly = byteArrayOf(0xB8.toByte(), 0x3E, 0x01)
+        shouldThrow<IOException> { decodeBytes(unknownOnly) }
+    }
+
+    @Test
+    fun `accepts an empty backup written by this app`() {
+        val decoded = decodeBytes(
+            ProtoBuf.Default.encodeToByteArray(Backup.serializer(), Backup(isLegacy = false)),
+        )
+        decoded.backupManga shouldBe emptyList()
+        decoded.isLegacy shouldBe false
+    }
+
     private fun decodeBytes(bytes: ByteArray): Backup {
         val file = File.createTempFile("backup-decoder", ".tachibk")
         try {
