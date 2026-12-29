@@ -719,3 +719,33 @@ Phone checks for Courier (anime repo: https://raw.githubusercontent.com/yuzono/a
 - midasvo/libmpv-android: `io.github.midasvo:libmpv:1.5.1` (15 Dec 2026), mpv 0.42.0, FFmpeg 9.1, libplacebo 7.387.0, dav1d 1.5.5, curl 8.24.0, mbedTLS 3.6.8. AAR 53 MB, self-contained per ABI: libmpv, libplayer, 7 libav*.so, libc++_shared; ABIs arm64-v8a, armeabi-v7a, x86, x86_64; minSdk 26; needs compileSdk >= 37 (we have 37.2). Package `dev.jdtech.mpv`, class `MPVLib` (create/init/destroy/attachSurface/detachSurface). No BaseMPVView. EventObserver is event(id), eventEndFile(reason, errorInt), eventProperty(...), logMessage(...); no event(id, node); `file_error` HTTP text not in the event. New extensions: commandAsync, property flows, eventFlow (MpvPlayerEvent.EndFile(reason, errorInt)), MpvNode. The bundled libav*.so names clash with jmir1 ffmpeg-kit 1.18 (same 7 libs, libc++_shared) -> cannot package both as-is; AnimeDownloader uses ffmpeg-kit. Verdict: moderate port, needs own SurfaceView and Observer rewrite, drops the file_error text unless taken from the log. Not adopted.
 - Aryan447/mpv-android-lib: `io.github.aryan447:mpv-android-lib:0.1.2` (KMP; Android artifact `io.github.aryan447:mpv-android-lib-android:0.1.2`, 21 Dec 2026). mpv 0.42 line, FFmpeg pinned n9.0.2, same `is.xyz.mpv` package and API shape as 0.1.14 (MPV(context,...), BaseMPVView, EventObserver.event(id, MPVNode), propFlow). AAR 80 MB, self-contained per ABI: libmpv, libplayer, 7 libav*.so, libc++_shared; 4 ABIs; minSdk 24; minCompileSdk 36. Same libav*.so clash with ffmpeg-kit. Verdict: mostly mechanical port; not adopted.
 - External subtitle fix: `addSubtitle` now uses `mpv.commandNode("sub-add", ...)`; `null` means mpv could not open the file, and the existing translated `player_subtitle_open_failed` toast shows. Compile debug GREEN (`build-check68.log`), spotless GREEN (`spotless-check73.log`). Not tested on a device.
+
+## 43. libmpv 0.42.0 built against FFmpeg 7.1 from ffmpeg-kit 1.18 (Quill, 29 Dec 2026)
+
+Build experiment (Andrea's go): the player now uses a local AAR, `app/libs/mpv-android-lib-0.1.14-foxikku.aar`, in place of `io.github.secozzi:mpv-android-lib:0.1.14` (Maven). No player Kotlin/Java code changed: the AAR keeps the 0.1.14 classes (`is.xyz.mpv.MPV`, `BaseMPVView`, `MPVNode`, `Utils`), `libplayer.so`, `libxml2.so`, `libpostproc.so` and `cacert.pem`. Only `libmpv.so` for each of the 4 ABIs is new.
+
+How it was built (scripts in `scripts/libmpv/`):
+- Base: `Secozzi/mpv-android` tag `v0.1.14` buildscripts, NDK r27c, API 21, 16 KB page alignment (`-Wl,-z,max-page-size=16384`).
+- mpv `v0.42.0` (same release line as midasvo/Aryan447), libplacebo `v7.387.0`, libass `0.17.5`, lua 5.2.4, libunibreak 6.1, harfbuzz 13.0.1, fribidi 1.0.16, freetype 2.14.2, fontconfig 2.17.1, libxml2 2.15.2 (kept as shared library, same as 0.1.14). All other libraries are static inside `libmpv.so`.
+- FFmpeg is not built: FFmpeg n7.1 headers compile mpv, and mpv links against the 7 `libav*.so` + `libc++_shared.so` of `com.github.jmir1:ffmpeg-kit:1.18` (its `libavcodec.so` reports 61.19.100, i.e. n7.1). The new `libmpv.so` ships no `libav*.so`, so the downloader (ffmpeg-kit) is untouched.
+- Built in Docker (Ubuntu 26.04 image) with the `buildscripts` file changes: `depinfo.sh` (pinned versions, ffmpeg out of `dep_mpv`), `download-deps.sh` (only the needed sources), new `scripts/ffmpegkit.sh` (writes FFmpeg headers, copies ffmpeg-kit `.so` and writes the 7 `.pc` files into the ABI prefix), `mpv.sh` (calls `ffmpegkit.sh`), `buildall.patch` (exports `prefix_name`).
+
+What changed in the repo:
+- `app/libs/mpv-android-lib-0.1.14-foxikku.aar` (14,218,486 bytes): 0.1.14 AAR with the 4 new `libmpv.so` (arm64-v8a 7,935,888; armeabi-v7a 7,246,496; x86 7,766,336; x86_64 8,023,576 bytes).
+- `app/build.gradle.kts`: `implementation(files("libs/mpv-android-lib-0.1.14-foxikku.aar"))` replaces `implementation(aniyomilibs.mpv.lib)`.
+- `gradle/aniyomi.versions.toml`: removed the `mpv-lib` version and library entry.
+- `scripts/libmpv/`: README, Dockerfile, prepare.sh and the changed build scripts for a rebuild.
+
+Static checks on the built files:
+- `NEEDED` of the new `libmpv.so` is the same 16 entries as the 0.1.14 `libmpv.so` (libavcodec, libavdevice, libavfilter, libavformat, libavutil, libswresample, libswscale, libxml2, libc++_shared, libc, libm, libz, libdl, libandroid, libEGL, libOpenSLES); `LOAD` segments align to 0x4000.
+- All 4 ABIs: every dynamic symbol the new `libmpv.so` needs is provided by ffmpeg-kit 1.18, `libxml2.so`, `libpostproc.so` or the Android system libraries; only the weak `memfd_create` is unresolved, same as 0.1.14.
+- Every symbol `libplayer.so` needs from `libmpv.so` is still exported; the only removed export is `pl_log_create_364` (unused).
+
+Checks run (build lock held and removed):
+- `./gradlew :app:compileDebugKotlin :app:testDebugUnitTest :app:spotlessCheck` GREEN, BUILD SUCCESSFUL in 12m 24s (`Quill Home/build-check74.log`); 279 app unit tests, 0 failed, 0 errors, 0 skipped; spotlessCheck green.
+- `./gradlew :app:assembleDebug` GREEN, BUILD SUCCESSFUL in 6m 12s (`Quill Home/build-check75.log`); the arm64 APK has one `libmpv.so` of 7,935,888 bytes and the ffmpeg-kit `libav*.so` unchanged (13,516,616 libavcodec etc.).
+
+Risk and phone checks (none done yet):
+1. Not tested on a device in this step. Courier: play an episode (video + sound), seek, next episode, clean exit; HLS stream seek and quality switch; audio/subtitle tracks, subtitle delay/size/style/position and external subtitle file; bad subtitle file message (`player_subtitle_open_failed`); download an episode (ffmpeg-kit still works); mpv scripts/fonts copied on resume.
+2. `libplayer.so` is still the 0.1.14 JNI wrapper (same classes). If the emulator shows any player start failure, the next step is rebuilding `libplayer.so` against the mpv 0.42 headers.
+3. `libmpv.so` is about 1.7 MB larger than the 0.1.14 one (arm64: 7.94 MB vs 6.20 MB); the APK grows by about the same.

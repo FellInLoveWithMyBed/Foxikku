@@ -22,3 +22,7 @@
 *.woff binary
 *.pyc binary
 *.swp binary
+
+# Binary libraries (custom libmpv AAR)
+*.aar binary
+*.so binary

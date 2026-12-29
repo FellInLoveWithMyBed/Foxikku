@@ -355,8 +355,10 @@ dependencies {
 
     testImplementation(kotlinx.coroutines.test)
 
-    // mpv-android
-    implementation(aniyomilibs.mpv.lib)
+    // FOX --> mpv-android: local AAR built from secozzi/mpv-android v0.1.14 with libmpv 0.42.0
+    // linked against the FFmpeg 7.1 libraries that ffmpeg-kit 1.18 already ships (no extra libav*.so).
+    implementation(files("libs/mpv-android-lib-0.1.14-foxikku.aar"))
+    // FOX <--
     // FFmpeg-kit
     implementation(aniyomilibs.ffmpeg.kit)
     implementation(aniyomilibs.arthenica.smartexceptions)
