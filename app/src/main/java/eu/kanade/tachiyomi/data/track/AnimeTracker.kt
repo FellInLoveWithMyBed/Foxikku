@@ -9,10 +9,13 @@ import eu.kanade.tachiyomi.data.track.model.AnimeTrackSearch
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.ImmutableList
 import logcat.LogPriority
+import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.track.anime.interactor.InsertAnimeTrack
+import tachiyomi.i18n.MR
+import tachiyomi.i18n.unknown_error
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
@@ -64,7 +67,12 @@ interface AnimeTracker {
         try {
             addTracks.bind(this, item, animeId)
         } catch (e: Throwable) {
-            withUIContext { Injekt.get<Application>().toast(e.message) }
+            // FOX --> always show a message, even when the exception has no text
+            withUIContext {
+                val app = Injekt.get<Application>()
+                app.toast(e.message?.takeIf { it.isNotBlank() } ?: app.stringResource(MR.strings.unknown_error))
+            }
+            // FOX <--
         }
     }
 
@@ -119,7 +127,12 @@ interface AnimeTracker {
             }
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e) { "Failed to update remote track data id=${track.id}" }
-            withUIContext { Injekt.get<Application>().toast(e.message) }
+            // FOX --> always show a message, even when the exception has no text
+            withUIContext {
+                val app = Injekt.get<Application>()
+                app.toast(e.message?.takeIf { it.isNotBlank() } ?: app.stringResource(MR.strings.unknown_error))
+            }
+            // FOX <--
         }
     }
 

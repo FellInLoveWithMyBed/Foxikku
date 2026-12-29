@@ -43,6 +43,7 @@ import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.track.model.AutoTrackState
 import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.presentation.more.settings.Preference
+import eu.kanade.presentation.util.openUriCatching
 import eu.kanade.tachiyomi.data.track.EnhancedAnimeTracker
 import eu.kanade.tachiyomi.data.track.EnhancedMangaTracker
 import eu.kanade.tachiyomi.data.track.Tracker
@@ -57,6 +58,7 @@ import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentMap
+import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
@@ -87,6 +89,7 @@ import tachiyomi.i18n.pref_category_tracking
 import tachiyomi.i18n.services
 import tachiyomi.i18n.tracking_guide
 import tachiyomi.i18n.tracking_info
+import tachiyomi.i18n.unknown_error
 import tachiyomi.i18n.username
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
@@ -101,8 +104,9 @@ object SettingsTrackingScreen : SearchableSettings {
 
     @Composable
     override fun RowScope.AppBarAction() {
+        val context = LocalContext.current
         val uriHandler = LocalUriHandler.current
-        IconButton(onClick = { uriHandler.openUri("https://aniyomi.org/help/guides/tracking/") }) {
+        IconButton(onClick = { uriHandler.openUriCatching(context, "https://aniyomi.org/help/guides/tracking/") }) {
             Icon(
                 imageVector = Icons.Outlined.HelpOutline,
                 contentDescription = stringResource(MR.strings.tracking_guide),
@@ -390,7 +394,11 @@ object SettingsTrackingScreen : SearchableSettings {
             true
         } catch (e: Throwable) {
             tracker.logout()
-            withUIContext { context.toast(e.message.toString()) }
+            // FOX --> always show a login error message, not the word null
+            withUIContext {
+                context.toast(e.message?.takeIf { it.isNotBlank() } ?: context.stringResource(MR.strings.unknown_error))
+            }
+            // FOX <--
             false
         }
     }
