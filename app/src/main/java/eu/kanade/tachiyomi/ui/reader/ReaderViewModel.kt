@@ -106,7 +106,11 @@ class ReaderViewModel @JvmOverloads constructor(
     private val libraryPreferences: LibraryPreferences = Injekt.get(),
 ) : ViewModel() {
 
-    private val mutableState = MutableStateFlow(State())
+    private val mutableState = MutableStateFlow(
+        State(
+            menuVisible = savedState.get<Boolean>("menu_visible") ?: false,
+        ),
+    )
     val state = mutableState.asStateFlow()
 
     private val eventChannel = Channel<Event>()
@@ -235,12 +239,14 @@ class ReaderViewModel @JvmOverloads constructor(
             .distinctUntilChanged()
             .filterNotNull()
             .onEach { currentChapter ->
-                if (chapterPageIndex >= 0) {
+                val isSameChapter = currentChapter.chapter.id == chapterId
+                if (isSameChapter && chapterPageIndex >= 0) {
                     // Restore from SavedState
                     currentChapter.requestedPage = chapterPageIndex
                 } else if (!currentChapter.chapter.read) {
                     currentChapter.requestedPage = currentChapter.chapter.last_page_read
                 }
+                if (!isSameChapter) chapterPageIndex = -1
                 chapterId = currentChapter.chapter.id!!
                 // FOX --> sync on chapter open, when the user turned the trigger on
                 SyncTriggers.onChapterOpen(Injekt.get<Application>())
@@ -785,6 +791,7 @@ class ReaderViewModel @JvmOverloads constructor(
     }
 
     fun showMenus(visible: Boolean) {
+        savedState["menu_visible"] = visible
         mutableState.update { it.copy(menuVisible = visible) }
     }
 
