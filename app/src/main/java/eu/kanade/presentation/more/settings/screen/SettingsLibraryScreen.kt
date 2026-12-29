@@ -27,6 +27,7 @@ import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.launch
 import tachiyomi.domain.category.anime.interactor.GetAnimeCategories
+import tachiyomi.domain.category.anime.interactor.ResetAnimeCategoryFlags
 import tachiyomi.domain.category.manga.interactor.GetMangaCategories
 import tachiyomi.domain.category.manga.interactor.ResetMangaCategoryFlags
 import tachiyomi.domain.category.model.Category
@@ -200,6 +201,7 @@ object SettingsLibraryScreen : SearchableSettings {
                         if (!it) {
                             scope.launch {
                                 Injekt.get<ResetMangaCategoryFlags>().await()
+                                Injekt.get<ResetAnimeCategoryFlags>().await()
                             }
                         }
                         true
