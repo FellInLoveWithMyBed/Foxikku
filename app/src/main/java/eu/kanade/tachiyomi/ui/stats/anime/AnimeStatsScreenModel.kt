@@ -9,18 +9,21 @@ import eu.kanade.core.util.fastCountNot
 import eu.kanade.core.util.fastFilterNot
 import eu.kanade.presentation.more.stats.StatsScreenState
 import eu.kanade.presentation.more.stats.data.StatsData
+import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.data.track.AnimeTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import logcat.LogPriority
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.anime.interactor.GetLibraryAnime
 import tachiyomi.domain.items.episode.interactor.GetEpisodesByAnimeId
+import tachiyomi.domain.items.season.interactor.GetAnimeSeasonsByParentId
 import tachiyomi.domain.library.anime.LibraryAnime
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.library.service.LibraryPreferences.Companion.ENTRY_HAS_UNVIEWED
@@ -36,6 +39,7 @@ class AnimeStatsScreenModel(
     private val downloadManager: AnimeDownloadManager = Injekt.get(),
     private val getAnimelibAnime: GetLibraryAnime = Injekt.get(),
     private val getEpisodesByAnimeId: GetEpisodesByAnimeId = Injekt.get(),
+    private val getSeasons: GetAnimeSeasonsByParentId = Injekt.get(),
     private val getTracks: GetAnimeTracks = Injekt.get(),
     private val preferences: LibraryPreferences = Injekt.get(),
     private val trackerManager: TrackerManager = Injekt.get(),
@@ -59,7 +63,15 @@ class AnimeStatsScreenModel(
         loadJob?.cancel()
         loadJob = screenModelScope.launchIO {
             try {
-                loadState()
+                // FOX --> watch the library flow, so the numbers update after watching an episode
+                getAnimelibAnime.subscribe().collectLatest { animelibAnime ->
+                    loadState(animelibAnime)
+                }
+                // The flow catches database errors and ends. Show the retry screen then.
+                if (state.value is StatsScreenState.Loading) {
+                    mutableState.update { StatsScreenState.Error }
+                }
+                // FOX <--
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -70,9 +82,7 @@ class AnimeStatsScreenModel(
     }
     // FOX <--
 
-    private suspend fun loadState() {
-        val animelibAnime = getAnimelibAnime.await()
-
+    private suspend fun loadState(animelibAnime: List<LibraryAnime>) {
         val distinctLibraryAnime = animelibAnime.fastDistinctBy { it.id }
 
         val animeTrackMap = getAnimeTrackMap(distinctLibraryAnime)
@@ -80,12 +90,26 @@ class AnimeStatsScreenModel(
 
         val meanScore = getTrackMeanScore(scoredAnimeTrackerMap)
 
+        // FOX --> count the episodes of every season for season-type anime
+        val episodeIds = distinctLibraryAnime.flatMap { libraryAnime ->
+            if (libraryAnime.anime.fetchType == FetchType.Seasons) {
+                getSeasons.await(libraryAnime.anime.id).map { it.anime.id }
+            } else {
+                listOf(libraryAnime.anime.id)
+            }
+        }.distinct()
+        val episodes = episodeIds.flatMap { getEpisodesByAnimeId.await(it) }
+        val totalSeenDuration = episodes.sumOf { episode ->
+            if (episode.seen) episode.totalSeconds else episode.lastSecondSeen
+        }
+        // FOX <--
+
         val overviewStatData = StatsData.AnimeOverview(
             libraryAnimeCount = distinctLibraryAnime.size,
             completedAnimeCount = distinctLibraryAnime.count {
                 it.anime.status.toInt() == SAnime.COMPLETED && it.unseenCount == 0L
             },
-            totalSeenDuration = getWatchTime(distinctLibraryAnime),
+            totalSeenDuration = totalSeenDuration,
         )
 
         val titlesStatData = StatsData.AnimeTitles(
@@ -95,8 +119,8 @@ class AnimeStatsScreenModel(
         )
 
         val chaptersStatData = StatsData.Episodes(
-            totalEpisodeCount = distinctLibraryAnime.sumOf { it.totalCount }.toInt(),
-            readEpisodeCount = distinctLibraryAnime.sumOf { it.seenCount }.toInt(),
+            totalEpisodeCount = episodes.size,
+            readEpisodeCount = episodes.count { it.seen },
             downloadCount = downloadManager.getDownloadCount(),
         )
 
@@ -152,21 +176,6 @@ class AnimeStatsScreenModel(
 
             anime.id to tracks
         }
-    }
-
-    private suspend fun getWatchTime(libraryAnimeList: List<LibraryAnime>): Long {
-        var watchTime = 0L
-        libraryAnimeList.forEach { libraryAnime ->
-            getEpisodesByAnimeId.await(libraryAnime.anime.id).forEach { episode ->
-                watchTime += if (episode.seen) {
-                    episode.totalSeconds
-                } else {
-                    episode.lastSecondSeen
-                }
-            }
-        }
-
-        return watchTime
     }
 
     private fun getScoredAnimeTrackMap(animeTrackMap: Map<Long, List<AnimeTrack>>): Map<Long, List<AnimeTrack>> {

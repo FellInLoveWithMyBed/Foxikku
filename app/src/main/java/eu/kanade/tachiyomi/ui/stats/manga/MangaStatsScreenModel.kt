@@ -15,6 +15,7 @@ import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.source.model.SManga
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import logcat.LogPriority
 import tachiyomi.core.common.util.lang.launchIO
@@ -59,7 +60,15 @@ class MangaStatsScreenModel(
         loadJob?.cancel()
         loadJob = screenModelScope.launchIO {
             try {
-                loadState()
+                // FOX --> watch the library flow, so the numbers update after reading a chapter
+                getLibraryManga.subscribe().collectLatest { libraryManga ->
+                    loadState(libraryManga)
+                }
+                // The flow catches database errors and ends. Show the retry screen then.
+                if (state.value is StatsScreenState.Loading) {
+                    mutableState.update { StatsScreenState.Error }
+                }
+                // FOX <--
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -70,9 +79,7 @@ class MangaStatsScreenModel(
     }
     // FOX <--
 
-    private suspend fun loadState() {
-        val libraryManga = getLibraryManga.await()
-
+    private suspend fun loadState(libraryManga: List<LibraryManga>) {
         val distinctLibraryManga = libraryManga.fastDistinctBy { it.id }
 
         val mangaTrackMap = getMangaTrackMap(distinctLibraryManga)
