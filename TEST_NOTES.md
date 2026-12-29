@@ -466,3 +466,24 @@ Phone checks for Courier:
 2. About: tap each link with a browser installed. Disable or remove all browsers and tap a link again: check the toast shows and the app does not crash.
 3. Data and storage: note the free space, clear the chapter cache, check the free space figure updates and the cache size resets. Clear cookies and check the toast. Open Clear database, pick a source, delete, confirm: check the done toast and the list shrinks. In the anime screen check the invert action label.
 4. Updates: pull to refresh, expand and collapse a group, select a row and mark read, delete a downloaded chapter from a row. Rename a library entry and remove another: check the Updates list follows.
+
+## 35. Trackers and anime detail screen (Quill, 29 Dec 2026)
+
+Fixed (commits `80b325b47`-range, see git log):
+- Tracker add and remote update failures (manga and anime) now always show a message: "Unknown error" when the exception has no text. Before, the toast could be empty.
+- Tracking settings: the help icon now uses the safe link helper, so a device without a browser does not crash. A failed login now shows "Unknown error" instead of the word "null" when the exception has no text.
+- `TrackChapter.kt`: removed a repeated nested check that did nothing.
+- New test `MissingEpisodesTest` (5 tests): episode gap and missing count, unknown numbers, duplicates.
+
+Already correct (no change):
+- Trackers: MAL and AniList login through the browser (safe open), logout clears only that tracker's username, password, token and auth state. Adding an entry calls bind, stores it, and pushes local progress up plus pulls service progress with a two-way sync toast. Remote status, score, episode, date and private changes update the service and then the local row; a failure shows a toast and leaves the local row unchanged. Marking seen or read updates the tracker, with ALWAYS, ASK or NEVER behavior. Delayed retry job records failures and keeps local progress. Expired token shows the tracker error toast during refresh. Remove entry deletes local only, or service and local if "delete from service" is checked; a service delete failure is logged.
+- Tracking settings: auto update switch, two-way sync switch, track on add to library switch, next airing time switch, mark-read auto track list. Per-entry track list shows only logged-in services and hides enhanced services that do not accept the source.
+- Anime detail: next unseen episode uses current filters and sort; aired next episode number and time come from the service. Season list uses the recognized season number and the number or title display mode. Episode list filters (unseen, downloaded, bookmarked, fillermark) combine and stay saved in the anime flags. Sorting by source, number, upload date and name keeps the saved order. Watched or unwatched grouping is the unseen filter. Download state per episode comes from queue plus cache and updates live. Mark previous as watched, fillermark, delete downloads, delete episodes confirm and remove-with-delete-downloads snackbar are wired. Delete from library confirm lives in the library screen (`DeleteLibraryEntryDialog`); the detail heart removes without a confirm, as upstream.
+- Missing marker: Aniyomi has a filler marker ("Filler") only. There is no recap marker in Foxikku or upstream. Not built.
+
+Phone checks for Courier:
+1. Log in to MyAnimeList and AniList. Add an entry from a manga and from an anime, check it appears on the service. Read a chapter or watch an episode, check progress on the service.
+2. Change score and status in the track dialog, check they save and stay after reopen. Remove an entry, with and without "delete from service".
+3. Airplane mode: add an entry, change score, mark seen. Each should show a toast and keep local state. Let the token expire (or revoke in the service) and refresh: check the track error toast.
+4. Tracking settings: toggle the switches, check sync from service pulls chapters, logout one service and check the other stays logged in and its tracks remain.
+5. Anime detail: next episode button, season numbers, filler tag, sort and order, unseen filter, downloaded state, restart and check they persist. Mark previous as watched, toggle fillermark, delete downloads with confirm, delete episodes confirm, remove from library and choose delete downloads.
