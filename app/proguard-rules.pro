@@ -9,6 +9,10 @@
 -keep class * extends uy.kohesive.injekt.api.FullTypeReference { <init>(); }
 # FOX <--
 
+# FOX --> recommendation sources throw NoResultsException; R8 removed its no-arg constructor in
+# release builds, so a source could not throw it. Keep the class and its constructors.
+-keep class exh.recs.sources.NoResultsException { <init>(); }
+
 # FOX --> okhttp-zstd finds its JNI bridge class at runtime from libzstd-kmp.so.
 # R8 strips that class without this rule and the app aborts on any zstd response.
 -keep class com.squareup.zstd.** { *; }
