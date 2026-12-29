@@ -23,6 +23,7 @@ import android.os.Environment
 import android.util.AttributeSet
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
+import android.view.SurfaceHolder
 import eu.kanade.tachiyomi.network.NetworkPreferences
 import eu.kanade.tachiyomi.ui.player.controls.components.panels.toColorHexString
 import eu.kanade.tachiyomi.ui.player.settings.AdvancedPlayerPreferences
@@ -49,13 +50,17 @@ class AniyomiMPVView(context: Context, attributes: AttributeSet?) : BaseMPVView(
 
     var isExiting = false
 
-    private fun getPropertyInt(property: String): Int? = mpv?.getPropertyInt(property)
+    // FOX --> never call mpv after it is closed; it logs "libmpv is not initialized"
+    private val readyMpv: MPV? get() = mpv?.ifInitialized()
 
-    private fun getPropertyBoolean(property: String): Boolean? = mpv?.getPropertyBoolean(property)
+    private fun getPropertyInt(property: String): Int? = readyMpv?.getPropertyInt(property)
 
-    private fun getPropertyDouble(property: String): Double? = mpv?.getPropertyDouble(property)
+    private fun getPropertyBoolean(property: String): Boolean? = readyMpv?.getPropertyBoolean(property)
 
-    private fun getPropertyString(property: String): String? = mpv?.getPropertyString(property)
+    private fun getPropertyDouble(property: String): Double? = readyMpv?.getPropertyDouble(property)
+
+    private fun getPropertyString(property: String): String? = readyMpv?.getPropertyString(property)
+    // FOX <--
 
     val duration: Int?
         get() = getPropertyInt("duration")
@@ -63,13 +68,13 @@ class AniyomiMPVView(context: Context, attributes: AttributeSet?) : BaseMPVView(
     var timePos: Int?
         get() = getPropertyInt("time-pos")
         set(position) {
-            mpv?.setPropertyInt("time-pos", position!!)
+            readyMpv?.setPropertyInt("time-pos", position!!)
         }
 
     var paused: Boolean?
         get() = getPropertyBoolean("pause")
         set(paused) {
-            mpv?.setPropertyBoolean("pause", paused!!)
+            readyMpv?.setPropertyBoolean("pause", paused!!)
         }
 
     val hwdecActive: String
@@ -95,10 +100,12 @@ class AniyomiMPVView(context: Context, attributes: AttributeSet?) : BaseMPVView(
             return v?.toIntOrNull() ?: -1
         }
         operator fun setValue(thisRef: Any?, property: KProperty<*>, value: Int) {
-            if (value == -1) {
-                mpv?.setPropertyString(name, "no")
-            } else {
-                mpv?.setPropertyInt(name, value)
+            readyMpv?.let {
+                if (value == -1) {
+                    it.setPropertyString(name, "no")
+                } else {
+                    it.setPropertyInt(name, value)
+                }
             }
         }
     }
@@ -158,9 +165,8 @@ class AniyomiMPVView(context: Context, attributes: AttributeSet?) : BaseMPVView(
         val aspect = playerPreferences.aspectState().get()
         val displayMetrics = context.resources.displayMetrics
         mpv?.setOptionString("panscan", aspect.panscanValue().toString())
-        mpv?.setOptionString(
-            "video-aspect-override",
-            aspect.aspectOverrideValue(displayMetrics.widthPixels, displayMetrics.heightPixels).toString(),
+        mpv?.setAspectOverride(
+            aspect.aspectOverrideValue(displayMetrics.widthPixels, displayMetrics.heightPixels),
         )
         // FOX <--
 
@@ -169,8 +175,14 @@ class AniyomiMPVView(context: Context, attributes: AttributeSet?) : BaseMPVView(
     }
 
     fun observeProperties() {
-        for ((name, format) in observedProps) mpv?.observeProperty(name, format)
+        for ((name, format) in observedProps) readyMpv?.observeProperty(name, format)
     }
+
+    // FOX --> BaseMPVView sets a property here without an isInitialized check
+    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+        if (readyMpv != null) super.surfaceChanged(holder, format, width, height)
+    }
+    // FOX <--
 
     fun postInitOptions() {
         advancedPreferences.playerStatisticsPage().get().let {

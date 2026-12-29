@@ -239,7 +239,7 @@ class PlayerViewModel @JvmOverloads constructor(
     private val _isLoadingEpisode = MutableStateFlow(false)
     val isLoadingEpisode = _isLoadingEpisode.asStateFlow()
 
-    private val _currentDecoder = MutableStateFlow(getDecoderFromValue(mpv.getPropertyString("hwdec")))
+    private val _currentDecoder = MutableStateFlow(getDecoderFromValue(mpv.ifInitialized()?.getPropertyString("hwdec")))
     val currentDecoder = _currentDecoder.asStateFlow()
 
     val mediaTitle = MutableStateFlow("")
@@ -330,8 +330,8 @@ class PlayerViewModel @JvmOverloads constructor(
         }.getOrElse { 0f },
     )
     val currentVolume = MutableStateFlow(activity.audioManager.getStreamVolume(AudioManager.STREAM_MUSIC))
-    val currentMPVVolume = MutableStateFlow(mpv.getPropertyInt("volume") ?: 0)
-    var volumeBoostCap: Int = mpv.getPropertyInt("volume-max") ?: 100
+    val currentMPVVolume = MutableStateFlow(mpv.ifInitialized()?.getPropertyInt("volume") ?: 0)
+    var volumeBoostCap: Int = mpv.ifInitialized()?.getPropertyInt("volume-max") ?: 100
 
     // Pair(startingPosition, seekAmount)
     val gestureSeekAmount = MutableStateFlow<Pair<Int, Int>?>(null)
@@ -421,49 +421,52 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     fun getDecoder() {
+        if (mpv.ifInitialized() == null) return
         _currentDecoder.update { getDecoderFromValue(activity.player.hwdecActive) }
     }
 
     fun updateDecoder(decoder: Decoder) {
-        mpv.setPropertyString("hwdec", decoder.value)
+        mpv.whenInitialized { setPropertyString("hwdec", decoder.value) }
     }
 
     val getTrackLanguage: (Int) -> String = {
         if (it != -1) {
-            mpv.getPropertyString("track-list/$it/lang") ?: ""
+            mpv.ifInitialized()?.getPropertyString("track-list/$it/lang") ?: ""
         } else {
             activity.stringResource(MR.strings.off)
         }
     }
     val getTrackTitle: (Int) -> String = {
         if (it != -1) {
-            mpv.getPropertyString("track-list/$it/title") ?: ""
+            mpv.ifInitialized()?.getPropertyString("track-list/$it/title") ?: ""
         } else {
             activity.stringResource(MR.strings.off)
         }
     }
     val getTrackMPVId: (Int) -> Int = {
         if (it != -1) {
-            mpv.getPropertyInt("track-list/$it/id") ?: -1
+            mpv.ifInitialized()?.getPropertyInt("track-list/$it/id") ?: -1
         } else {
             -1
         }
     }
     val getTrackType: (Int) -> String? = {
-        mpv.getPropertyString("track-list/$it/type")
+        mpv.ifInitialized()?.getPropertyString("track-list/$it/type")
     }
 
     private var trackLoadingJob: Job? = null
     fun loadTracks() {
+        if (mpv.ifInitialized() == null) return
         trackLoadingJob?.cancel()
         trackLoadingJob = viewModelScope.launch {
+            if (mpv.ifInitialized() == null) return@launch
             val possibleTrackTypes = listOf("audio", "sub")
             val subTracks = mutableListOf<VideoTrack>()
             val audioTracks = mutableListOf(
                 VideoTrack(-1, activity.stringResource(MR.strings.off), null),
             )
             try {
-                val tracksCount = mpv.getPropertyInt("track-list/count") ?: 0
+                val tracksCount = mpv.ifInitialized()?.getPropertyInt("track-list/count") ?: 0
                 for (i in 0..<tracksCount) {
                     val type = getTrackType(i)
                     if (!possibleTrackTypes.contains(type) || type == null) continue
@@ -538,11 +541,12 @@ class PlayerViewModel @JvmOverloads constructor(
     )
 
     fun loadChapters() {
+        if (mpv.ifInitialized() == null) return
         val chapters = mutableListOf<IndexedSegment>()
-        val count = mpv.getPropertyInt("chapter-list/count")!!
+        val count = mpv.ifInitialized()?.getPropertyInt("chapter-list/count") ?: return
         for (i in 0 until count) {
-            val title = mpv.getPropertyString("chapter-list/$i/title")
-            val time = mpv.getPropertyInt("chapter-list/$i/time")!!
+            val title = mpv.ifInitialized()?.getPropertyString("chapter-list/$i/title")
+            val time = mpv.ifInitialized()?.getPropertyInt("chapter-list/$i/time") ?: return
             chapters.add(
                 IndexedSegment(
                     name = title ?: "",
@@ -579,10 +583,12 @@ class PlayerViewModel @JvmOverloads constructor(
         }
         // FOX <--
         val name = if (isContentUri) uri.getFileName(activity) else null
-        if (name == null) {
-            mpv.command(arrayOf("audio-add", path, "cached"))
-        } else {
-            mpv.command(arrayOf("audio-add", path, "cached", name))
+        mpv.whenInitialized {
+            if (name == null) {
+                command(arrayOf("audio-add", path, "cached"))
+            } else {
+                command(arrayOf("audio-add", path, "cached", name))
+            }
         }
     }
 
@@ -611,6 +617,7 @@ class PlayerViewModel @JvmOverloads constructor(
         // FOX <--
         val name = if (isContentUri) uri.getFileName(activity) else null
         // FOX --> sub-add returns null when mpv cannot open the file, show the failure
+        if (mpv.ifInitialized() == null) return
         val added = if (name == null) {
             mpv.commandNode("sub-add", path, "cached")
         } else {
@@ -834,12 +841,16 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     fun seekBy(offset: Int, precise: Boolean = false) {
-        mpv.command(arrayOf("seek", offset.toString(), if (precise) "relative+exact" else "relative"))
+        mpv.whenInitialized {
+            command(arrayOf("seek", offset.toString(), if (precise) "relative+exact" else "relative"))
+        }
     }
 
     fun seekTo(position: Int, precise: Boolean = true) {
         if (position !in 0..(activity.player.duration ?: 0)) return
-        mpv.command(arrayOf("seek", position.toString(), if (precise) "absolute" else "absolute+keyframes"))
+        mpv.whenInitialized {
+            command(arrayOf("seek", position.toString(), if (precise) "absolute" else "absolute+keyframes"))
+        }
     }
 
     fun changeBrightnessTo(
@@ -907,7 +918,7 @@ class PlayerViewModel @JvmOverloads constructor(
         val dm = DisplayMetrics()
         activity.windowManager.defaultDisplay.getRealMetrics(dm)
         mpv.setPropertyDouble("panscan", aspect.panscanValue())
-        mpv.setPropertyDouble("video-aspect-override", aspect.aspectOverrideValue(dm.widthPixels, dm.heightPixels))
+        mpv.setAspectOverride(aspect.aspectOverrideValue(dm.widthPixels, dm.heightPixels))
         playerPreferences.aspectState().set(aspect)
         playerUpdate.update { PlayerUpdates.AspectRatio }
     }
@@ -1412,14 +1423,16 @@ class PlayerViewModel @JvmOverloads constructor(
                 _hasNextEpisode.update { _ -> getCurrentEpisodeIndex() != currentPlaylist.value.size - 1 }
 
                 // Write to mpv table
-                mpv.setPropertyString("user-data/current-anime/anime-title", anime.title)
-                mpv.setPropertyInt("user-data/current-anime/intro-length", getAnimeSkipIntroLength())
-                mpv.setPropertyString(
-                    "user-data/current-anime/category",
-                    getAnimeCategories.await(anime.id).joinToString {
-                        it.name
-                    },
-                )
+                mpv.whenInitialized {
+                    setPropertyString("user-data/current-anime/anime-title", anime.title)
+                    setPropertyInt("user-data/current-anime/intro-length", getAnimeSkipIntroLength())
+                    setPropertyString(
+                        "user-data/current-anime/category",
+                        getAnimeCategories.await(anime.id).joinToString {
+                            it.name
+                        },
+                    )
+                }
 
                 val currentEp = currentEpisode.value
                     ?: throw ExceptionWithStringResource("No episode loaded", AYMR.strings.no_episode_loaded)
@@ -1460,7 +1473,9 @@ class PlayerViewModel @JvmOverloads constructor(
     private fun updateEpisode(episode: Episode) {
         mediaTitle.update { _ -> episode.name }
         _isEpisodeOnline.update { _ -> isEpisodeOnline() == true }
-        mpv.setPropertyDouble("user-data/current-anime/episode-number", episode.episode_number.toDouble())
+        mpv.whenInitialized {
+            setPropertyDouble("user-data/current-anime/episode-number", episode.episode_number.toDouble())
+        }
     }
 
     private fun initEpisodeList(anime: Anime): List<Episode> {

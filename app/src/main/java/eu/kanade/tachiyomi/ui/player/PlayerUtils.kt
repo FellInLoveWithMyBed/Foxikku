@@ -56,3 +56,26 @@ internal fun Uri.getFileName(context: Context): String? {
 }
 
 internal fun MPV.command(cmd: Array<String>) = command(*cmd)
+
+/** The mpv instance when it is ready, else null, so no call reaches a closed instance. */
+internal fun MPV.ifInitialized(): MPV? = takeIf { it.isInitialized }
+
+internal inline fun MPV.whenInitialized(block: MPV.() -> Unit) {
+    if (isInitialized) block()
+}
+
+/**
+ * Applies the resize mode aspect to mpv.
+ *
+ * `null` uses the container aspect the new way: `video-aspect-override=no` with
+ * `video-aspect-method=container`. mpv 0.42 has no `video-aspect-mode` option; the
+ * deprecation text names it by mistake. A ratio keeps `video-aspect-override=<ratio>`.
+ */
+internal fun MPV.setAspectOverride(override: Double?) {
+    if (override == null) {
+        setPropertyString("video-aspect-override", "no")
+        setPropertyString("video-aspect-method", "container")
+    } else {
+        setPropertyDouble("video-aspect-override", override)
+    }
+}

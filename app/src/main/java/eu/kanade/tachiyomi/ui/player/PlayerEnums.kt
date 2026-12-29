@@ -95,9 +95,9 @@ enum class VideoAspect(val titleRes: StringResource) {
 /** mpv `panscan` value for this resize mode. */
 fun VideoAspect.panscanValue(): Double = if (this == VideoAspect.Crop) 1.0 else 0.0
 
-/** mpv `video-aspect-override` value for this resize mode. */
-fun VideoAspect.aspectOverrideValue(widthPixels: Int, heightPixels: Int): Double =
-    if (this == VideoAspect.Stretch) widthPixels / heightPixels.toDouble() else -1.0
+/** mpv `video-aspect-override` value for this resize mode, or null to use the container aspect. */
+fun VideoAspect.aspectOverrideValue(widthPixels: Int, heightPixels: Int): Double? =
+    if (this == VideoAspect.Stretch) widthPixels / heightPixels.toDouble() else null
 
 /**
  * Action performed by a button, like double tap or media controls

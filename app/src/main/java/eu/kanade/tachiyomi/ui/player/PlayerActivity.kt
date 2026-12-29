@@ -459,7 +459,7 @@ class PlayerActivity : BaseActivity() {
         player.isExiting = true
         if (isFinishing) {
             viewModel.deletePendingEpisodes()
-            mpv.command(arrayOf("stop"))
+            mpv.whenInitialized { command(arrayOf("stop")) }
         } else {
             viewModel.pause()
         }
@@ -551,7 +551,7 @@ class PlayerActivity : BaseActivity() {
 
     private fun executeMPVCommand(commands: Array<String>) {
         if (!player.isExiting) {
-            mpv.command(commands)
+            mpv.whenInitialized { command(commands) }
         }
     }
 
@@ -603,7 +603,7 @@ class PlayerActivity : BaseActivity() {
                 ?.createDirectory(MPV_DIR)
                 ?.createDirectory(MpvConfig.MPV_SCRIPTS_DIR)
                 ?.createFile("custombuttons.lua")
-            file?.let { mpv.command("load-script", it.filePath!!) }
+            file?.let { mpv.whenInitialized { command("load-script", it.filePath!!) } }
         }
     }
 
@@ -1157,6 +1157,7 @@ class PlayerActivity : BaseActivity() {
     fun setVideo(video: Video?, position: Long? = null) {
         if (player.isExiting) return
         if (video == null) return
+        if (mpv.ifInitialized() == null) return
         httpServer?.stop()
         httpServer = null
 
@@ -1175,7 +1176,7 @@ class PlayerActivity : BaseActivity() {
             }
         } else {
             player.timePos?.let {
-                mpv.command(arrayOf("set", "start", "${player.timePos}"))
+                mpv.whenInitialized { command(arrayOf("set", "start", "${player.timePos}")) }
             }
         }
 
@@ -1201,6 +1202,7 @@ class PlayerActivity : BaseActivity() {
         } else {
             // FOX <--
             launchIO {
+                if (mpv.ifInitialized() == null) return@launchIO
                 val httpSource = viewModel.currentSource.value as? AnimeHttpSource
                 var videoUrl: String = video.videoUrl
                 if (video.usesHttpServer() && httpSource != null) {
@@ -1221,13 +1223,15 @@ class PlayerActivity : BaseActivity() {
                     viewModel.updateVideo(newVideo)
                 }
 
-                mpv.command(
-                    "loadfile",
-                    parseVideoUrl(videoUrl) ?: videoUrl,
-                    "replace",
-                    "0",
-                    videoOptions,
-                )
+                mpv.whenInitialized {
+                    command(
+                        "loadfile",
+                        parseVideoUrl(videoUrl) ?: videoUrl,
+                        "replace",
+                        "0",
+                        videoOptions,
+                    )
+                }
             }
         }
     }
@@ -1258,15 +1262,17 @@ class PlayerActivity : BaseActivity() {
             val torrent = torrentServerApi.uploadTorrent(videoInputStream!!, title, false)
             val torrentUrl = torrentServerUtils.getTorrentPlayLink(torrent, 0)
 
-            mpv.command(
-                arrayOf(
-                    "loadfile",
-                    torrentUrl,
-                    "replace",
-                    "0",
-                    videoOptions,
-                ),
-            )
+            mpv.whenInitialized {
+                command(
+                    arrayOf(
+                        "loadfile",
+                        torrentUrl,
+                        "replace",
+                        "0",
+                        videoOptions,
+                    ),
+                )
+            }
             return
         }
 
@@ -1284,15 +1290,17 @@ class PlayerActivity : BaseActivity() {
         val currentTorrent = torrentServerApi.addTorrent(videoUrl, title, "", "", false)
         val videoTorrentUrl = torrentServerUtils.getTorrentPlayLink(currentTorrent, index)
 
-        mpv.command(
-            arrayOf(
-                "loadfile",
-                videoTorrentUrl,
-                "replace",
-                "0",
-                videoOptions,
-            ),
-        )
+        mpv.whenInitialized {
+            command(
+                arrayOf(
+                    "loadfile",
+                    videoTorrentUrl,
+                    "replace",
+                    "0",
+                    videoOptions,
+                ),
+            )
+        }
     }
 
     fun parseVideoUrl(videoUrl: String?): String? {
@@ -1302,6 +1310,7 @@ class PlayerActivity : BaseActivity() {
 
     fun setHttpOptions(video: Video) {
         if (viewModel.isEpisodeOnline() != true) return
+        if (mpv.ifInitialized() == null) return
         val source = viewModel.currentSource.value as? AnimeHttpSource ?: return
 
         val headers = (video.headers ?: source.headers)
@@ -1380,7 +1389,7 @@ class PlayerActivity : BaseActivity() {
     // at void eu.kanade.tachiyomi.ui.player.PlayerActivity.event(int) (PlayerActivity.kt:1566)
     // at void is.xyz.mpv.mpv.event(int) (mpv.java:86)
     private fun fileLoaded() {
-        if (player.isExiting) return
+        if (player.isExiting || mpv.ifInitialized() == null) return
         setMpvOptions()
         setMpvMediaTitle()
         setupPlayerOrientation()
@@ -1410,7 +1419,7 @@ class PlayerActivity : BaseActivity() {
     }
 
     private fun setMpvOptions() {
-        if (player.isExiting) return
+        if (player.isExiting || mpv.ifInitialized() == null) return
         val video = viewModel.currentVideo.value ?: return
 
         // Only check for `MPV_ARGS_TAG` on downloaded videos
@@ -1486,7 +1495,7 @@ class PlayerActivity : BaseActivity() {
     }
 
     private fun setMpvMediaTitle() {
-        if (player.isExiting) return
+        if (player.isExiting || mpv.ifInitialized() == null) return
         val anime = viewModel.currentAnime.value ?: return
         val episode = viewModel.currentEpisode.value ?: return
 
