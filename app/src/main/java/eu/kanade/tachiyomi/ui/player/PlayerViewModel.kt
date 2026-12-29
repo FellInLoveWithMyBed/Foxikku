@@ -610,11 +610,16 @@ class PlayerViewModel @JvmOverloads constructor(
         }
         // FOX <--
         val name = if (isContentUri) uri.getFileName(activity) else null
-        if (name == null) {
-            mpv.command(arrayOf("sub-add", path, "cached"))
+        // FOX --> sub-add returns null when mpv cannot open the file, show the failure
+        val added = if (name == null) {
+            mpv.commandNode("sub-add", path, "cached")
         } else {
-            mpv.command(arrayOf("sub-add", path, "cached", name))
+            mpv.commandNode("sub-add", path, "cached", name)
         }
+        if (added == null) {
+            activity.runOnUiThread { activity.toast(FXMR.strings.player_subtitle_open_failed) }
+        }
+        // FOX <--
     }
 
     fun selectSub(id: Int) {
