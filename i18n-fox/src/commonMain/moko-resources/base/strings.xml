@@ -218,6 +218,7 @@
     <string name="pref_show_updating_progress_banner">Show updating progress banner</string>
     <!-- Link opening when no app can handle the link. -->
     <string name="no_app_to_open_link">No app can open this link</string>
+    <string name="could_not_get_link">Could not get the link</string>
     <!-- Extension install and update failure messages (from Fixer, private extension installer). -->
     <string name="extension_install_failed">Could not install the extension</string>
     <string name="extension_update_downgrade">Update rejected: the new version is older than the installed version</string>

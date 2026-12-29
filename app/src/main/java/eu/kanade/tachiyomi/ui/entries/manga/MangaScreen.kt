@@ -70,6 +70,9 @@ import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.items.chapter.model.Chapter
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.action_share
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.could_not_get_link
+import tachiyomi.i18n.unknown_error
 import tachiyomi.presentation.core.screens.LoadingScreen
 
 class MangaScreen(
@@ -401,7 +404,9 @@ class MangaScreen(
                 )
             }
         } catch (e: Exception) {
-            context.toast(e.message)
+            // FOX --> an error with no text must still show a message
+            context.toast(e.message ?: context.stringResource(MR.strings.unknown_error))
+            // FOX <--
         }
     }
 
@@ -460,9 +465,13 @@ class MangaScreen(
      * Copy Manga URL to Clipboard
      */
     private fun copyMangaUrl(context: Context, manga_: Manga?, source_: MangaSource?) {
-        val manga = manga_ ?: return
-        val source = source_ as? HttpSource ?: return
-        val url = source.getMangaUrl(manga.toSManga())
+        // FOX --> use the safe URL helper, so a source that throws does not crash the screen
+        val url = getMangaUrl(manga_, source_)
+        if (url == null) {
+            context.toast(FXMR.strings.could_not_get_link)
+            return
+        }
         context.copyToClipboard(url, url)
+        // FOX <--
     }
 }
