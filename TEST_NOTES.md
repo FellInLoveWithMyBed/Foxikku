@@ -349,3 +349,24 @@ Clean paths checked, no change:
 Tests added: `app/src/test/java/eu/kanade/tachiyomi/ui/player/` — `controls/GestureMathTest` (4), `VideoAspectTest` (3), `utils/TrackSelectTest` (5). Run: `./gradlew :app:testDebugUnitTest --tests "eu.kanade.tachiyomi.ui.player.*"`.
 
 Left alone (other agents): `SecureActivityDelegate.kt` spotless violation; dirty files `NotificationReceiver`, `MainActivity`, `BasePreferences`, backup/download/library notifiers, `AnimeExtensionManager`, `OnboardingScreen`, `UnlockActivity`, new `NotificationLogic.kt`/`AppLockLogic.kt` and their tests.
+
+## 30. Notifications (Fixer, 29 Dec 2026)
+
+- Commit `d99e5bb5d`. `:app:testDebugUnitTest` GREEN, 206 tests, 0 failures (`Fixer Home/fix29dec-2.log`). Whole-repo `spotlessCheck` GREEN (`Fixer Home/spotless-29dec-fix2.log`). No new strings needed.
+- Dismiss and actions: one notification dismiss used to call `cancelAll()` and clear every app notification; it now cancels only that id. The mark-as-read/seen, download and open-entry extras rejected negative `manga.id.hashCode()`/`anime.id.hashCode()` values (`> -1`); the sentinel is now `-1` only. Dismissing a grouped entry now cancels the entry itself and its summary only when no other entry remains (before, the summary was cancelled but the entry stayed when two were active).
+- New chapter/episode: the anime Download action passed the manga summary id (`ID_NEW_CHAPTERS`) as its group; it now passes `ID_NEW_EPISODES`. Old per-manga/per-anime entry notifications from a previous update are cancelled when they are not in the new update list, so group and summary counts match.
+- Progress and duplicate posts: backup and restore foreground builders no longer call `show()` while WorkManager is also posting the `ForegroundInfo`; app update start no longer posts twice; backup/restore/sync builders clear old content intents and actions, and the sync progress cancel action now stops `SyncDataJob` (before it called the restore cancel). `SyncDataJob` cancels its progress notification in `finally`. App update `promptInstall`/`onDownloadError` cancel the progress id, and the error is no longer ongoing with an old install intent. Backup/library progress fractions handle a zero total and clamp to 0..1.
+- Downloads and images: download error notifications are built fresh (no stale warning timeout, style or auto-cancel state) and are swipeable; `SaveImageNotifier` errors use a fresh builder, completion clears old text, and a callback after `onClear` is ignored.
+- Extensions: manga and anime update prompts use different notification ids (`ID_UPDATES_TO_EXTS` and new `ID_UPDATES_TO_ANIME_EXTS`), and AnimeExtensionManager dismisses only the anime one.
+- Permission: onboarding already asked Android 13+ users and `notify()` already returns quietly when refused, so jobs continue. Upgraded users with onboarding complete now get one request after launch; finishing onboarding marks it handled so a refusal is not asked again.
+- Tests: `NotificationLogicTest` (9) covers id validity, group summary cancel, stale group ids, progress clamp, separate extension ids and permission timing.
+
+## 31. App lock (Fixer, 29 Dec 2026)
+
+- Commit `4c24d3be3`. Same test log: 206 green.
+- Recent-apps snapshot: `SecureActivityDelegate` now keeps `FLAG_SECURE` while app lock is on, sets it before opening `UnlockActivity`, and `UnlockActivity` sets it on its own window. Before, only the separate Secure screen setting set it, so a locked app could show the library in recents.
+- Cancel/fail fallback: `UnlockActivity` used to call `finishAffinity()` on any biometric error. It now opens the system device-credential screen (PIN, pattern or password) and unlocks on success; cancelling the PIN closes the task.
+- Timing: lock timeout and save-close rules are pure helpers; cold start, locked background, never/always/delayed timeout, authenticating skip each tested. Player, reader and web view already register the delegate and lock on resume; configuration changes recreate the activity with the same `requireUnlock` state.
+- Tests: `AppLockLogicTest` (8) covers cold start, locked close, never/always/delayed timeout, save-close rules and secure screen policy.
+
+Phone checks needed: post new chapter/episode, download and image notifications and use Mark as read/seen, Download, open entry and close; check group counts after two updates; start backup/restore/sync and check one progress notice, cancel it, and no stuck 100%; complete and fail an app update; update manga and anime extensions together; on Android 13+ upgrade and refuse permission; enable app lock with Secure screen off, open recents while locked, cancel biometric and use PIN, test timeout, rotate, and lock over reader and player.
