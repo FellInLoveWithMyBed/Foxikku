@@ -91,16 +91,20 @@ data object BrowseTab : Tab {
 
         val state = rememberPagerState { tabs.size }
 
+        // FOX --> TabbedScreen maps odd pages to manga and even pages to anime. With the Feed tab
+        // first, the anime pages (sources, extensions, migration) are odd and the manga pages
+        // are even, so the two extension search models must be passed in the swapped slots.
         TabbedScreen(
             titleRes = MR.strings.browse,
             tabs = tabs,
             state = state,
-            mangaSearchQuery = mangaExtensionsState.searchQuery,
-            onChangeMangaSearchQuery = mangaExtensionsScreenModel::search,
-            animeSearchQuery = animeExtensionsState.searchQuery,
-            onChangeAnimeSearchQuery = animeExtensionsScreenModel::search,
+            mangaSearchQuery = animeExtensionsState.searchQuery,
+            onChangeMangaSearchQuery = animeExtensionsScreenModel::search,
+            animeSearchQuery = mangaExtensionsState.searchQuery,
+            onChangeAnimeSearchQuery = mangaExtensionsScreenModel::search,
             scrollable = true,
         )
+        // FOX <--
         LaunchedEffect(Unit) {
             switchToTabNumberChannel.receiveAsFlow()
                 .collectLatest { state.scrollToPage(it) }

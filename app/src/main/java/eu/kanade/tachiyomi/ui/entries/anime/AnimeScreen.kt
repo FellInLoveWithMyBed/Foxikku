@@ -76,6 +76,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.i18n.action_share
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.i18n.aniyomi.display_mode_episode
+import tachiyomi.i18n.unknown_error
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.LoadingScreen
 
@@ -477,7 +478,9 @@ class AnimeScreen(
                 )
             }
         } catch (e: Exception) {
-            context.toast(e.message)
+            // FOX --> an error with no text must still show a message
+            context.toast(e.message ?: context.stringResource(MR.strings.unknown_error))
+            // FOX <--
         }
     }
 

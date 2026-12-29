@@ -33,6 +33,7 @@ import tachiyomi.i18n.action_open_in_web_view
 import tachiyomi.i18n.action_retry
 import tachiyomi.i18n.label_help
 import tachiyomi.i18n.local_source_help_guide
+import tachiyomi.i18n.no_results_found
 import tachiyomi.i18n.source_not_installed
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
@@ -125,6 +126,16 @@ fun BrowseSourceContent(
         )
         return
     }
+
+    // FOX --> a source with no entries shows the empty state, not a blank grid
+    if (mangaList.itemCount == 0 && mangaList.loadState.refresh is LoadState.NotLoading) {
+        EmptyScreen(
+            modifier = Modifier.padding(contentPadding),
+            stringRes = MR.strings.no_results_found,
+        )
+        return
+    }
+    // FOX <--
 
     when (displayMode) {
         // FOX --> panorama cover, ported from Komikku/Anikku
