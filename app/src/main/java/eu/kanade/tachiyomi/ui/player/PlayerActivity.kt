@@ -458,6 +458,12 @@ class PlayerActivity : BaseActivity() {
             }
         }
 
+        // FOX --> the remember volume switch had no reader, save the current volume
+        if (playerPreferences.rememberPlayerVolume().get()) {
+            playerPreferences.playerVolumeValue().set(viewModel.currentVolume.value.toFloat())
+        }
+        // FOX <--
+
         if (isInPictureInPictureMode && powerManager.isInteractive) {
             viewModel.deletePendingEpisodes()
         }
@@ -517,6 +523,14 @@ class PlayerActivity : BaseActivity() {
                 if (it != -1f) viewModel.changeBrightnessTo(it)
             }
         }
+
+        // FOX --> restore the remembered volume
+        if (playerPreferences.rememberPlayerVolume().get()) {
+            playerPreferences.playerVolumeValue().get().let {
+                if (it >= 0f) viewModel.changeVolumeTo(it.toInt())
+            }
+        }
+        // FOX <--
     }
 
     private fun executeMPVCommand(commands: Array<String>) {
