@@ -257,7 +257,7 @@ class MangaRestorer(
                     version = chapter.version,
                     isSyncing = 0,
                     // FOX -->
-                    memo = null,
+                    memo = chapter.memo,
                     // FOX <--
                 )
             }

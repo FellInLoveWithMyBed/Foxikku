@@ -36,6 +36,9 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.protobuf.ProtoBuf
 import org.junit.jupiter.api.Test
@@ -163,6 +166,31 @@ class BackupRestorerTest {
         coVerify(exactly = 1) {
             feedRestorer.restoreFeeds(match { it.single().savedSearch?.name == "Search" })
         }
+        file.delete()
+    }
+
+    @Test
+    fun `restore waits for categories before library entries`(): Unit = runBlocking {
+        val categoriesStarted = CompletableDeferred<Unit>()
+        val releaseCategories = CompletableDeferred<Unit>()
+        val restored = mutableListOf<String>()
+        coEvery { mangaCategoriesRestorer(any()) } coAnswers {
+            categoriesStarted.complete(Unit)
+            releaseCategories.await()
+        }
+        coEvery { mangaRestorer.restore(any(), any()) } answers { restored += "manga" }
+        coEvery { animeRestorer.restore(any(), any(), any()) } answers { restored += "anime" }
+        val file = backupFile(allPartsBackup())
+        val restorer = restorer()
+
+        val job = launch { restorer.restore(uri, RestoreOptions()) }
+        categoriesStarted.await()
+        delay(100)
+        restored shouldBe emptyList()
+
+        releaseCategories.complete(Unit)
+        job.join()
+        restored.toSet() shouldBe setOf("anime", "manga")
         file.delete()
     }
 

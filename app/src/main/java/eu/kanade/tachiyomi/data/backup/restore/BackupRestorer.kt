@@ -127,11 +127,13 @@ class BackupRestorer(
         }
 
         coroutineScope {
-            if (options.categories) {
+            val categoriesJob = if (options.categories) {
                 restoreCategories(
                     backupAnimeCategories = backup.backupAnimeCategories,
                     backupMangaCategories = backup.backupCategories,
                 )
+            } else {
+                null
             }
             if (options.appSettings) {
                 restoreAppPreferences(backup.backupPreferences, backup.backupCategories.takeIf { options.categories })
@@ -140,6 +142,8 @@ class BackupRestorer(
                 restoreSourcePreferences(backup.backupSourcePreferences)
             }
             if (options.libraryEntries) {
+                // Entries need the restored category rows to attach their categories.
+                categoriesJob?.join()
                 restoreAnime(backup.backupAnime, if (options.categories) backup.backupAnimeCategories else emptyList())
                 restoreManga(backup.backupManga, if (options.categories) backup.backupCategories else emptyList())
                 restoreSavedSearchesAndFeeds(backup.backupSavedSearches, backup.backupFeeds)

@@ -206,3 +206,26 @@ Found clean, no change:
 - Toolbars and menus: `BrowseMangaSourceToolbar` vs `BrowseAnimeSourceToolbar` identical actions; `EntryToolbar` overflow FOX actions (edit info, related mangas, recommendations) are manga-only because anime has its own relation rows.
 - Global search screens, toolbars and models symmetric: per-source Loading item resolves to Success or Error, error shows `GlobalSearchErrorResultItem` with the message, single-source shortcut leaves the loading screen on error or empty result; blank query leaves an empty result list (no spinner).
 - History and Updates: empty list shows `EmptyScreen`, null/true loading shows `LoadingScreen` only while loading; `InternalError` event shows the snackbar in all four tabs.
+
+## 21. Sync robustness: merge tie, errors and cancel (Fixer, 29 Dec 2026)
+
+- Defect fixed: the merge key was source + url + title + author. If one device edited the title or author, the two sides of the same entry no longer matched and the merge produced two entries. The key is now source + url. When both sides change the same entry to the same version, the newer `lastModifiedAt` wins; with the same version and time the local entry wins. `SyncServiceMergeTest` +2.
+- Found clean: WebDAV 401 on download or upload shows one error and stops; the ETag stays unchanged on a rejected upload; an unreachable server shows one error; the next sync uses a new WebDAV password in every request (the service is built per sync, Basic auth only, no token refresh). A cancelled WebDAV or SyncYomi sync now rethrows `CancellationException` before the generic handler and shows no error. `SyncServicesTest` +5.
+- Log: `Fixer Home/tests-29dec-4.log`; `:app:testDebugUnitTest` BUILD SUCCESSFUL, 145 app tests passed, 0 failed. No push.
+- Not covered: real Nextcloud/WebDAV server; phone checks for cancel and 401.
+
+## 22. Download engine: final file, retry and delete (Fixer, 29 Dec 2026)
+
+- Defect fixed: a failed final move still marked a chapter or episode downloaded. `MangaDownloader` ignored `tmpDir.renameTo(chapterDirname)` and the CBZ `zip.renameTo`; `AnimeDownloader` ignored `tmpDir.renameTo(episodeDirname)` in both finalize paths and the ffmpeg `.tmp` to `.mkv` rename; image downloads also ignored their rename. Every move is checked now. On failure the temp folder stays for retry and the download is `ERROR`, and no cache entry is added.
+- Defect fixed: the anime completeness check compared `extension == ".tmp"`, but `UniFile.extension` has no dot. A leftover `.tmp` file counted as a finished video. It now checks `substringAfterLast('.') != "tmp"`.
+- Defect fixed: deleting one chapter or episode left its `_tmp` partly downloaded folder on disk. `findChapterDirs` and `findEpisodeDirs` now include the temp folder names.
+- New helper `DownloadFiles.kt`; tests in `DownloadFilesTest` (7).
+- Not covered: real device storage, external downloader app hand-off, phone download/cancel/delete checks.
+
+## 23. Backup and restore completeness (Fixer, 29 Dec 2026)
+
+- Tables checked: mangas, chapters, manga_sync, history, mangas_categories, excluded_scanlators, custom_manga_info; animes, episodes, anime_sync, animehistory, animes_categories; manga and anime categories; saved_search, feed_saved_search; extension_repos; extension_store; custom_buttons. Every one is written and restored. `sources` and `animesources` are derived metadata; `anime_relations` is a cache and is neither written nor restored.
+- Defect fixed: chapter `memo` was in the database but not in the backup (`backupChapterMapper` ignored the column and `BackupChapter` had no field), and restore of an existing chapter cleared it (`memo = null`). The backup now carries the chapter memo (proto 13, like the episode memo) and restores it for new and existing chapters. `ChapterMemoBackupTest` +2.
+- Defect fixed: categories were restored in parallel with library entries, so an entry could look up categories before they existed and lose its categories. `BackupRestorer` now waits for the categories job before restoring entries. `BackupRestorerTest` +1.
+- Saved search and feed restore (feed parent row) was fixed in section 19.
+- Not covered: phone restore with categories and chapter memos.

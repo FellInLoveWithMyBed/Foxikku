@@ -1,7 +1,10 @@
 package eu.kanade.tachiyomi.data.backup.models
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.protobuf.ProtoNumber
+import mihon.core.common.extensions.JsonObjectEmptyBytes
+import tachiyomi.data.MemoColumnAdapter
 import tachiyomi.domain.items.chapter.model.Chapter
 
 @Serializable
@@ -22,6 +25,9 @@ data class BackupChapter(
     @ProtoNumber(10) var sourceOrder: Long = 0,
     @ProtoNumber(11) var lastModifiedAt: Long = 0,
     @ProtoNumber(12) var version: Long = 0,
+    // FOX --> chapters.memo
+    @ProtoNumber(13) var memo: ByteArray = JsonObjectEmptyBytes,
+    // FOX <--
 ) {
     fun toChapterImpl(): Chapter {
         return Chapter.create().copy(
@@ -37,6 +43,9 @@ data class BackupChapter(
             sourceOrder = this@BackupChapter.sourceOrder,
             lastModifiedAt = this@BackupChapter.lastModifiedAt,
             version = this@BackupChapter.version,
+            // FOX --> chapters.memo
+            memo = MemoColumnAdapter.decode(this@BackupChapter.memo),
+            // FOX <--
         )
     }
 }
@@ -58,7 +67,7 @@ val backupChapterMapper = {
         version: Long,
         _: Long,
         // FOX --> chapters.memo
-        _: kotlinx.serialization.json.JsonObject,
+        memo: JsonObject,
     ->
     BackupChapter(
         url = url,
@@ -73,5 +82,9 @@ val backupChapterMapper = {
         sourceOrder = source_order,
         lastModifiedAt = lastModifiedAt,
         version = version,
+        // FOX --> chapters.memo
+        memo = MemoColumnAdapter.encode(memo),
+        // FOX <--
     )
+    // FOX <--
 }
