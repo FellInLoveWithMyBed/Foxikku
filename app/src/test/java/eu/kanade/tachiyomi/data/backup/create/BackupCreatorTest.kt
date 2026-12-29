@@ -159,6 +159,27 @@ class BackupCreatorTest {
     }
 
     @Test
+    fun `backup with an empty library still writes a valid file`(@TempDir tempDir: File): Unit = runBlocking {
+        val fixture = fixture(tempDir)
+        coEvery { fixture.getMangaFavorites.await() } returns emptyList()
+        coEvery { fixture.getAnimeFavorites.await() } returns emptyList()
+        coEvery { fixture.mangaRepository.getReadMangaNotInLibrary() } returns emptyList()
+        coEvery { fixture.animeRepository.getWatchedAnimeNotInLibrary() } returns emptyList()
+        coEvery { fixture.mangaCategoriesBackupCreator() } returns emptyList()
+        coEvery { fixture.animeCategoriesBackupCreator() } returns emptyList()
+
+        fixture.creator.backup(fixture.uri, BackupOptions())
+
+        val backup = BackupDecoder(fixture.context, ProtoBuf.Default).decode(fixture.fileUri)
+        backup.backupManga shouldBe emptyList()
+        backup.backupAnime shouldBe emptyList()
+        backup.backupCategories shouldBe emptyList()
+        backup.backupAnimeCategories shouldBe emptyList()
+        backup.backupPreferences shouldBe listOf(BackupPreference("theme", StringPreferenceValue("dark")))
+        verify(exactly = 1) { fixture.validator.validate(fixture.fileUri) }
+    }
+
+    @Test
     fun `backup deletes the file and rethrows when writing fails`(@TempDir tempDir: File): Unit = runBlocking {
         val fixture = fixture(tempDir)
         every { fixture.uniFile.openOutputStream() } throws IOException("disk full")
