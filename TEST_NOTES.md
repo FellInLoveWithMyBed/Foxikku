@@ -443,3 +443,26 @@ Phone checks for Courier:
 - Migration, already correct: category copy, tracker copy, custom cover copy, old download removal, and target favorite update were present in the shared use cases. The mass list search/pick flow builds the target manga and only migrates on Success.
 - Tests added: `GlobalSearchLogicTest` (7 tests): progress/total counts, only-show-results filter, source timeout isolation, saved source filter, manga filter copy with bad value clamp and detached snapshot, anime filter copy, migration dialog flag mapping.
 - Phone checks needed: global search with one dead/slow source and Retry; anime search restart while running; source filter survives leaving and reopening global search; browse filter change reload and Reset; source with throwing `getFilterList`; migrate success and failure with old downloads; cancel migration during loading.
+
+## 34. Updates, More settings and data actions (Quill, 29 Dec 2026)
+
+Fixed (commits `59928e396`, `cd1d5aa0b`, `662858a3e`):
+- Links with no handler: About, More, Data/Advanced settings and license page links now catch the missing-app error and show the new string "No app can open this link" instead of crashing. `LinkIcon` catches it too.
+- Clear cookies: the action now reports a failure with the cache error toast instead of crashing.
+- Free space figure (`StorageInfo`): it now recomputes after the chapter cache is cleared, without a restart.
+- Clear database (manga and anime): the delete is wrapped, so a failure shows an error toast and keeps the selection. Success shows the done toast. The anime screen's invert action showed the "Select all" label; it now shows "Invert selection".
+- Settings search: the "No results found" message now sits below the search bar. The match and breadcrumb helpers moved to `SettingsSearchLogic.kt` with `SettingsSearchLogicTest` (5 tests).
+
+Already correct (no change):
+- Settings search reads the translated title and subtitle, ignores case, links each result to its screen with breadcrumbs, and shows "No results found" when nothing matches. The search covers every settings screen on the Settings page, including the player settings group.
+- About: version line (tap copies debug info), update check, licenses screen, website, Discord and GitHub links.
+- Data and storage: clear chapter cache reports deleted file count or a failure and updates the cache size. Clear history is in History (confirm dialog and "History cleared" or error snackbar). Clear database asks first, removes only non-library entries for the picked sources, and the list refreshes.
+- Updates screen: pull-to-refresh starts the library update and shows "updating" or "already running". The refresh interval is the Library update interval setting. Groups expand and collapse; a long press selects, the bottom bar marks read or unread, bookmarks, downloads, deletes (with confirm). A single row has the delete action. The list comes from a database view with `favorite = 1`, so a removed library entry drops out and a renamed entry shows the new title without a restart.
+
+Missing (not built): the Updates screen has no filters. There is no "unread only", "downloaded only" or per-category filter and no saved update filter preference in Foxikku or upstream Mihon. The screen always shows the last 3 months of updates for the library. This is a new feature, not a defect. It is noted in `FEATURE_GAP.md`.
+
+Phone checks for Courier:
+1. Settings search: type a translated setting name, tap the result, check the right screen opens. Type "zzzz" and check "No results found" shows below the search bar.
+2. About: tap each link with a browser installed. Disable or remove all browsers and tap a link again: check the toast shows and the app does not crash.
+3. Data and storage: note the free space, clear the chapter cache, check the free space figure updates and the cache size resets. Clear cookies and check the toast. Open Clear database, pick a source, delete, confirm: check the done toast and the list shrinks. In the anime screen check the invert action label.
+4. Updates: pull to refresh, expand and collapse a group, select a row and mark read, delete a downloaded chapter from a row. Rename a library entry and remove another: check the Updates list follows.
