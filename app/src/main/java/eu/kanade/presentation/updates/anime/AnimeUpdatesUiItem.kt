@@ -27,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -42,7 +43,7 @@ import eu.kanade.presentation.components.relativeDateText
 import eu.kanade.presentation.entries.anime.components.EpisodeDownloadAction
 import eu.kanade.presentation.entries.anime.components.EpisodeDownloadIndicator
 import eu.kanade.presentation.entries.components.DotSeparatorText
-import eu.kanade.presentation.entries.components.ItemCover
+import eu.kanade.presentation.entries.components.PanoramaAwareCover
 import eu.kanade.presentation.updates.UpdateSelectionOptions
 import eu.kanade.presentation.updates.UpdatesUiModel
 import eu.kanade.presentation.util.animateItemFastScroll
@@ -93,6 +94,9 @@ internal fun LazyListScope.animeUpdatesUiItems(
     expandedState: Set<String>,
     collapseToggle: (key: String) -> Unit,
     // FOX <--
+    // FOX --> panorama cover, ported from Komikku/Anikku
+    usePanoramaCover: Boolean = false,
+    // FOX <--
     onUpdateSelected: (AnimeUpdatesItem, UpdateSelectionOptions) -> Unit,
     onClickCover: (AnimeUpdatesItem) -> Unit,
     onClickUpdate: (AnimeUpdatesItem, altPlayer: Boolean) -> Unit,
@@ -135,6 +139,9 @@ internal fun LazyListScope.animeUpdatesUiItems(
                     isExpandable = item.isExpandable,
                     expanded = expanded,
                     collapseToggle = { collapseToggle(updatesItem.groupKey()) },
+                    // FOX <--
+                    // FOX --> panorama cover, ported from Komikku/Anikku
+                    usePanoramaCover = usePanoramaCover,
                     // FOX <--
                     watchProgress = updatesItem.update.lastSecondSeen
                         .takeIf { !updatesItem.update.seen && it > 0L }
@@ -201,6 +208,9 @@ internal fun LazyListScope.animeUpdatesUiItems(
                     expanded = false,
                     collapseToggle = {},
                     // FOX <--
+                    // FOX --> panorama cover, ported from Komikku/Anikku
+                    usePanoramaCover = usePanoramaCover,
+                    // FOX <--
                     watchProgress = updatesItem.update.lastSecondSeen
                         .takeIf { !updatesItem.update.seen && it > 0L }
                         ?.let {
@@ -265,6 +275,9 @@ private fun AnimeUpdatesUiItem(
     expanded: Boolean,
     collapseToggle: () -> Unit,
     // FOX <--
+    // FOX --> panorama cover, ported from Komikku/Anikku
+    usePanoramaCover: Boolean = false,
+    // FOX <--
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onClickCover: (() -> Unit)?,
@@ -276,6 +289,9 @@ private fun AnimeUpdatesUiItem(
 ) {
     val haptic = LocalHapticFeedback.current
     val textAlpha = if (update.seen) DISABLED_ALPHA else 1f
+    // FOX --> panorama cover, ported from Komikku/Anikku
+    val coverRatio = remember { mutableFloatStateOf(1f) }
+    // FOX <--
 
     Row(
         modifier = modifier
@@ -291,13 +307,17 @@ private fun AnimeUpdatesUiItem(
             .padding(horizontal = MaterialTheme.padding.medium),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ItemCover.Square(
+        // FOX --> panorama cover, ported from Komikku/Anikku
+        PanoramaAwareCover(
             modifier = Modifier
                 .padding(vertical = 6.dp)
                 .fillMaxHeight(),
             data = update.coverData,
+            usePanoramaCover = usePanoramaCover,
+            coverRatio = coverRatio,
             onClick = onClickCover,
         )
+        // FOX <--
         Column(
             modifier = Modifier
                 .padding(horizontal = MaterialTheme.padding.medium)

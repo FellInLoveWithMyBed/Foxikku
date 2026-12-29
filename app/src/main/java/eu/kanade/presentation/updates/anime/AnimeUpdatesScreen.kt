@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.util.fastAll
 import androidx.compose.ui.util.fastAny
+import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.entries.anime.components.EpisodeDownloadAction
 import eu.kanade.presentation.entries.components.EntryBottomActionMenu
 import eu.kanade.presentation.updates.UpdateSelectionOptions
@@ -30,6 +31,7 @@ import tachiyomi.presentation.core.components.material.PullRefresh
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.screens.LoadingScreen
+import tachiyomi.presentation.core.util.collectAsState
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import kotlin.time.Duration.Companion.seconds
@@ -55,6 +57,10 @@ fun AnimeUpdateScreen(
     // FOX <--
 ) {
     BackHandler(enabled = state.selectionMode, onBack = { onSelectAll(false) })
+
+    // FOX --> panorama cover, ported from Komikku/Anikku
+    val usePanoramaCover by remember { Injekt.get<UiPreferences>().usePanoramaCoverAlways() }.collectAsState()
+    // FOX <--
 
     Scaffold(
         bottomBar = {
@@ -108,6 +114,9 @@ fun AnimeUpdateScreen(
                             // FOX --> grouped updates, ported from Komikku
                             expandedState = state.expandedState,
                             collapseToggle = collapseToggle,
+                            // FOX <--
+                            // FOX --> panorama cover, ported from Komikku/Anikku
+                            usePanoramaCover = usePanoramaCover,
                             // FOX <--
                             onUpdateSelected = onUpdateSelected,
                             onClickCover = onClickCover,
