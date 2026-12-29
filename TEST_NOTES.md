@@ -416,3 +416,30 @@ Phone checks for Courier:
 2. Open recommendations for an entry and check the MangaUpdates group row shows "No results found", same as the group screen.
 3. Feed with the source in "network error" mode: the feed row shows the error message and Retry. Retry should reload the row. With an empty list it still shows "No results found".
 4. On the release build, use the "no results" source mode once more to confirm the source can throw the exception.
+
+## 32. Global search, browse filters and migration (Fixer, 29 Dec 2026)
+
+- Commits `4e10fb575` (search), `29809fbe4` (browse), `28eba3c5f` (migration).
+- Test logs: `Fixer Home/search-browse-migrate-test4.log` full `:app:testDebugUnitTest` GREEN, 232 tests, 0 failures, 0 errors. `Fixer Home/search-browse-migrate-test5.log` focused `GlobalSearchLogicTest` GREEN, 7 tests (the timeout test was added after the full run, so the suite now has 233 tests). No phone run; no push. No new i18n string.
+- Global search, fixed:
+  - The pinned/all source filter was only in screen state. It is now saved per manga and anime (`global_manga_search_pinned_only`, `global_anime_search_pinned_only`). The language filter was already saved by the source filter screen (`source_languages`).
+  - Anime search now cancels the previous search job like manga search. Both models cancel the search job and close their executor on dispose.
+  - Each source call has a 30 s limit (`runSourceSearchWithTimeout`), so one hanging source becomes its own error group instead of keeping progress unfinished.
+  - Each error group now has a Retry button (`retrySource`) that reruns only that source. Other source groups stay as they are.
+  - Migrate search screens no longer use `getManga.await(id)!!` / `getAnime.await(id)!!`; a missing entry does not crash.
+- Global search, already correct: per-source failure was already caught per source; a result group shows loading, results or error alone; `progress` counts finished groups, `total` counts groups, and the bar shows only while `1 <= progress < total`; `onlyShowHasResults` was already saved. Tests cover progress, total, filtering, timeout and saved source filter.
+- Global search history: the app has no search-history store or history UI, so there is no clear action to fix. `SettingsAdvancedScreen.clearHistory()` clears WebView history only. No new string added.
+- Browse and source screens, fixed:
+  - A filter change could fail to reload the listing because the active listing and the filter sheet shared one `FilterList`, and changing a value in place looked equal to the old listing. `SourceFilterCopy` now copies filter values into fresh defaults when a search starts (manga and anime).
+  - Reset now clears both the filter sheet and the active Search listing filters.
+  - `source.getFilterList()` is guarded in the manga and anime browse models, so a source that throws does not crash the screen.
+  - The filter sheet no longer throws on an unknown tristate value or a null sort selection.
+- Browse empty state, already correct: an empty source page becomes `NoChaptersException`/`NoEpisodesException`, which reaches `LoadResult.Error`, and the screen shows `EmptyScreen` with Retry/WebView/Help. The spinner shows only while the first refresh is loading.
+- Migration, fixed:
+  - Both migration dialogs now call the shared use cases (`MigrateMangaUseCase`, `MigrateAnimeUseCase`). The old dialog read-state copy missed `read` and `lastPageRead` and could mark lower unread chapters read; it now uses the shared copy.
+  - Both use cases return `Boolean`. `null` target source, target source failure, or a write failure returns false. A missing entry in the migrate list does not crash.
+  - Network fetch and reads happen first. Writes run in one `NonCancellable` block: sync chapters/episodes, copy read state/bookmark/last page/categories/tracks/covers, add target to library, delete old downloads, then remove old entry last. Cancel before the commit changes nothing; cancel during the commit finishes the whole commit instead of leaving a partial state.
+  - A failed migration keeps the old entry and its downloads. The dialog stays open on failure, and `migrateNow` removes the list row only on success.
+- Migration, already correct: category copy, tracker copy, custom cover copy, old download removal, and target favorite update were present in the shared use cases. The mass list search/pick flow builds the target manga and only migrates on Success.
+- Tests added: `GlobalSearchLogicTest` (7 tests): progress/total counts, only-show-results filter, source timeout isolation, saved source filter, manga filter copy with bad value clamp and detached snapshot, anime filter copy, migration dialog flag mapping.
+- Phone checks needed: global search with one dead/slow source and Retry; anime search restart while running; source filter survives leaving and reopening global search; browse filter change reload and Reset; source with throwing `getFilterList`; migrate success and failure with old downloads; cancel migration during loading.
