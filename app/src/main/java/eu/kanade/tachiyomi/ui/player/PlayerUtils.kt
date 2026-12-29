@@ -21,6 +21,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
+import `is`.xyz.mpv.MPV
 import `is`.xyz.mpv.Utils
 import logcat.LogPriority
 import logcat.logcat
@@ -53,3 +54,5 @@ internal fun Uri.getFileName(context: Context): String? {
         cursor.getString(nameIndex)
     }
 }
+
+internal fun MPV.command(cmd: Array<String>) = command(*cmd)

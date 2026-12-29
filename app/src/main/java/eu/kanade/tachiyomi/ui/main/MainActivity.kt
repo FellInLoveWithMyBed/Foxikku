@@ -56,6 +56,7 @@ import androidx.core.util.Consumer
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator
 import androidx.interpolator.view.animation.LinearOutSlowInInterpolator
 import androidx.lifecycle.lifecycleScope
+import animiru.feature.mpvfiles.MpvConfig
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.Navigator
 import cafe.adriel.voyager.navigator.NavigatorDisposeBehavior
@@ -160,6 +161,10 @@ class MainActivity : BaseActivity() {
     private val syncPreferences: SyncPreferences by injectLazy()
     // FOX <--
 
+    // FOX --> mpv files are copied over on app resume (Anikku v0.2.1)
+    private val mpvConfig: MpvConfig by injectLazy()
+
+    // FOX <--
     private val animeDownloadCache: AnimeDownloadCache by injectLazy()
     private val downloadCache: MangaDownloadCache by injectLazy()
     private val chapterCache: ChapterCache by injectLazy()
@@ -178,6 +183,13 @@ class MainActivity : BaseActivity() {
 
     init {
         registerSecureActivity(this)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // FOX --> copy mpv files on app resume (Anikku v0.2.1)
+        mpvConfig.copyFiles()
+        // FOX <--
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

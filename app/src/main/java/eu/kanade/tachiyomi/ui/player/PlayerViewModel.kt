@@ -92,7 +92,8 @@ import eu.kanade.tachiyomi.util.lang.takeBytes
 import eu.kanade.tachiyomi.util.storage.DiskUtil
 import eu.kanade.tachiyomi.util.storage.cacheImageDir
 import eu.kanade.tachiyomi.util.system.toast
-import `is`.xyz.mpv.MPVLib
+import `is`.xyz.mpv.MPV
+import `is`.xyz.mpv.MPVNode
 import `is`.xyz.mpv.Utils
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Job
@@ -198,6 +199,15 @@ class PlayerViewModel @JvmOverloads constructor(
     uiPreferences: UiPreferences = Injekt.get(),
 ) : ViewModel() {
 
+    val cachePath: String = activity.cacheDir.path
+    val mpv = MPV(activity.applicationContext) {
+        it.setOptionString("config", "yes")
+        it.setOptionString("config-dir", activity.filesDir.resolve(PlayerActivity.MPV_DIR).toString())
+        it.setOptionString("gpu-shader-cache-dir", cachePath)
+        it.setOptionString("icc-cache-dir", cachePath)
+        it.setOptionString("keep-open", "yes")
+    }
+
     private val _currentPlaylist = MutableStateFlow<List<Episode>>(emptyList())
     val currentPlaylist = _currentPlaylist.asStateFlow()
 
@@ -229,7 +239,7 @@ class PlayerViewModel @JvmOverloads constructor(
     private val _isLoadingEpisode = MutableStateFlow(false)
     val isLoadingEpisode = _isLoadingEpisode.asStateFlow()
 
-    private val _currentDecoder = MutableStateFlow(getDecoderFromValue(MPVLib.getPropertyString("hwdec")))
+    private val _currentDecoder = MutableStateFlow(getDecoderFromValue(mpv.getPropertyString("hwdec")))
     val currentDecoder = _currentDecoder.asStateFlow()
 
     val mediaTitle = MutableStateFlow("")
@@ -320,8 +330,8 @@ class PlayerViewModel @JvmOverloads constructor(
         }.getOrElse { 0f },
     )
     val currentVolume = MutableStateFlow(activity.audioManager.getStreamVolume(AudioManager.STREAM_MUSIC))
-    val currentMPVVolume = MutableStateFlow(MPVLib.getPropertyInt("volume") ?: 0)
-    var volumeBoostCap: Int = MPVLib.getPropertyInt("volume-max") ?: 100
+    val currentMPVVolume = MutableStateFlow(mpv.getPropertyInt("volume") ?: 0)
+    var volumeBoostCap: Int = mpv.getPropertyInt("volume-max") ?: 100
 
     // Pair(startingPosition, seekAmount)
     val gestureSeekAmount = MutableStateFlow<Pair<Int, Int>?>(null)
@@ -343,8 +353,6 @@ class PlayerViewModel @JvmOverloads constructor(
     private var timerJob: Job? = null
     private val _remainingTime = MutableStateFlow(0)
     val remainingTime = _remainingTime.asStateFlow()
-
-    val cachePath: String = activity.cacheDir.path
 
     private val _customButtons = MutableStateFlow<CustomButtonFetchState>(CustomButtonFetchState.Loading)
     val customButtons = _customButtons.asStateFlow()
@@ -417,32 +425,32 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     fun updateDecoder(decoder: Decoder) {
-        MPVLib.setPropertyString("hwdec", decoder.value)
+        mpv.setPropertyString("hwdec", decoder.value)
     }
 
     val getTrackLanguage: (Int) -> String = {
         if (it != -1) {
-            MPVLib.getPropertyString("track-list/$it/lang") ?: ""
+            mpv.getPropertyString("track-list/$it/lang") ?: ""
         } else {
             activity.stringResource(MR.strings.off)
         }
     }
     val getTrackTitle: (Int) -> String = {
         if (it != -1) {
-            MPVLib.getPropertyString("track-list/$it/title") ?: ""
+            mpv.getPropertyString("track-list/$it/title") ?: ""
         } else {
             activity.stringResource(MR.strings.off)
         }
     }
     val getTrackMPVId: (Int) -> Int = {
         if (it != -1) {
-            MPVLib.getPropertyInt("track-list/$it/id")
+            mpv.getPropertyInt("track-list/$it/id") ?: -1
         } else {
             -1
         }
     }
     val getTrackType: (Int) -> String? = {
-        MPVLib.getPropertyString("track-list/$it/type")
+        mpv.getPropertyString("track-list/$it/type")
     }
 
     private var trackLoadingJob: Job? = null
@@ -455,7 +463,7 @@ class PlayerViewModel @JvmOverloads constructor(
                 VideoTrack(-1, activity.stringResource(MR.strings.off), null),
             )
             try {
-                val tracksCount = MPVLib.getPropertyInt("track-list/count") ?: 0
+                val tracksCount = mpv.getPropertyInt("track-list/count") ?: 0
                 for (i in 0..<tracksCount) {
                     val type = getTrackType(i)
                     if (!possibleTrackTypes.contains(type) || type == null) continue
@@ -531,13 +539,13 @@ class PlayerViewModel @JvmOverloads constructor(
 
     fun loadChapters() {
         val chapters = mutableListOf<IndexedSegment>()
-        val count = MPVLib.getPropertyInt("chapter-list/count")!!
+        val count = mpv.getPropertyInt("chapter-list/count")!!
         for (i in 0 until count) {
-            val title = MPVLib.getPropertyString("chapter-list/$i/title")
-            val time = MPVLib.getPropertyInt("chapter-list/$i/time")!!
+            val title = mpv.getPropertyString("chapter-list/$i/title")
+            val time = mpv.getPropertyInt("chapter-list/$i/time")!!
             chapters.add(
                 IndexedSegment(
-                    name = title,
+                    name = title ?: "",
                     start = time.toFloat(),
                     index = 0,
                 ),
@@ -572,9 +580,9 @@ class PlayerViewModel @JvmOverloads constructor(
         // FOX <--
         val name = if (isContentUri) uri.getFileName(activity) else null
         if (name == null) {
-            MPVLib.command(arrayOf("audio-add", path, "cached"))
+            mpv.command(arrayOf("audio-add", path, "cached"))
         } else {
-            MPVLib.command(arrayOf("audio-add", path, "cached", name))
+            mpv.command(arrayOf("audio-add", path, "cached", name))
         }
     }
 
@@ -603,9 +611,9 @@ class PlayerViewModel @JvmOverloads constructor(
         // FOX <--
         val name = if (isContentUri) uri.getFileName(activity) else null
         if (name == null) {
-            MPVLib.command(arrayOf("sub-add", path, "cached"))
+            mpv.command(arrayOf("sub-add", path, "cached"))
         } else {
-            MPVLib.command(arrayOf("sub-add", path, "cached", name))
+            mpv.command(arrayOf("sub-add", path, "cached", name))
         }
     }
 
@@ -821,12 +829,12 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     fun seekBy(offset: Int, precise: Boolean = false) {
-        MPVLib.command(arrayOf("seek", offset.toString(), if (precise) "relative+exact" else "relative"))
+        mpv.command(arrayOf("seek", offset.toString(), if (precise) "relative+exact" else "relative"))
     }
 
     fun seekTo(position: Int, precise: Boolean = true) {
         if (position !in 0..(activity.player.duration ?: 0)) return
-        MPVLib.command(arrayOf("seek", position.toString(), if (precise) "absolute" else "absolute+keyframes"))
+        mpv.command(arrayOf("seek", position.toString(), if (precise) "absolute" else "absolute+keyframes"))
     }
 
     fun changeBrightnessTo(
@@ -844,7 +852,7 @@ class PlayerViewModel @JvmOverloads constructor(
 
     val maxVolume = activity.audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
     fun changeVolumeBy(change: Int) {
-        val mpvVolume = MPVLib.getPropertyInt("volume")
+        val mpvVolume = mpv.getPropertyInt("volume") ?: 100
         if (volumeBoostCap > 0 && currentVolume.value == maxVolume) {
             if (mpvVolume == 100 && change < 0) changeVolumeTo(currentVolume.value + change)
             val finalMPVVolume = (mpvVolume + change).coerceAtLeast(100)
@@ -867,7 +875,7 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     fun changeMPVVolumeTo(volume: Int) {
-        MPVLib.setPropertyInt("volume", volume)
+        mpv.setPropertyInt("volume", volume)
     }
 
     fun setMPVVolume(volume: Int) {
@@ -893,8 +901,8 @@ class PlayerViewModel @JvmOverloads constructor(
     fun changeVideoAspect(aspect: VideoAspect) {
         val dm = DisplayMetrics()
         activity.windowManager.defaultDisplay.getRealMetrics(dm)
-        MPVLib.setPropertyDouble("panscan", aspect.panscanValue())
-        MPVLib.setPropertyDouble("video-aspect-override", aspect.aspectOverrideValue(dm.widthPixels, dm.heightPixels))
+        mpv.setPropertyDouble("panscan", aspect.panscanValue())
+        mpv.setPropertyDouble("video-aspect-override", aspect.aspectOverrideValue(dm.widthPixels, dm.heightPixels))
         playerPreferences.aspectState().set(aspect)
         playerUpdate.update { PlayerUpdates.AspectRatio }
     }
@@ -970,7 +978,7 @@ class PlayerViewModel @JvmOverloads constructor(
 
             "launch_int_picker" -> {
                 val (title, nameFormat, start, stop, step, pickerProperty) = data.split("|")
-                val defaultValue = MPVLib.getPropertyInt(pickerProperty)
+                val defaultValue = mpv.getPropertyInt(pickerProperty) ?: 0
                 showDialog(
                     Dialogs.IntegerPicker(
                         defaultValue = defaultValue,
@@ -979,7 +987,7 @@ class PlayerViewModel @JvmOverloads constructor(
                         step = step.toInt(),
                         nameFormat = nameFormat,
                         title = title,
-                        onChange = { MPVLib.setPropertyInt(pickerProperty, it) },
+                        onChange = { mpv.setPropertyInt(pickerProperty, it) },
                         onDismissRequest = { showDialog(Dialogs.None) },
                     ),
                 )
@@ -1036,7 +1044,7 @@ class PlayerViewModel @JvmOverloads constructor(
             }
         }
 
-        MPVLib.setPropertyString(property, "")
+        mpv.setPropertyString(property, "")
     }
 
     private operator fun <T> List<T>.component6(): T = get(5)
@@ -1146,7 +1154,7 @@ class PlayerViewModel @JvmOverloads constructor(
             }
 
             SingleActionGesture.Custom -> {
-                MPVLib.command(arrayOf("keypress", CustomKeyCodes.DoubleTapLeft.keyCode))
+                mpv.command(arrayOf("keypress", CustomKeyCodes.DoubleTapLeft.keyCode))
             }
 
             SingleActionGesture.None -> {}
@@ -1162,7 +1170,7 @@ class PlayerViewModel @JvmOverloads constructor(
             }
 
             SingleActionGesture.Custom -> {
-                MPVLib.command(arrayOf("keypress", CustomKeyCodes.DoubleTapCenter.keyCode))
+                mpv.command(arrayOf("keypress", CustomKeyCodes.DoubleTapCenter.keyCode))
             }
 
             SingleActionGesture.Seek -> {}
@@ -1184,7 +1192,7 @@ class PlayerViewModel @JvmOverloads constructor(
             }
 
             SingleActionGesture.Custom -> {
-                MPVLib.command(arrayOf("keypress", CustomKeyCodes.DoubleTapRight.keyCode))
+                mpv.command(arrayOf("keypress", CustomKeyCodes.DoubleTapRight.keyCode))
             }
 
             SingleActionGesture.None -> {}
@@ -1200,6 +1208,10 @@ class PlayerViewModel @JvmOverloads constructor(
                 downloadManager.addDownloadsToStartOfQueue(listOf(it))
             }
         }
+
+        // FOX --> the player view model owns the mpv instance, so close it only when cleared
+        mpv.close()
+        // FOX <--
     }
 
     // ====== OLD ======
@@ -1395,9 +1407,9 @@ class PlayerViewModel @JvmOverloads constructor(
                 _hasNextEpisode.update { _ -> getCurrentEpisodeIndex() != currentPlaylist.value.size - 1 }
 
                 // Write to mpv table
-                MPVLib.setPropertyString("user-data/current-anime/anime-title", anime.title)
-                MPVLib.setPropertyInt("user-data/current-anime/intro-length", getAnimeSkipIntroLength())
-                MPVLib.setPropertyString(
+                mpv.setPropertyString("user-data/current-anime/anime-title", anime.title)
+                mpv.setPropertyInt("user-data/current-anime/intro-length", getAnimeSkipIntroLength())
+                mpv.setPropertyString(
                     "user-data/current-anime/category",
                     getAnimeCategories.await(anime.id).joinToString {
                         it.name
@@ -1443,7 +1455,7 @@ class PlayerViewModel @JvmOverloads constructor(
     private fun updateEpisode(episode: Episode) {
         mediaTitle.update { _ -> episode.name }
         _isEpisodeOnline.update { _ -> isEpisodeOnline() == true }
-        MPVLib.setPropertyDouble("user-data/current-anime/episode-number", episode.episode_number.toDouble())
+        mpv.setPropertyDouble("user-data/current-anime/episode-number", episode.episode_number.toDouble())
     }
 
     private fun initEpisodeList(anime: Anime): List<Episode> {
@@ -1980,7 +1992,7 @@ class PlayerViewModel @JvmOverloads constructor(
         val filename = cachePath + "/${System.currentTimeMillis()}_mpv_screenshot_tmp.png"
         val subtitleFlag = if (showSubtitles) "subtitles" else "video"
 
-        MPVLib.command(arrayOf("screenshot-to-file", filename, subtitleFlag))
+        mpv.command(arrayOf("screenshot-to-file", filename, subtitleFlag))
         val tempFile = File(filename).takeIf { it.exists() } ?: return null
         val newFile = File("$cachePath/mpv_screenshot.png")
 
@@ -2313,12 +2325,12 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 }
 
-fun CustomButton.execute() {
-    MPVLib.command(arrayOf("script-message", "call_button_$id"))
+fun CustomButton.execute(mpv: MPV) {
+    mpv.command(arrayOf("script-message", "call_button_$id"))
 }
 
-fun CustomButton.executeLongPress() {
-    MPVLib.command(arrayOf("script-message", "call_button_${id}_long"))
+fun CustomButton.executeLongPress(mpv: MPV) {
+    mpv.command(arrayOf("script-message", "call_button_${id}_long"))
 }
 
 fun Float.normalize(inMin: Float, inMax: Float, outMin: Float, outMax: Float): Float {

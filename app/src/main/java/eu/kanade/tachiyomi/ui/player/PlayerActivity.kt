@@ -61,6 +61,7 @@ import androidx.media.AudioAttributesCompat
 import androidx.media.AudioFocusRequestCompat
 import androidx.media.AudioManagerCompat
 import androidx.mediarouter.app.MediaRouteButton
+import animiru.feature.mpvfiles.MpvConfig
 import aniyomi.core.common.torrent.TorrentServerApi
 import aniyomi.core.common.torrent.TorrentServerUtils
 import com.google.android.gms.cast.framework.CastButtonFactory
@@ -90,7 +91,8 @@ import eu.kanade.tachiyomi.ui.player.utils.ChapterUtils.Companion.getStringRes
 import eu.kanade.tachiyomi.util.system.powerManager
 import eu.kanade.tachiyomi.util.system.toShareIntent
 import eu.kanade.tachiyomi.util.system.toast
-import `is`.xyz.mpv.MPVLib
+import `is`.xyz.mpv.MPV
+import `is`.xyz.mpv.MPVNode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.launchIn
@@ -98,6 +100,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import logcat.LogPriority
 import tachiyomi.core.common.i18n.stringResource
@@ -119,6 +122,9 @@ import tachiyomi.i18n.aniyomi.no_next_episode
 import tachiyomi.i18n.aniyomi.share_screenshot_info
 import tachiyomi.i18n.aniyomi.thumbnail_updated
 import tachiyomi.i18n.cover_updated
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.player_audio_open_failed
+import tachiyomi.i18n.fox.player_subtitle_open_failed
 import tachiyomi.i18n.notification_cover_update_failed
 import tachiyomi.i18n.notification_first_add_to_library
 import tachiyomi.i18n.picture_saved
@@ -130,6 +136,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 class PlayerActivity : BaseActivity() {
@@ -137,6 +144,7 @@ class PlayerActivity : BaseActivity() {
     private val binding by lazy { PlayerLayoutBinding.inflate(layoutInflater) }
     private val playerObserver by lazy { PlayerObserver(this) }
     val player by lazy { binding.player }
+    private val mpv get() = viewModel.mpv
     val windowInsetsController by lazy { WindowCompat.getInsetsController(window, window.decorView) }
     val audioManager by lazy { getSystemService(Context.AUDIO_SERVICE) as AudioManager }
 
@@ -145,6 +153,7 @@ class PlayerActivity : BaseActivity() {
     private val playerPreferences: PlayerPreferences by lazy { viewModel.playerPreferences }
     private val audioPreferences: AudioPreferences = Injekt.get()
     private val advancedPlayerPreferences: AdvancedPlayerPreferences = Injekt.get()
+    private val mpvConfig: MpvConfig = Injekt.get()
     private val networkPreferences: NetworkPreferences = Injekt.get()
     private val storageManager: StorageManager = Injekt.get()
     private val torrentServerApi: TorrentServerApi = Injekt.get()
@@ -197,6 +206,7 @@ class PlayerActivity : BaseActivity() {
         }
 
         internal const val MPV_DIR = "mpv"
+        private const val MPV_COPY_AWAIT_TIMEOUT_MS = 5000L
         private const val MPV_FONTS_DIR = "fonts"
         private const val MPV_SCRIPTS_DIR = "scripts"
         private const val MPV_SCRIPTS_OPTS_DIR = "script-opts"
@@ -261,6 +271,10 @@ class PlayerActivity : BaseActivity() {
 
         // FOX --> Chromecast
         setupCast()
+        // FOX <--
+
+        // FOX --> stop MpvConfig from wiping the config directory while this player lives
+        mpvConfig.onPlayerCreated()
         // FOX <--
 
         // FOX --> Discord Rich Presence
@@ -426,9 +440,10 @@ class PlayerActivity : BaseActivity() {
             noisyReceiver.initialized = false
         }
 
-        MPVLib.removeLogObserver(playerObserver)
-        MPVLib.removeObserver(playerObserver)
-        player.destroy()
+        mpv.removeLogObserver(playerObserver)
+        mpv.removeObserver(playerObserver)
+        // FOX --> mpv is owned by the retained view model and closed in onCleared()
+        mpvConfig.onPlayerDestroyed()
 
         super.onDestroy()
     }
@@ -444,7 +459,7 @@ class PlayerActivity : BaseActivity() {
         player.isExiting = true
         if (isFinishing) {
             viewModel.deletePendingEpisodes()
-            MPVLib.command(arrayOf("stop"))
+            mpv.command(arrayOf("stop"))
         } else {
             viewModel.pause()
         }
@@ -536,7 +551,7 @@ class PlayerActivity : BaseActivity() {
 
     private fun executeMPVCommand(commands: Array<String>) {
         if (!player.isExiting) {
-            MPVLib.command(commands)
+            mpv.command(commands)
         }
     }
 
@@ -547,210 +562,54 @@ class PlayerActivity : BaseActivity() {
     }
 
     private fun setupPlayerMPV() {
-        val logLevel = if (networkPreferences.verboseLogging().get()) "info" else "warn"
-
-        val mpvDir = UniFile.fromFile(applicationContext.filesDir)!!.createDirectory(MPV_DIR)!!
+        val mpvDir = UniFile.fromFile(applicationContext.filesDir)?.createDirectory(MPV_DIR)
+            ?: run {
+                logcat(LogPriority.ERROR) {
+                    "Failed to create MPV directory: $MPV_DIR in ${applicationContext.filesDir}"
+                }
+                finish()
+                return
+            }
 
         val mpvConfFile = mpvDir.createFile("mpv.conf")!!
         advancedPlayerPreferences.mpvConf().get().let { mpvConfFile.writeText(it) }
         val mpvInputFile = mpvDir.createFile("input.conf")!!
         advancedPlayerPreferences.mpvInput().get().let { mpvInputFile.writeText(it) }
 
-        copyUserFiles(mpvDir)
-        copyAssets(mpvDir)
-        copyFontsDirectory(mpvDir)
-        // FOX --> fonts.conf lets mpv see system fonts (Anikku v0.2.1)
-        writeFontsConf(mpvDir)
+        // FOX --> mpv reads scripts/, script-opts/ and shaders/ during init, so wait for the copy
+        val copied = runBlocking {
+            withTimeoutOrNull(MPV_COPY_AWAIT_TIMEOUT_MS.milliseconds) { mpvConfig.awaitCopy() } != null
+        }
+        if (!copied) {
+            logcat(LogPriority.WARN) { "Timed out waiting for the mpv config copy; initializing anyway" }
+        }
         // FOX <--
 
-        MPVLib.setOptionString("sub-ass-force-margins", "yes")
-        MPVLib.setOptionString("sub-use-margins", "yes")
+        player.init(mpv)
 
-        player.initialize(
-            configDir = mpvDir.filePath!!,
-            cacheDir = applicationContext.cacheDir.path,
-            logLvl = logLevel,
-        )
-        MPVLib.addLogObserver(playerObserver)
-        MPVLib.addObserver(playerObserver)
-    }
-
-    private fun copyUserFiles(mpvDir: UniFile) {
-        // First, delete all present scripts
-        val scriptsDir = { mpvDir.createDirectory(MPV_SCRIPTS_DIR) }
-        val scriptOptsDir = { mpvDir.createDirectory(MPV_SCRIPTS_OPTS_DIR) }
-        val shadersDir = { mpvDir.createDirectory(MPV_SHADERS_DIR) }
-
-        scriptsDir()?.delete()
-        scriptOptsDir()?.delete()
-        shadersDir()?.delete()
-
-        // Then, copy the user files from the Aniyomi directory
-        if (advancedPlayerPreferences.mpvUserFiles().get()) {
-            storageManager.getScriptsDirectory()?.listFiles()?.forEach { file ->
-                val outFile = scriptsDir()?.createFile(file.name)
-                outFile?.let {
-                    file.openInputStream().copyTo(it.openOutputStream())
-                }
-            }
-            storageManager.getScriptOptsDirectory()?.listFiles()?.forEach { file ->
-                val outFile = scriptOptsDir()?.createFile(file.name)
-                outFile?.let {
-                    file.openInputStream().copyTo(it.openOutputStream())
-                }
-            }
-            storageManager.getShadersDirectory()?.listFiles()?.forEach { file ->
-                val outFile = shadersDir()?.createFile(file.name)
-                outFile?.let {
-                    file.openInputStream().copyTo(it.openOutputStream())
-                }
-            }
-        }
-
-        // Copy over the bridge file
-        val luaFile = scriptsDir()?.createFile("aniyomi.lua")
-        val luaBridge = assets.open("aniyomi.lua")
-        luaFile?.openOutputStream()?.bufferedWriter()?.use { scriptLua ->
-            luaBridge.bufferedReader().use { scriptLua.write(it.readText()) }
-        }
-    }
-
-    private fun copyAssets(mpvDir: UniFile) {
-        val assetManager = this.assets
-        // FOX --> system fonts are used now, the bundled subfont.ttf is dropped (Anikku v0.2.1)
-        val files = arrayOf("cacert.pem")
-        // FOX <--
-        for (filename in files) {
-            var ins: InputStream? = null
-            var out: OutputStream? = null
-            try {
-                ins = assetManager.open(filename, AssetManager.ACCESS_STREAMING)
-                val outFile = mpvDir.createFile(filename)!!
-                // Note that .available() officially returns an *estimated* number of bytes available
-                // this is only true for generic streams, asset streams return the full file size
-                if (outFile.length() == ins.available().toLong()) {
-                    logcat(LogPriority.VERBOSE) { "Skipping copy of asset file (exists same size): $filename" }
-                    continue
-                }
-                out = outFile.openOutputStream()
-                ins.copyTo(out)
-                logcat(LogPriority.WARN) { "Copied asset file: $filename" }
-            } catch (e: IOException) {
-                logcat(LogPriority.ERROR, e) { "Failed to copy asset file: $filename" }
-            } finally {
-                ins?.close()
-                out?.close()
-            }
-        }
-    }
-
-    // FOX --> fonts.conf lets mpv use system fonts and the user font folder (Anikku v0.2.1)
-    private fun writeFontsConf(mpvDir: UniFile) {
-        val fontsPath = mpvDir.createDirectory(MPV_FONTS_DIR)?.filePath
-        val parts = listOfNotNull(
-            "<fontconfig>",
-            // Android system fonts reside here
-            "<dir>/system/fonts/</dir>",
-            "<dir>/product/fonts/</dir>",
-            // User provided fonts
-            fontsPath?.let { "<dir>$it</dir>" },
-            // Point fontconfig to the right cache path so that caching works
-            "<cachedir>${applicationContext.cacheDir.path}</cachedir>",
-            // Font families Android provides by default
-            "<alias><family>serif</family>",
-            "<prefer><family>Noto Serif</family></prefer>",
-            "</alias>",
-            "<alias><family>Sans Serif</family>",
-            "<prefer>",
-            "<family>Roboto</family>",
-            "<family>Noto Sans</family>",
-            "</prefer>",
-            "</alias>",
-            "<alias><family>monospace</family>",
-            "<prefer><family>Droid Sans Mono</family></prefer>",
-            "</alias>",
-            "</fontconfig>",
-        )
-        try {
-            mpvDir.createFile("fonts.conf")?.openOutputStream()?.bufferedWriter()?.use {
-                it.write(parts.joinToString("\n"))
-            }
-        } catch (e: IOException) {
-            logcat(LogPriority.ERROR, e) { "Failed to write fonts.conf" }
-        }
-    }
-    // FOX <--
-
-    private fun copyFontsDirectory(mpvDir: UniFile) {
-        // TODO: I think this is a bad hack.
-        //  We need to find a way to let MPV directly access our fonts directory.
-        CoroutineScope(Dispatchers.IO).launchIO {
-            val fontsDirectory = mpvDir.createDirectory(MPV_FONTS_DIR)!!
-
-            storageManager.getFontsDirectory()?.listFiles()?.forEach { font ->
-                val outFile = fontsDirectory.createFile(font.name)
-                outFile?.let {
-                    font.openInputStream().copyTo(it.openOutputStream())
-                }
-            }
-
-            MPVLib.setPropertyString("sub-fonts-dir", fontsDirectory.filePath!!)
-            MPVLib.setPropertyString("osd-fonts-dir", fontsDirectory.filePath!!)
-        }
+        val fontsDirectory = mpvDir.createDirectory(MPV_FONTS_DIR)!!
+        mpv.setPropertyString("sub-fonts-dir", fontsDirectory.filePath!!)
+        mpv.setPropertyString("osd-fonts-dir", fontsDirectory.filePath!!)
+        mpv.setOptionString("sub-ass-force-margins", "yes")
+        mpv.setOptionString("sub-use-margins", "yes")
+        mpv.addLogObserver(playerObserver)
+        mpv.addObserver(playerObserver)
     }
 
     fun setupCustomButtons(buttons: List<CustomButton>) {
         CoroutineScope(Dispatchers.IO).launchIO {
-            val scriptsDir = {
-                UniFile.fromFile(applicationContext.filesDir)
-                    ?.createDirectory(MPV_DIR)
-                    ?.createDirectory(MPV_SCRIPTS_DIR)
-            }
-
-            val primaryButtonId = viewModel.primaryButton.value?.id ?: 0L
-
-            val customButtonsContent = buildString {
-                append(
-                    """
-                        local lua_modules = mp.find_config_file('scripts')
-                        if lua_modules then
-                            package.path = package.path .. ';' .. lua_modules .. '/?.lua;' .. lua_modules .. '/?/init.lua;' .. '${scriptsDir()!!.filePath}' .. '/?.lua'
-                        end
-                        local aniyomi = require 'aniyomi'
-                    """.trimIndent(),
-                )
-
-                buttons.forEach { button ->
-                    append(
-                        """
-                            ${button.getButtonOnStartup(primaryButtonId)}
-                            function button${button.id}()
-                                ${button.getButtonContent(primaryButtonId)}
-                            end
-                            mp.register_script_message('call_button_${button.id}', button${button.id})
-                            function button${button.id}long()
-                                ${button.getButtonLongPressContent(primaryButtonId)}
-                            end
-                            mp.register_script_message('call_button_${button.id}_long', button${button.id}long)
-                        """.trimIndent(),
-                    )
-                }
-            }
-
-            val file = scriptsDir()?.createFile("custombuttons.lua")
-            file?.openOutputStream()?.bufferedWriter()?.use {
-                it.write(customButtonsContent)
-            }
-
-            file?.let {
-                MPVLib.command(arrayOf("load-script", it.filePath))
-            }
+            mpvConfig.setupCustomButtons(buttons)
+            val file = UniFile.fromFile(applicationContext.filesDir)
+                ?.createDirectory(MPV_DIR)
+                ?.createDirectory(MpvConfig.MPV_SCRIPTS_DIR)
+                ?.createFile("custombuttons.lua")
+            file?.let { mpv.command("load-script", it.filePath!!) }
         }
     }
 
     private fun setupPlayerAudio() {
         with(audioPreferences) {
-            audioChannels().get().let { MPVLib.setPropertyString(it.property, it.value) }
+            audioChannels().get().let { mpv.setPropertyString(it.property, it.value) }
 
             val request = AudioFocusRequestCompat.Builder(AudioManagerCompat.AUDIOFOCUS_GAIN).also {
                 it.setAudioAttributes(
@@ -781,9 +640,9 @@ class PlayerActivity : BaseActivity() {
             }
 
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> {
-                MPVLib.command(arrayOf("multiply", "volume", "0.5"))
+                mpv.command(arrayOf("multiply", "volume", "0.5"))
                 restoreAudioFocus = {
-                    MPVLib.command(arrayOf("multiply", "volume", "2"))
+                    mpv.command(arrayOf("multiply", "volume", "2"))
                 }
             }
 
@@ -927,18 +786,54 @@ class PlayerActivity : BaseActivity() {
         }
     }
 
-    internal fun event(eventId: Int) {
+    internal fun onObserverEvent(property: String, value: MPVNode) {
+        if (player.isExiting) return
+    }
+
+    internal fun event(eventId: Int, data: MPVNode) {
         if (player.isExiting) return
         when (eventId) {
-            MPVLib.mpvEventId.MPV_EVENT_FILE_LOADED -> {
+            MPV.mpvEvent.MPV_EVENT_FILE_LOADED -> {
                 viewModel.viewModelScope.launchIO { fileLoaded() }
             }
 
-            MPVLib.mpvEventId.MPV_EVENT_SEEK -> viewModel.isLoading.update { true }
+            MPV.mpvEvent.MPV_EVENT_SEEK -> viewModel.isLoading.update { true }
 
-            MPVLib.mpvEventId.MPV_EVENT_PLAYBACK_RESTART -> player.isExiting = false
+            MPV.mpvEvent.MPV_EVENT_PLAYBACK_RESTART -> player.isExiting = false
+
+            // FOX --> name the failure when the file ends with an error, like Anikku v0.2.1
+            MPV.mpvEvent.MPV_EVENT_END_FILE -> {
+                val errorNode = data.asMap()?.get("file_error") ?: return
+                var errorMessage = errorNode.asString() ?: "Error: File ended"
+
+                val httpError = playerObserver.httpError
+                if (!httpError.isNullOrEmpty()) {
+                    errorMessage += ": $httpError"
+                    playerObserver.httpError = null
+                }
+
+                logcat(LogPriority.ERROR) { errorMessage }
+                showToast(errorMessage)
+            }
+            // FOX <--
         }
     }
+
+    // FOX --> a track URL that mpv cannot open (for example a failed subtitle download)
+    fun onTrackLoadedFailure(url: String) {
+        val video = viewModel.currentVideo.value
+        val isAudio = video?.audioTracks?.any { it.url == url } == true
+        runOnUiThread {
+            if (isAudio) {
+                toast(
+                    FXMR.strings.player_audio_open_failed,
+                )
+            } else {
+                toast(FXMR.strings.player_subtitle_open_failed)
+            }
+        }
+    }
+    // FOX <--
 
     fun createPipParams(): PictureInPictureParams {
         val builder = PictureInPictureParams.Builder()
@@ -1086,7 +981,7 @@ class PlayerActivity : BaseActivity() {
                             }
 
                             SingleActionGesture.Custom -> {
-                                MPVLib.command(arrayOf("keypress", CustomKeyCodes.MediaPlay.keyCode))
+                                mpv.command(arrayOf("keypress", CustomKeyCodes.MediaPlay.keyCode))
                             }
 
                             SingleActionGesture.Switch -> {}
@@ -1106,7 +1001,7 @@ class PlayerActivity : BaseActivity() {
                             }
 
                             SingleActionGesture.Custom -> {
-                                MPVLib.command(arrayOf("keypress", CustomKeyCodes.MediaPlay.keyCode))
+                                mpv.command(arrayOf("keypress", CustomKeyCodes.MediaPlay.keyCode))
                             }
 
                             SingleActionGesture.Switch -> {}
@@ -1126,7 +1021,7 @@ class PlayerActivity : BaseActivity() {
                             }
 
                             SingleActionGesture.Custom -> {
-                                MPVLib.command(arrayOf("keypress", CustomKeyCodes.MediaPrevious.keyCode))
+                                mpv.command(arrayOf("keypress", CustomKeyCodes.MediaPrevious.keyCode))
                             }
 
                             SingleActionGesture.Switch -> viewModel.changeEpisode(true)
@@ -1146,7 +1041,7 @@ class PlayerActivity : BaseActivity() {
                             }
 
                             SingleActionGesture.Custom -> {
-                                MPVLib.command(arrayOf("keypress", CustomKeyCodes.MediaNext.keyCode))
+                                mpv.command(arrayOf("keypress", CustomKeyCodes.MediaNext.keyCode))
                             }
 
                             SingleActionGesture.Switch -> viewModel.changeEpisode(false)
@@ -1276,11 +1171,11 @@ class PlayerActivity : BaseActivity() {
                     } else {
                         episode.last_second_seen
                     }
-                MPVLib.command(arrayOf("set", "start", "${resumePosition / 1000F}"))
+                mpv.command(arrayOf("set", "start", "${resumePosition / 1000F}"))
             }
         } else {
             player.timePos?.let {
-                MPVLib.command(arrayOf("set", "start", "${player.timePos}"))
+                mpv.command(arrayOf("set", "start", "${player.timePos}"))
             }
         }
 
@@ -1326,14 +1221,12 @@ class PlayerActivity : BaseActivity() {
                     viewModel.updateVideo(newVideo)
                 }
 
-                MPVLib.command(
-                    arrayOf(
-                        "loadfile",
-                        parseVideoUrl(videoUrl),
-                        "replace",
-                        "0",
-                        videoOptions,
-                    ),
+                mpv.command(
+                    "loadfile",
+                    parseVideoUrl(videoUrl) ?: videoUrl,
+                    "replace",
+                    "0",
+                    videoOptions,
                 )
             }
         }
@@ -1365,7 +1258,7 @@ class PlayerActivity : BaseActivity() {
             val torrent = torrentServerApi.uploadTorrent(videoInputStream!!, title, false)
             val torrentUrl = torrentServerUtils.getTorrentPlayLink(torrent, 0)
 
-            MPVLib.command(
+            mpv.command(
                 arrayOf(
                     "loadfile",
                     torrentUrl,
@@ -1391,7 +1284,7 @@ class PlayerActivity : BaseActivity() {
         val currentTorrent = torrentServerApi.addTorrent(videoUrl, title, "", "", false)
         val videoTorrentUrl = torrentServerUtils.getTorrentPlayLink(currentTorrent, index)
 
-        MPVLib.command(
+        mpv.command(
             arrayOf(
                 "loadfile",
                 videoTorrentUrl,
@@ -1420,12 +1313,12 @@ class PlayerActivity : BaseActivity() {
             it.key + ": " + it.value.replace(",", "\\,")
         }.joinToString(",")
 
-        MPVLib.setOptionString("http-header-fields", httpHeaderString)
+        mpv.setOptionString("http-header-fields", httpHeaderString)
 
         // need to fix the cache
-        // MPVLib.setOptionString("cache-on-disk", "yes")
+        // mpv.setOptionString("cache-on-disk", "yes")
         // val cacheDir = File(applicationContext.filesDir, "media").path
-        // MPVLib.setOptionString("cache-dir", cacheDir)
+        // mpv.setOptionString("cache-dir", cacheDir)
     }
 
     /**
@@ -1485,7 +1378,7 @@ class PlayerActivity : BaseActivity() {
     // at java.lang.Object java.util.ArrayList$Itr.next() (ArrayList.java:860)
     // at void eu.kanade.tachiyomi.ui.player.PlayerActivity.fileLoaded() (PlayerActivity.kt:1874)
     // at void eu.kanade.tachiyomi.ui.player.PlayerActivity.event(int) (PlayerActivity.kt:1566)
-    // at void is.xyz.mpv.MPVLib.event(int) (MPVLib.java:86)
+    // at void is.xyz.mpv.mpv.event(int) (mpv.java:86)
     private fun fileLoaded() {
         if (player.isExiting) return
         setMpvOptions()
@@ -1527,7 +1420,7 @@ class PlayerActivity : BaseActivity() {
 
         try {
             val metadata = Json.decodeFromString<Map<String, String>>(
-                MPVLib.getPropertyString("metadata"),
+                mpv.getPropertyString("metadata") ?: "{}",
             )
 
             val opts = metadata[Video.MPV_ARGS_TAG]
@@ -1536,7 +1429,7 @@ class PlayerActivity : BaseActivity() {
                 ?: return
 
             opts.forEach { (option, value) ->
-                MPVLib.setPropertyString(option, value)
+                mpv.setPropertyString(option, value)
             }
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e) { "Failed to read video metadata" }
@@ -1598,7 +1491,7 @@ class PlayerActivity : BaseActivity() {
         val episode = viewModel.currentEpisode.value ?: return
 
         // Write to mpv table
-        MPVLib.setPropertyString("user-data/current-anime/episode-title", episode.name)
+        mpv.setPropertyString("user-data/current-anime/episode-title", episode.name)
 
         val epNumber = episode.episode_number.let { number ->
             if (ceil(number) == floor(number)) number.toInt() else number
@@ -1611,7 +1504,7 @@ class PlayerActivity : BaseActivity() {
             episode.name,
         )
 
-        MPVLib.setPropertyString("force-media-title", title)
+        mpv.setPropertyString("force-media-title", title)
     }
 
     private fun endFile(eofReached: Boolean) {
