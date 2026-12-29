@@ -10,13 +10,15 @@ import androidx.core.content.pm.PackageInfoCompat
 import dalvik.system.PathClassLoader
 import eu.kanade.domain.extension.manga.interactor.TrustMangaExtension
 import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.tachiyomi.extension.PrivateExtensionInstallCheck
+import eu.kanade.tachiyomi.extension.checkPrivateExtensionInstall
+import eu.kanade.tachiyomi.extension.replacePrivateExtensionFile
 import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
 import eu.kanade.tachiyomi.extension.manga.model.MangaLoadResult
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.MangaSource
 import eu.kanade.tachiyomi.source.SourceFactory
 import eu.kanade.tachiyomi.util.lang.Hash
-import eu.kanade.tachiyomi.util.storage.copyAndSetReadOnlyTo
 import eu.kanade.tachiyomi.util.system.ChildFirstPathClassLoader
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -80,44 +82,46 @@ internal object MangaExtensionLoader {
             extension.packageName,
         )
 
-        if (currentExtension != null) {
-            if (PackageInfoCompat.getLongVersionCode(extension) <
-                PackageInfoCompat.getLongVersionCode(currentExtension)
-            ) {
-                logcat(LogPriority.ERROR) { "Installed extension version is higher. Downgrading is not allowed." }
-                return false
-            }
+        val check = checkPrivateExtensionInstall(
+            currentVersionCode = currentExtension?.let { PackageInfoCompat.getLongVersionCode(it) },
+            currentSignatures = currentExtension?.let { getSignatures(it) },
+            newVersionCode = PackageInfoCompat.getLongVersionCode(extension),
+            newSignatures = getSignatures(extension),
+        )
+        if (check != PrivateExtensionInstallCheck.OK) {
+            when (check) {
+                PrivateExtensionInstallCheck.DOWNGRADE ->
+                    logcat(LogPriority.ERROR) { "Installed extension version is higher. Downgrading is not allowed." }
 
-            val extensionSignatures = getSignatures(extension)
-            if (extensionSignatures.isNullOrEmpty()) {
-                logcat(LogPriority.ERROR) { "Extension to be installed is not signed." }
-                return false
-            }
+                PrivateExtensionInstallCheck.UNSIGNED ->
+                    logcat(LogPriority.ERROR) { "Extension to be installed is not signed." }
 
-            if (!extensionSignatures.containsAll(getSignatures(currentExtension)!!)) {
-                logcat(LogPriority.ERROR) { "Installed extension signature is not matched." }
-                return false
+                PrivateExtensionInstallCheck.SIGNATURE_MISMATCH ->
+                    logcat(LogPriority.ERROR) { "Installed extension signature is not matched." }
+
+                PrivateExtensionInstallCheck.OK -> {}
             }
+            return false
         }
 
         val target = File(
             getPrivateExtensionDir(context),
             "${extension.packageName}.$PRIVATE_EXTENSION_EXTENSION",
         )
-        return try {
-            target.delete()
-            file.copyAndSetReadOnlyTo(target, overwrite = true)
-            if (currentExtension != null) {
-                MangaExtensionInstallReceiver.notifyReplaced(context, extension.packageName)
-            } else {
-                MangaExtensionInstallReceiver.notifyAdded(context, extension.packageName)
-            }
-            true
-        } catch (e: Exception) {
-            logcat(LogPriority.ERROR, e) { "Failed to copy extension file." }
-            target.delete()
-            false
+        val temp = File(
+            getPrivateExtensionDir(context),
+            "${extension.packageName}.$PRIVATE_EXTENSION_EXTENSION.tmp",
+        )
+        if (!replacePrivateExtensionFile(file, target, temp)) {
+            logcat(LogPriority.ERROR) { "Failed to copy extension file." }
+            return false
         }
+        if (currentExtension != null) {
+            MangaExtensionInstallReceiver.notifyReplaced(context, extension.packageName)
+        } else {
+            MangaExtensionInstallReceiver.notifyAdded(context, extension.packageName)
+        }
+        return true
     }
 
     fun uninstallPrivateExtension(context: Context, pkgName: String) {
@@ -412,7 +416,7 @@ internal object MangaExtensionLoader {
      */
     private fun getSignatures(pkgInfo: PackageInfo): List<String>? {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            val signingInfo = pkgInfo.signingInfo!!
+            val signingInfo = pkgInfo.signingInfo ?: return null
             if (signingInfo.hasMultipleSigners()) {
                 signingInfo.apkContentsSigners
             } else {

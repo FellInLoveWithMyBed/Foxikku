@@ -51,6 +51,11 @@ class ExtensionRepoService(
                     .awaitSuccess()
                     .use { it.body.bytes().gunzipIfGzipped().toStore() }
 
+                if (!ExtensionRepoValidation.isValidStoreDetails(store.name, store.signingKey)) {
+                    logcat(LogPriority.WARN) { "Malformed index.pb store at '$baseUrl'" }
+                    return@withIOContext null
+                }
+
                 ExtensionRepo(
                     baseUrl = baseUrl,
                     name = store.name,
@@ -91,6 +96,11 @@ class ExtensionRepoService(
                         .awaitSuccess()
                         .parseAs<ExtensionRepoMetaDto>()
                         .toExtensionRepo(baseUrl = baseUrl)
+                }.takeIf {
+                    ExtensionRepoValidation.isValidStoreDetails(it.name, it.signingKeyFingerprint)
+                } ?: run {
+                    logcat(LogPriority.WARN) { "Malformed repo.json store at '$baseUrl'" }
+                    null
                 }
             } catch (e: CancellationException) {
                 throw e

@@ -12,19 +12,25 @@ class UpdateMangaExtensionRepo(
     private val service: ExtensionRepoService,
 ) {
 
-    suspend fun awaitAll() = coroutineScope {
+    /**
+     * Refreshes every repo and returns how many repos could not be reached or had a bad index.
+     * A failed repo keeps its last saved details instead of being removed or half-updated.
+     */
+    suspend fun awaitAll(): Int = coroutineScope {
         repository.getAll()
             .map { async { await(it) } }
             .awaitAll()
+            .count { !it }
     }
 
-    suspend fun await(repo: ExtensionRepo) {
-        val newRepo = service.fetchRepoDetails(repo.baseUrl) ?: return
+    suspend fun await(repo: ExtensionRepo): Boolean {
+        val newRepo = service.fetchRepoDetails(repo.baseUrl) ?: return false
         if (
             repo.signingKeyFingerprint.startsWith("NOFINGERPRINT") ||
             repo.signingKeyFingerprint == newRepo.signingKeyFingerprint
         ) {
             repository.upsertRepo(newRepo)
         }
+        return true
     }
 }

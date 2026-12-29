@@ -14,6 +14,7 @@ import mihon.data.extension.anime.model.NetworkLegacyAnimeExtension
 import mihon.data.extension.anime.model.NetworkLegacyAnimeExtensionRepo
 import mihon.data.extension.anime.model.toAvailableExtensions
 import mihon.domain.extension.anime.model.AnimeExtensionStore
+import mihon.domain.extensionrepo.service.ExtensionRepoValidation
 import okio.BufferedSource
 import okio.buffer
 import okio.gzip
@@ -56,7 +57,11 @@ class AnimeExtensionStoreService(
                     return fetch(networkStore.indexV2)
                 }
 
-                networkStore.toExtensionStore(updatedIndexUrl)
+                networkStore.toExtensionStore(updatedIndexUrl).also { store ->
+                    if (!ExtensionRepoValidation.isValidStoreDetails(store.name, store.signingKey)) {
+                        throw IllegalArgumentException("Extension store index is malformed")
+                    }
+                }
             }
             Result.success(store)
         } catch (e: CancellationException) {

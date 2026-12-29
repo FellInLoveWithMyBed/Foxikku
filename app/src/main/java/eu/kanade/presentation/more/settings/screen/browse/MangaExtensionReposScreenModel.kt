@@ -25,7 +25,9 @@ import tachiyomi.core.common.preference.getAndSet
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.error_repo_add
 import tachiyomi.i18n.error_repo_exists
+import tachiyomi.i18n.error_repo_refresh
 import tachiyomi.i18n.invalid_repo_name
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -85,7 +87,9 @@ class MangaExtensionReposScreenModel(
                     showDialog(RepoDialog.Conflict(result.oldRepo, result.newRepo))
                 }
 
-                else -> {}
+                CreateMangaExtensionRepo.Result.Error -> _events.send(RepoEvent.AddFailed)
+
+                CreateMangaExtensionRepo.Result.Success -> {}
             }
         }
     }
@@ -109,7 +113,10 @@ class MangaExtensionReposScreenModel(
 
         if (status is RepoScreenState.Success) {
             screenModelScope.launchIO {
-                updateExtensionRepo.awaitAll()
+                val failed = updateExtensionRepo.awaitAll()
+                if (failed > 0) {
+                    _events.send(RepoEvent.RefreshFailed)
+                }
             }
         }
     }
@@ -158,6 +165,8 @@ sealed class RepoEvent {
     sealed class LocalizedMessage(val stringRes: StringResource) : RepoEvent()
     data object InvalidUrl : LocalizedMessage(MR.strings.invalid_repo_name)
     data object RepoAlreadyExists : LocalizedMessage(MR.strings.error_repo_exists)
+    data object AddFailed : LocalizedMessage(MR.strings.error_repo_add)
+    data object RefreshFailed : LocalizedMessage(MR.strings.error_repo_refresh)
 }
 
 sealed class RepoDialog {
