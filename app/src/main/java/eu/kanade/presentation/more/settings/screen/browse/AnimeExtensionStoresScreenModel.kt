@@ -77,10 +77,12 @@ class AnimeExtensionStoresScreenModel(
                             processing = true,
                             errorMessage = null,
                         )
+
                         is AnimeExtensionStoreDialog.Confirm -> it.dialog.copy(
                             processing = true,
                             errorMessage = null,
                         )
+
                         // FOX <--
                         else -> it.dialog
                     },
