@@ -541,3 +541,22 @@ Phone checks for Courier:
 3. Restart the phone and check dates and order stay.
 4. Extensions: add a repo with a bad URL and an unreachable URL (messages only), add a good repo, refresh, remove with confirm. Install an extension, check version and icon, update and check the version changes. Uninstall an extension with downloads and check the message and the source gone from Browse and Search. Check the trust prompt for a sideloaded extension.
 5. Per-extension settings: change one setting, restart, check it stays. Clear settings and check defaults return.
+
+## 37. Extensions follow-up and history separator test (Quill, 29 Dec 2026)
+
+Fixed / added:
+- `HistorySeparatorTest` (5 tests): day header rule of the manga and anime history lists (empty, one row, same day, two days newest first, one header per day).
+- i18n-fox now also holds the five extension install/update failure strings Fixer added to the i18n base file.
+
+Extensions, checked in code (no defect found):
+- Trust prompt: tapping an untrusted extension or its Trust icon opens the dialog. Trust stores the package, version code and signature hash, moves it to installed, registers its sources; sources stay hidden from Browse and Search until then. Uninstall removes it. Tap outside (decline) closes the dialog and keeps the extension untrusted; the prompt shows again on the next tap because the dialog state is local. The strings are "Untrusted extension", the warning text, "Trust" and "Uninstall".
+- Uninstall with downloads: the package uninstall broadcast unregisters the extension; both source managers watch the installed extension flow, so its sources leave Browse and Search. Downloads are kept (upstream behaviour): they stay on disk and in the Downloads list. No message says they are kept. Gap noted.
+- Per-extension settings: the gear icon on a configurable source opens the extension's own preference screen, saved through `SharedPreferencesDataStore(source.sourcePreferences())`, so a change survives a restart. There is no in-app "clear settings" action; the extension owns its keys. Gap noted.
+- Repos: add validates the URL (`invalid_repo_name`), rejects a duplicate (`error_repo_exists`), asks on a signing key conflict, and shows `error_repo_add` on an unreachable repo or bad index. Refresh shows `error_repo_refresh` when any repo fails and keeps the old data. Remove asks for confirm (`RepoDialog.Delete`) and deletes only the database row. A failed load leaves the list empty, not a spinner.
+- Repo URL and index checks were hardened in an earlier commit (`34cdbcb7e`).
+
+Phone checks for Courier:
+1. Install an untrusted (sideloaded or private) extension: tap it, check the trust dialog. Decline (tap outside): it stays "Untrusted". Tap again: the dialog shows again. Trust: its sources appear in Browse and Search. Uninstall again: the sources leave Browse and Search.
+2. With downloads in a source of that extension, uninstall: check the sources are gone. Note if downloads stay in Downloads and can still be opened.
+3. Extension details: gear icon on a source with settings. Change a value, restart, check it stays. Check there is no clear/reset action.
+4. Repos: add "not a url", add a good URL twice, add an unreachable URL, refresh with one repo down, remove with confirm.
