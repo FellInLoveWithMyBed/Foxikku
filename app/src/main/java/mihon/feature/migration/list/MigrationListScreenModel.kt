@@ -383,9 +383,10 @@ class MigrationListScreenModel(
         screenModelScope.launchIO {
             val migrating = items.find { it.anime.id == animeId } ?: return@launchIO
             val target = (migrating.searchResult.value as? SearchResult.Success)?.anime ?: return@launchIO
-            migrateAnime(current = migrating.anime, target = target, replace = replace)
-
-            removeAnime(animeId)
+            val migrated = migrateAnime(current = migrating.anime, target = target, replace = replace)
+            if (migrated) {
+                removeAnime(animeId)
+            }
         }
     }
 

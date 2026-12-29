@@ -10,6 +10,8 @@ import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.data.track.EnhancedAnimeTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import mihon.domain.migration.model.MigrationFlag
 import mihon.domain.source.interactor.UpdateAnimeFromRemote
@@ -28,6 +30,10 @@ import java.time.Instant
 
 /**
  * Moves the data of one anime to the anime found on a new source.
+ *
+ * Returns false when the target source is missing, when the target source fails, or when a
+ * write fails. The old entry stays in the library and its downloads stay on disk until the
+ * target entry is ready.
  *
  * @param current the anime in the library.
  * @param target the anime on the new source. It does not have to be in the library.
@@ -57,134 +63,150 @@ class MigrateAnimeUseCase(
         target: Anime,
         replace: Boolean,
         presetFlags: Set<MigrationFlag>? = null,
-    ) {
-        val targetSource = sourceManager.get(target.source) ?: return
+    ): Boolean {
+        val targetSource = sourceManager.get(target.source) ?: return false
         val currentSource = sourceManager.get(current.source)
         val flags = presetFlags
             ?: MigrationFlag.fromBit(sourcePreferences.migrationFlags().get())
 
+        // Network work comes first. A failure or a cancel here writes nothing.
         try {
-            // Get the episode list of the target anime first
             updateAnimeFromRemote.awaitEpisodesUpdate(
                 source = targetSource,
                 anime = target,
                 fetchEpisodes = true,
-            )
+            ).getOrThrow()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logcat(LogPriority.ERROR, e) { "Could not fetch the episodes of the new source" }
+            return false
+        }
 
-            // Copy the seen state, the bookmark and the fetch date of each matching episode
-            if (MigrationFlag.EPISODES in flags) {
-                val prevEpisodes = getEpisodesByAnimeId.await(current.id)
-                val episodes = getEpisodesByAnimeId.await(target.id)
+        // Read the data to copy before the commit, so a cancel during this step changes nothing.
+        val prevEpisodes = if (MigrationFlag.EPISODES in flags) {
+            getEpisodesByAnimeId.await(current.id)
+        } else {
+            emptyList()
+        }
+        val categoryIds = if (MigrationFlag.CATEGORY in flags) {
+            getCategories.await(current.id).map { it.id }
+        } else {
+            emptyList()
+        }
+        val migratedTracks = if (MigrationFlag.TRACK in flags) {
+            getTracks.await(current.id).mapNotNull { track ->
+                val updatedTrack = track.copy(animeId = target.id)
+                val service = enhancedServices.firstOrNull {
+                    it.isTrackFrom(updatedTrack, current, currentSource)
+                }
+                if (service != null) {
+                    service.migrateTrack(updatedTrack, target, targetSource)
+                } else {
+                    updatedTrack
+                }
+            }
+        } else {
+            emptyList()
+        }
 
-                val maxEpisodeSeen = prevEpisodes
-                    .filter { it.seen }
-                    .maxOfOrNull { it.episodeNumber }
+        return try {
+            withContext(NonCancellable) {
+                // Copy the seen state, the bookmark and the fetch date of each matching episode
+                if (MigrationFlag.EPISODES in flags) {
+                    val episodes = getEpisodesByAnimeId.await(target.id)
+                    val maxEpisodeSeen = prevEpisodes
+                        .filter { it.seen }
+                        .maxOfOrNull { it.episodeNumber }
 
-                val updatedEpisodes = episodes.map { episode ->
-                    var updatedEpisode = episode
-                    if (updatedEpisode.isRecognizedNumber) {
-                        val prevEpisode = prevEpisodes
-                            .find { it.isRecognizedNumber && it.episodeNumber == updatedEpisode.episodeNumber }
+                    val updatedEpisodes = episodes.map { episode ->
+                        var updatedEpisode = episode
+                        if (updatedEpisode.isRecognizedNumber) {
+                            val prevEpisode = prevEpisodes
+                                .find { it.isRecognizedNumber && it.episodeNumber == updatedEpisode.episodeNumber }
 
-                        if (prevEpisode != null) {
-                            updatedEpisode = updatedEpisode.copy(
-                                seen = prevEpisode.seen,
-                                dateFetch = prevEpisode.dateFetch,
-                                bookmark = prevEpisode.bookmark,
-                            )
-                        } else if (maxEpisodeSeen != null && updatedEpisode.episodeNumber <= maxEpisodeSeen) {
-                            // Episodes that only exist on the new source stay seen up to the last seen number
-                            updatedEpisode = updatedEpisode.copy(seen = true)
+                            if (prevEpisode != null) {
+                                updatedEpisode = updatedEpisode.copy(
+                                    seen = prevEpisode.seen,
+                                    dateFetch = prevEpisode.dateFetch,
+                                    bookmark = prevEpisode.bookmark,
+                                )
+                            } else if (maxEpisodeSeen != null && updatedEpisode.episodeNumber <= maxEpisodeSeen) {
+                                // Episodes that only exist on the new source stay seen up to the last seen number
+                                updatedEpisode = updatedEpisode.copy(seen = true)
+                            }
                         }
+                        updatedEpisode
                     }
-                    updatedEpisode
+
+                    updateEpisode.awaitAll(updatedEpisodes.map { it.toEpisodeUpdate() })
                 }
 
-                updateEpisode.awaitAll(updatedEpisodes.map { it.toEpisodeUpdate() })
-            }
+                if (MigrationFlag.CATEGORY in flags) {
+                    setAnimeCategories.await(target.id, categoryIds)
+                }
 
-            // Copy the categories
-            if (MigrationFlag.CATEGORY in flags) {
-                val categoryIds = getCategories.await(current.id).map { it.id }
-                setAnimeCategories.await(target.id, categoryIds)
-            }
+                if (MigrationFlag.TRACK in flags && migratedTracks.isNotEmpty()) {
+                    insertTrack.awaitAll(migratedTracks)
+                }
 
-            // Move the tracker entries
-            if (MigrationFlag.TRACK in flags) {
-                getTracks.await(current.id).mapNotNull { track ->
-                    val updatedTrack = track.copy(animeId = target.id)
-
-                    val service = enhancedServices
-                        .firstOrNull { it.isTrackFrom(updatedTrack, current, currentSource) }
-
-                    if (service != null) {
-                        service.migrateTrack(updatedTrack, target, targetSource)
-                    } else {
-                        updatedTrack
+                if (MigrationFlag.CUSTOM_COVER in flags && current.hasCustomCover()) {
+                    try {
+                        coverCache.getCustomCoverFile(current.id).inputStream().use { stream ->
+                            coverCache.setCustomCoverToCache(target, stream)
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        logcat(LogPriority.ERROR, e) { "Could not copy the custom cover" }
                     }
                 }
-                    .takeIf { it.isNotEmpty() }
-                    ?.let { insertTrack.awaitAll(it) }
-            }
 
-            // Delete the downloads of the old anime
-            if (MigrationFlag.REMOVE_DOWNLOAD in flags && currentSource != null) {
-                // FOX fix: a download error must not stop the anime from moving to the new source.
-                try {
-                    downloadManager.deleteAnime(current, currentSource)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    logcat(LogPriority.ERROR, e) { "Could not delete the old downloads" }
-                }
-            }
-
-            // Copy the custom cover
-            if (MigrationFlag.CUSTOM_COVER in flags && current.hasCustomCover()) {
-                // FOX fix: close the stream, and keep going if the copy fails.
-                try {
-                    coverCache.getCustomCoverFile(current.id).inputStream().use { stream ->
-                        coverCache.setCustomCoverToCache(target, stream)
+                if (MigrationFlag.CUSTOM_BACKGROUND in flags && current.hasCustomBackground()) {
+                    try {
+                        backgroundCache.getCustomBackgroundFile(current.id).inputStream().use { stream ->
+                            backgroundCache.setCustomBackgroundToCache(target, stream)
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        logcat(LogPriority.ERROR, e) { "Could not copy the custom background" }
                     }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    logcat(LogPriority.ERROR, e) { "Could not copy the custom cover" }
                 }
-            }
 
-            // Copy the custom background
-            if (MigrationFlag.CUSTOM_BACKGROUND in flags && current.hasCustomBackground()) {
-                // FOX fix: close the stream, and keep going if the copy fails.
-                try {
-                    backgroundCache.getCustomBackgroundFile(current.id).inputStream().use { stream ->
-                        backgroundCache.setCustomBackgroundToCache(target, stream)
+                // Add the target to the library before removing the old entry or its downloads.
+                updateAnime.await(
+                    AnimeUpdate(
+                        id = target.id,
+                        favorite = true,
+                        episodeFlags = current.episodeFlags.takeIf { MigrationFlag.EXTRA in flags },
+                        viewerFlags = current.viewerFlags.takeIf { MigrationFlag.EXTRA in flags },
+                        dateAdded = if (replace) current.dateAdded else Instant.now().toEpochMilli(),
+                    ),
+                )
+
+                // Delete the downloads of the old anime only after the target is in the library.
+                if (MigrationFlag.REMOVE_DOWNLOAD in flags && currentSource != null) {
+                    try {
+                        downloadManager.deleteAnime(current, currentSource)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        logcat(LogPriority.ERROR, e) { "Could not delete the old downloads" }
                     }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    logcat(LogPriority.ERROR, e) { "Could not copy the custom background" }
+                }
+
+                // Remove the old entry last, so a failure above never loses it.
+                if (replace) {
+                    updateAnime.awaitUpdateFavorite(current.id, favorite = false)
                 }
             }
-
-            val currentAnimeUpdate = AnimeUpdate(
-                id = current.id,
-                favorite = false,
-                dateAdded = 0,
-            )
-                .takeIf { replace }
-            val targetAnimeUpdate = AnimeUpdate(
-                id = target.id,
-                favorite = true,
-                episodeFlags = current.episodeFlags.takeIf { MigrationFlag.EXTRA in flags },
-                viewerFlags = current.viewerFlags.takeIf { MigrationFlag.EXTRA in flags },
-                dateAdded = if (replace) current.dateAdded else Instant.now().toEpochMilli(),
-            )
-
-            updateAnime.awaitAll(listOfNotNull(currentAnimeUpdate, targetAnimeUpdate))
+            true
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Throwable) {
-            if (e is CancellationException) throw e
             logcat(LogPriority.ERROR, e)
+            false
         }
     }
 }

@@ -13,6 +13,8 @@ import eu.kanade.tachiyomi.data.track.EnhancedMangaTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.util.MangaUpdateMutex
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import mihon.domain.migration.model.MigrationFlag
 import tachiyomi.core.common.util.system.logcat
@@ -31,10 +33,14 @@ import java.time.Instant
 /**
  * Moves the data of one manga to the manga found on a new source.
  *
+ * Returns false when the target source is missing, when the target source fails, or when a
+ * write fails. The old entry stays in the library and its downloads stay on disk until the
+ * target entry is ready.
+ *
  * @param current the manga in the library.
  * @param target the manga on the new source. It does not have to be in the library.
  * @param replace true to replace [current] in the library, false to copy the data only.
- * @param presetFlags the data to move. When null, the saved manga migration settings are used.
+ * @param presetFlags the data to move. When null, the saved migration settings are used.
  */
 class MigrateMangaUseCase(
     private val sourceManager: MangaSourceManager,
@@ -58,132 +64,146 @@ class MigrateMangaUseCase(
         target: Manga,
         replace: Boolean,
         presetFlags: Set<MigrationFlag>? = null,
-    ) {
-        val targetSource = sourceManager.get(target.source) ?: return
+    ): Boolean {
+        val targetSource = sourceManager.get(target.source) ?: return false
         val currentSource = sourceManager.get(current.source)
         val flags = presetFlags
             ?: MigrationFlag.fromBit(sourcePreferences.mangaMigrationFlags().get())
 
-        try {
-            // Get the chapter list of the target manga first. One call, with the same lock the
-            // manga screens use, so the extension never runs two updates for one manga together.
-            try {
-                val knownChapters = getChaptersByMangaId.await(target.id).map { it.toSChapter() }
-                val update = MangaUpdateMutex.withLock(target.id) {
-                    targetSource.getMangaUpdate(
-                        manga = target.toSManga(),
-                        chapters = knownChapters,
-                        fetchDetails = true,
-                        fetchChapters = true,
-                    )
-                }
-                syncChaptersWithSource.await(update.chapters, target, targetSource, manualFetch = true)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // A broken chapter list must not stop the rest of the data from moving.
-                logcat(LogPriority.ERROR, e) { "Could not fetch the chapters of the new source" }
+        // Network work comes first. A failure or a cancel here writes nothing.
+        val fetchedChapters = try {
+            val knownChapters = getChaptersByMangaId.await(target.id).map { it.toSChapter() }
+            val update = MangaUpdateMutex.withLock(target.id) {
+                targetSource.getMangaUpdate(
+                    manga = target.toSManga(),
+                    chapters = knownChapters,
+                    fetchDetails = true,
+                    fetchChapters = true,
+                )
             }
+            update.chapters
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logcat(LogPriority.ERROR, e) { "Could not fetch the chapters of the new source" }
+            return false
+        }
 
-            // Copy the read state, the bookmark, the last page and the fetch date of each matching chapter
-            if (MigrationFlag.EPISODES in flags) {
-                val prevChapters = getChaptersByMangaId.await(current.id)
-                val chapters = getChaptersByMangaId.await(target.id)
+        // Read the data to copy before the commit, so a cancel during this step changes nothing.
+        val prevChapters = if (MigrationFlag.EPISODES in flags) {
+            getChaptersByMangaId.await(current.id)
+        } else {
+            emptyList()
+        }
+        val categoryIds = if (MigrationFlag.CATEGORY in flags) {
+            getCategories.await(current.id).map { it.id }
+        } else {
+            emptyList()
+        }
+        val migratedTracks = if (MigrationFlag.TRACK in flags) {
+            getTracks.await(current.id).mapNotNull { track ->
+                val updatedTrack = track.copy(mangaId = target.id)
+                val service = enhancedServices.firstOrNull {
+                    it.isTrackFrom(updatedTrack, current, currentSource)
+                }
+                if (service != null) {
+                    service.migrateTrack(updatedTrack, target, targetSource)
+                } else {
+                    updatedTrack
+                }
+            }
+        } else {
+            emptyList()
+        }
 
-                val maxChapterRead = prevChapters
-                    .filter { it.read }
-                    .maxOfOrNull { it.chapterNumber }
+        return try {
+            withContext(NonCancellable) {
+                syncChaptersWithSource.await(fetchedChapters, target, targetSource, manualFetch = true)
 
-                val updatedChapters = chapters.map { chapter ->
-                    var updatedChapter = chapter
-                    if (updatedChapter.isRecognizedNumber) {
-                        val prevChapter = prevChapters
-                            .find { it.isRecognizedNumber && it.chapterNumber == updatedChapter.chapterNumber }
+                // Copy the read state, the bookmark, the last page and the fetch date of each matching chapter
+                if (MigrationFlag.EPISODES in flags) {
+                    val chapters = getChaptersByMangaId.await(target.id)
+                    val maxChapterRead = prevChapters
+                        .filter { it.read }
+                        .maxOfOrNull { it.chapterNumber }
 
-                        if (prevChapter != null) {
-                            updatedChapter = updatedChapter.copy(
-                                read = prevChapter.read,
-                                dateFetch = prevChapter.dateFetch,
-                                bookmark = prevChapter.bookmark,
-                                lastPageRead = prevChapter.lastPageRead,
-                            )
-                        } else if (maxChapterRead != null && updatedChapter.chapterNumber <= maxChapterRead) {
-                            // Chapters that only exist on the new source stay read up to the last read number
-                            updatedChapter = updatedChapter.copy(read = true)
+                    val updatedChapters = chapters.map { chapter ->
+                        var updatedChapter = chapter
+                        if (updatedChapter.isRecognizedNumber) {
+                            val prevChapter = prevChapters
+                                .find { it.isRecognizedNumber && it.chapterNumber == updatedChapter.chapterNumber }
+
+                            if (prevChapter != null) {
+                                updatedChapter = updatedChapter.copy(
+                                    read = prevChapter.read,
+                                    dateFetch = prevChapter.dateFetch,
+                                    bookmark = prevChapter.bookmark,
+                                    lastPageRead = prevChapter.lastPageRead,
+                                )
+                            } else if (maxChapterRead != null && updatedChapter.chapterNumber <= maxChapterRead) {
+                                // Chapters that only exist on the new source stay read up to the last read number
+                                updatedChapter = updatedChapter.copy(read = true)
+                            }
                         }
+                        updatedChapter
                     }
-                    updatedChapter
+
+                    updateChapter.awaitAll(updatedChapters.map { it.toChapterUpdate() })
                 }
 
-                updateChapter.awaitAll(updatedChapters.map { it.toChapterUpdate() })
-            }
+                if (MigrationFlag.CATEGORY in flags) {
+                    setMangaCategories.await(target.id, categoryIds)
+                }
 
-            // Copy the categories
-            if (MigrationFlag.CATEGORY in flags) {
-                val categoryIds = getCategories.await(current.id).map { it.id }
-                setMangaCategories.await(target.id, categoryIds)
-            }
+                if (MigrationFlag.TRACK in flags && migratedTracks.isNotEmpty()) {
+                    insertTrack.awaitAll(migratedTracks)
+                }
 
-            // Move the tracker entries
-            if (MigrationFlag.TRACK in flags) {
-                getTracks.await(current.id).mapNotNull { track ->
-                    val updatedTrack = track.copy(mangaId = target.id)
-
-                    val service = enhancedServices
-                        .firstOrNull { it.isTrackFrom(updatedTrack, current, currentSource) }
-
-                    if (service != null) {
-                        service.migrateTrack(updatedTrack, target, targetSource)
-                    } else {
-                        updatedTrack
+                if (MigrationFlag.CUSTOM_COVER in flags && current.hasCustomCover()) {
+                    try {
+                        coverCache.getCustomCoverFile(current.id).inputStream().use { stream ->
+                            coverCache.setCustomCoverToCache(target, stream)
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        logcat(LogPriority.ERROR, e) { "Could not copy the custom cover" }
                     }
                 }
-                    .takeIf { it.isNotEmpty() }
-                    ?.let { insertTrack.awaitAll(it) }
-            }
 
-            // Delete the downloads of the old manga
-            if (MigrationFlag.REMOVE_DOWNLOAD in flags && currentSource != null) {
-                try {
-                    downloadManager.deleteManga(current, currentSource)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    logcat(LogPriority.ERROR, e) { "Could not delete the old downloads" }
-                }
-            }
+                // Add the target to the library before removing the old entry or its downloads.
+                updateManga.await(
+                    MangaUpdate(
+                        id = target.id,
+                        favorite = true,
+                        chapterFlags = current.chapterFlags.takeIf { MigrationFlag.EXTRA in flags },
+                        viewerFlags = current.viewerFlags.takeIf { MigrationFlag.EXTRA in flags },
+                        dateAdded = if (replace) current.dateAdded else Instant.now().toEpochMilli(),
+                    ),
+                )
 
-            // Copy the custom cover
-            if (MigrationFlag.CUSTOM_COVER in flags && current.hasCustomCover()) {
-                try {
-                    coverCache.getCustomCoverFile(current.id).inputStream().use { stream ->
-                        coverCache.setCustomCoverToCache(target, stream)
+                // Delete the downloads of the old manga only after the target is in the library.
+                if (MigrationFlag.REMOVE_DOWNLOAD in flags && currentSource != null) {
+                    try {
+                        downloadManager.deleteManga(current, currentSource)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        logcat(LogPriority.ERROR, e) { "Could not delete the old downloads" }
                     }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    logcat(LogPriority.ERROR, e) { "Could not copy the custom cover" }
+                }
+
+                // Remove the old entry last, so a failure above never loses it.
+                if (replace) {
+                    updateManga.awaitUpdateFavorite(current.id, favorite = false)
                 }
             }
-
-            val currentMangaUpdate = MangaUpdate(
-                id = current.id,
-                favorite = false,
-                dateAdded = 0,
-            )
-                .takeIf { replace }
-            val targetMangaUpdate = MangaUpdate(
-                id = target.id,
-                favorite = true,
-                chapterFlags = current.chapterFlags.takeIf { MigrationFlag.EXTRA in flags },
-                viewerFlags = current.viewerFlags.takeIf { MigrationFlag.EXTRA in flags },
-                dateAdded = if (replace) current.dateAdded else Instant.now().toEpochMilli(),
-            )
-
-            updateManga.awaitAll(listOfNotNull(currentMangaUpdate, targetMangaUpdate))
+            true
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Throwable) {
-            if (e is CancellationException) throw e
             logcat(LogPriority.ERROR, e)
+            false
         }
     }
 }

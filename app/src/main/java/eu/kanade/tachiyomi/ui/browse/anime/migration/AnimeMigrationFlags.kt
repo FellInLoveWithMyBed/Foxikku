@@ -7,6 +7,7 @@ import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
 import eu.kanade.tachiyomi.data.cache.AnimeCoverCache
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadCache
+import mihon.domain.migration.model.MigrationFlag
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
@@ -98,6 +99,17 @@ object AnimeMigrationFlags {
             }
         }
         return flags
+    }
+
+    /** Maps the dialog check boxes to the shared migration flags. */
+    fun toMigrationFlags(value: Int): Set<MigrationFlag> = buildSet {
+        if (hasEpisodes(value)) add(MigrationFlag.EPISODES)
+        if (hasCategories(value)) add(MigrationFlag.CATEGORY)
+        if (hasCustomCover(value)) add(MigrationFlag.CUSTOM_COVER)
+        if (hasCustomBackground(value)) add(MigrationFlag.CUSTOM_BACKGROUND)
+        if (hasDeleteDownloaded(value)) add(MigrationFlag.REMOVE_DOWNLOAD)
+        add(MigrationFlag.TRACK)
+        add(MigrationFlag.EXTRA)
     }
 
     /** Returns a bit map of selected flags. */

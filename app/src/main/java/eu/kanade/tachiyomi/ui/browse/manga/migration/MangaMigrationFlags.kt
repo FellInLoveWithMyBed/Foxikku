@@ -4,6 +4,7 @@ import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.entries.manga.model.hasCustomCover
 import eu.kanade.tachiyomi.data.cache.MangaCoverCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
+import mihon.domain.migration.model.MigrationFlag
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.categories
@@ -77,6 +78,16 @@ object MangaMigrationFlags {
             }
         }
         return flags
+    }
+
+    /** Maps the dialog check boxes to the shared migration flags. */
+    fun toMigrationFlags(value: Int): Set<MigrationFlag> = buildSet {
+        if (hasChapters(value)) add(MigrationFlag.EPISODES)
+        if (hasCategories(value)) add(MigrationFlag.CATEGORY)
+        if (hasCustomCover(value)) add(MigrationFlag.CUSTOM_COVER)
+        if (hasDeleteDownloaded(value)) add(MigrationFlag.REMOVE_DOWNLOAD)
+        add(MigrationFlag.TRACK)
+        add(MigrationFlag.EXTRA)
     }
 
     /** Returns a bit map of selected flags. */
