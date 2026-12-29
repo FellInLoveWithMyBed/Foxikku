@@ -43,9 +43,11 @@ import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
+import logcat.LogPriority
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.launchUI
 import tachiyomi.core.common.util.lang.withNonCancellableContext
+import tachiyomi.core.common.util.system.logcat
 import tachiyomi.data.source.anime.mapSourceToDomainSource
 import tachiyomi.domain.source.anime.interactor.GetAnimeSourcesWithNonLibraryAnime
 import tachiyomi.domain.source.anime.model.AnimeSource
@@ -57,12 +59,14 @@ import tachiyomi.i18n.action_cancel
 import tachiyomi.i18n.action_delete
 import tachiyomi.i18n.action_ok
 import tachiyomi.i18n.action_select_all
+import tachiyomi.i18n.action_select_inverse
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.i18n.aniyomi.clear_database_confirmation
 import tachiyomi.i18n.aniyomi.pref_clear_anime_database
 import tachiyomi.i18n.clear_database_completed
 import tachiyomi.i18n.clear_database_source_item_count
 import tachiyomi.i18n.database_clean
+import tachiyomi.i18n.internal_error
 import tachiyomi.mi.data.AnimeDatabase
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
@@ -93,10 +97,16 @@ class ClearAnimeDatabaseScreen : Screen() {
                             TextButton(
                                 onClick = {
                                     scope.launchUI {
-                                        model.removeAnimeBySourceId()
-                                        model.clearSelection()
-                                        model.hideConfirmation()
-                                        context.toast(MR.strings.clear_database_completed)
+                                        // FOX --> report success or failure and keep the selection on failure
+                                        if (model.removeAnimeBySourceId()) {
+                                            model.clearSelection()
+                                            model.hideConfirmation()
+                                            context.toast(MR.strings.clear_database_completed)
+                                        } else {
+                                            model.hideConfirmation()
+                                            context.toast(MR.strings.internal_error)
+                                        }
+                                        // FOX <--
                                     }
                                 },
                             ) {
@@ -129,7 +139,9 @@ class ClearAnimeDatabaseScreen : Screen() {
                                                 onClick = model::selectAll,
                                             ),
                                             AppBar.Action(
-                                                title = stringResource(MR.strings.action_select_all),
+                                                // FOX --> was action_select_all by mistake
+                                                title = stringResource(MR.strings.action_select_inverse),
+                                                // FOX <--
                                                 icon = Icons.Outlined.FlipToBack,
                                                 onClick = model::invertSelection,
                                             ),
@@ -293,17 +305,25 @@ private class ClearAnimeDatabaseScreenModel : StateScreenModel<ClearAnimeDatabas
         return Pair(ids, orphaned)
     }
 
-    suspend fun removeAnimeBySourceId() = withNonCancellableContext {
-        val state = state.value as? State.Ready ?: return@withNonCancellableContext
+    suspend fun removeAnimeBySourceId(): Boolean = withNonCancellableContext {
+        val state = state.value as? State.Ready ?: return@withNonCancellableContext false
         val selected = state.items.filter { it.id in state.selection }
 
         val animeIds = selected.flatMap { it.ids }
         val orphaned = selected.flatMap { it.orphaned }
             .filterNot { it in animeIds }
 
-        database.animesQueries.deleteAnimesNotInLibraryByAnimeIds(animeIds)
-        database.animesQueries.removeParentIdByIds(orphaned)
-        database.animehistoryQueries.removeResettedHistory()
+        // FOX --> catch a database failure, so the screen stays usable and the UI can report it
+        try {
+            database.animesQueries.deleteAnimesNotInLibraryByAnimeIds(animeIds)
+            database.animesQueries.removeParentIdByIds(orphaned)
+            database.animehistoryQueries.removeResettedHistory()
+            true
+        } catch (e: Exception) {
+            logcat(LogPriority.ERROR, e) { "Failed to clear the anime database" }
+            false
+        }
+        // FOX <--
     }
 
     fun toggleSelection(source: AnimeSource) = mutableState.update { state ->

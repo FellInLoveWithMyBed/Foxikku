@@ -37,10 +37,12 @@ import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
+import logcat.LogPriority
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.launchUI
 import tachiyomi.core.common.util.lang.withNonCancellableContext
+import tachiyomi.core.common.util.system.logcat
 import tachiyomi.data.Database
 import tachiyomi.domain.source.manga.interactor.GetMangaSourcesWithNonLibraryManga
 import tachiyomi.domain.source.manga.model.MangaSourceWithCount
@@ -57,6 +59,7 @@ import tachiyomi.i18n.aniyomi.pref_clear_manga_database
 import tachiyomi.i18n.clear_database_completed
 import tachiyomi.i18n.clear_database_source_item_count
 import tachiyomi.i18n.database_clean
+import tachiyomi.i18n.internal_error
 import tachiyomi.presentation.core.components.LazyColumnWithAction
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
@@ -87,10 +90,16 @@ class ClearDatabaseScreen : Screen() {
                             TextButton(
                                 onClick = {
                                     scope.launchUI {
-                                        model.removeMangaBySourceId()
-                                        model.clearSelection()
-                                        model.hideConfirmation()
-                                        context.toast(MR.strings.clear_database_completed)
+                                        // FOX --> report success or failure and keep the selection on failure
+                                        if (model.removeMangaBySourceId()) {
+                                            model.clearSelection()
+                                            model.hideConfirmation()
+                                            context.toast(MR.strings.clear_database_completed)
+                                        } else {
+                                            model.hideConfirmation()
+                                            context.toast(MR.strings.internal_error)
+                                        }
+                                        // FOX <--
                                     }
                                 },
                             ) {
@@ -218,10 +227,18 @@ private class ClearDatabaseScreenModel : StateScreenModel<ClearDatabaseScreenMod
         }
     }
 
-    suspend fun removeMangaBySourceId() = withNonCancellableContext {
-        val state = state.value as? State.Ready ?: return@withNonCancellableContext
-        database.mangasQueries.deleteMangasNotInLibraryBySourceIds(state.selection)
-        database.historyQueries.removeResettedHistory()
+    suspend fun removeMangaBySourceId(): Boolean = withNonCancellableContext {
+        val state = state.value as? State.Ready ?: return@withNonCancellableContext false
+        // FOX --> catch a database failure, so the screen stays usable and the UI can report it
+        try {
+            database.mangasQueries.deleteMangasNotInLibraryBySourceIds(state.selection)
+            database.historyQueries.removeResettedHistory()
+            true
+        } catch (e: Exception) {
+            logcat(LogPriority.ERROR, e) { "Failed to clear the manga database" }
+            false
+        }
+        // FOX <--
     }
 
     fun toggleSelection(source: Source) = mutableState.update { state ->
