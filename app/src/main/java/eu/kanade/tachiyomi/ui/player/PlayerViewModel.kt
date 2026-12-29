@@ -147,6 +147,11 @@ import tachiyomi.i18n.aniyomi.player_intro_skipped
 import tachiyomi.i18n.aniyomi.player_skip_action
 import tachiyomi.i18n.aniyomi.select_hoster_from_empty_list
 import tachiyomi.i18n.aniyomi.toast_sleep_timer_ended
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.player_audio_open_failed
+import tachiyomi.i18n.fox.player_subtitle_open_failed
+import tachiyomi.i18n.fox.player_video_load_failed
+import tachiyomi.i18n.fox.player_videos_load_failed
 import tachiyomi.i18n.off
 import tachiyomi.source.local.entries.anime.isLocal
 import uy.kohesive.injekt.Injekt
@@ -473,28 +478,44 @@ class PlayerViewModel @JvmOverloads constructor(
         }
     }
 
+    // FOX --> the track the user picked by hand, kept by name so the same track is picked again
+    // on the next episode when the source offers a track with that name. Empty means Off.
+    private var manualAudioName: String? = null
+    private var manualSubName: String? = null
+    // FOX <--
+
     /**
      * When all subtitle/audio tracks are loaded, select the preferred one based on preferences,
      * or select the first one in the list if trackSelect fails.
      */
     fun onFinishLoadingTracks() {
+        // FOX --> a track picked by hand in the previous episode wins over the language preference
+        val manualSubId = manualSubName?.let { name ->
+            if (name.isEmpty()) -1 else subtitleTracks.value.firstOrNull { it.name == name }?.id
+        }
         val preferredSubtitle = trackSelect.getPreferredTrackIndex(subtitleTracks.value)
-        (preferredSubtitle ?: subtitleTracks.value.firstOrNull())?.let {
-            activity.player.sid = it.id
+        val subId = manualSubId ?: (preferredSubtitle ?: subtitleTracks.value.firstOrNull())?.id
+        if (subId != null) {
+            activity.player.sid = subId
             activity.player.secondarySid = -1
             // FOX --> mpv sends no sid change when the track is already the current one, so
             // the sheet would show nothing as selected. Set the state here as well, like Anikku v0.2.1
-            updateSubtitle(it.id, -1)
+            updateSubtitle(subId, -1)
             // FOX <--
         }
 
+        val manualAudioId = manualAudioName?.let { name ->
+            if (name.isEmpty()) -1 else audioTracks.value.firstOrNull { it.name == name }?.id
+        }
         val preferredAudio = trackSelect.getPreferredTrackIndex(audioTracks.value, subtitle = false)
-        (preferredAudio ?: audioTracks.value.getOrNull(1))?.let {
-            activity.player.aid = it.id
+        val audioId = manualAudioId ?: (preferredAudio ?: audioTracks.value.getOrNull(1))?.id
+        if (audioId != null) {
+            activity.player.aid = audioId
             // FOX --> same as above for the audio track (external audio tracks included)
-            updateAudio(it.id)
+            updateAudio(audioId)
             // FOX <--
         }
+        // FOX <--
 
         isLoadingTracks.update { _ -> true }
         updateIsLoadingEpisode(false)
@@ -542,8 +563,13 @@ class PlayerViewModel @JvmOverloads constructor(
     fun addAudio(uri: Uri) {
         val url = uri.toString()
         val isContentUri = url.startsWith("content://")
+        // FOX --> tell the user when the picked audio file cannot be opened
         val path = (if (isContentUri) uri.openContentFd(activity) else url)
-            ?: return
+        if (path == null) {
+            activity.runOnUiThread { activity.toast(FXMR.strings.player_audio_open_failed) }
+            return
+        }
+        // FOX <--
         val name = if (isContentUri) uri.getFileName(activity) else null
         if (name == null) {
             MPVLib.command(arrayOf("audio-add", path, "cached"))
@@ -556,6 +582,8 @@ class PlayerViewModel @JvmOverloads constructor(
         activity.player.aid = id
         // FOX --> show the tapped track as selected even when aid already has this value
         updateAudio(id)
+        // FOX --> remember the choice by name for the next episode
+        manualAudioName = if (id == -1) "" else audioTracks.value.firstOrNull { it.id == id }?.name
         // FOX <--
     }
 
@@ -566,8 +594,13 @@ class PlayerViewModel @JvmOverloads constructor(
     fun addSubtitle(uri: Uri) {
         val url = uri.toString()
         val isContentUri = url.startsWith("content://")
+        // FOX --> tell the user when the picked subtitle file cannot be opened
         val path = (if (isContentUri) uri.openContentFd(activity) else url)
-            ?: return
+        if (path == null) {
+            activity.runOnUiThread { activity.toast(FXMR.strings.player_subtitle_open_failed) }
+            return
+        }
+        // FOX <--
         val name = if (isContentUri) uri.getFileName(activity) else null
         if (name == null) {
             MPVLib.command(arrayOf("sub-add", path, "cached"))
@@ -595,6 +628,14 @@ class PlayerViewModel @JvmOverloads constructor(
         }
         activity.player.secondarySid = _selectedSubtitles.value.second
         activity.player.sid = _selectedSubtitles.value.first
+        // FOX --> remember the primary subtitle choice by name for the next episode
+        val primarySub = _selectedSubtitles.value.first
+        manualSubName = if (primarySub == -1) {
+            ""
+        } else {
+            subtitleTracks.value.firstOrNull { it.id == primarySub }?.name
+        }
+        // FOX <--
     }
 
     fun updateSubtitle(sid: Int, secondarySid: Int) {
@@ -1190,6 +1231,18 @@ class PlayerViewModel @JvmOverloads constructor(
             field = value
         }
 
+    // FOX --> the server and quality picked by hand, used for the next episode when it offers the
+    // same server name
+    private var preferredHosterName: String? = null
+    private var preferredVideoIndex = -1
+
+    fun savedQualityFor(hosterList: List<Hoster>): Pair<Int, Int> {
+        if (preferredVideoIndex < 0) return Pair(-1, -1)
+        val index = hosterList.indexOfFirst { it.hosterName == preferredHosterName }
+        return if (index == -1) Pair(-1, -1) else Pair(index, preferredVideoIndex)
+    }
+    // FOX <--
+
     /**
      * The episode id of the currently loaded episode. Used to restore from process kill.
      */
@@ -1512,6 +1565,20 @@ class PlayerViewModel @JvmOverloads constructor(
                 }
 
                 throw e
+            } catch (e: ExceptionWithStringResource) {
+                // FOX --> name the problem and close the player, instead of an uncaught failure
+                logcat(LogPriority.ERROR, e)
+                withUIContext { activity.setInitialEpisodeError(e) }
+            } catch (e: Exception) {
+                logcat(LogPriority.ERROR, e)
+                withUIContext {
+                    activity.setInitialEpisodeError(
+                        ExceptionWithStringResource(
+                            e.message ?: "Could not load episode videos",
+                            FXMR.strings.player_videos_load_failed,
+                        ),
+                    )
+                }
             }
         }
     }
@@ -1576,6 +1643,10 @@ class PlayerViewModel @JvmOverloads constructor(
         _currentVideo.update { _ -> resolvedVideo }
 
         qualityIndex = Pair(hosterIndex, videoIndex)
+        // FOX --> remember the picked server and quality for the next episode
+        preferredHosterName = hosterList.value.getOrNull(hosterIndex)?.hosterName
+        preferredVideoIndex = videoIndex
+        // FOX <--
 
         viewModelScope.launchIO {
             loadThumbnails(resolvedVideo, source)
@@ -1604,14 +1675,29 @@ class PlayerViewModel @JvmOverloads constructor(
         }
 
         viewModelScope.launchIO {
-            val success = loadVideo(currentSource.value, video, hosterIndex, videoIndex)
-            if (success) {
-                if (sheetShown.value == Sheets.QualityTracks) {
-                    dismissSheet()
+            // FOX --> a server that cannot load shows a message and keeps the other servers listed
+            try {
+                val success = loadVideo(currentSource.value, video, hosterIndex, videoIndex)
+                if (success) {
+                    if (sheetShown.value == Sheets.QualityTracks) {
+                        dismissSheet()
+                    }
+                } else {
+                    updateIsLoadingEpisode(false)
+                    withUIContext { activity.toast(FXMR.strings.player_video_load_failed) }
                 }
-            } else {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: ExceptionWithStringResource) {
+                logcat(LogPriority.ERROR, e)
                 updateIsLoadingEpisode(false)
+                withUIContext { activity.setInitialEpisodeError(e) }
+            } catch (e: Exception) {
+                logcat(LogPriority.ERROR, e)
+                updateIsLoadingEpisode(false)
+                withUIContext { activity.toast(FXMR.strings.player_video_load_failed) }
             }
+            // FOX <--
         }
     }
 

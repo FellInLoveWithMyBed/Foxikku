@@ -32,6 +32,7 @@ import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import logcat.LogPriority
+import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.launchUI
 import tachiyomi.core.common.util.lang.withIOContext
@@ -51,6 +52,8 @@ import tachiyomi.domain.track.anime.interactor.GetAnimeTracks
 import tachiyomi.domain.track.anime.interactor.InsertAnimeTrack
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.i18n.aniyomi.http_server_start_failure
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.cannot_open_episode
 import tachiyomi.source.local.entries.anime.LocalAnimeSource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -189,7 +192,9 @@ class ExternalIntents {
      * @param e the exception error to be displayed.
      */
     private suspend fun makeErrorToast(context: Context, e: Exception?) {
-        withUIContext { context.toast(e?.message ?: "Cannot open episode") }
+        // FOX --> a translated fallback instead of a hardcoded English text
+        withUIContext { context.toast(e?.message ?: context.stringResource(FXMR.strings.cannot_open_episode)) }
+        // FOX <--
     }
 
     /**

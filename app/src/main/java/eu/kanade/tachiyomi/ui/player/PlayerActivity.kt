@@ -122,6 +122,7 @@ import tachiyomi.i18n.cover_updated
 import tachiyomi.i18n.notification_cover_update_failed
 import tachiyomi.i18n.notification_first_add_to_library
 import tachiyomi.i18n.picture_saved
+import tachiyomi.i18n.unknown_error
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.io.IOException
@@ -1228,12 +1229,15 @@ class PlayerActivity : BaseActivity() {
                             )
 
                             else -> {
+                                // FOX --> keep the server and quality picked in the previous episode
+                                val savedQuality = viewModel.savedQualityFor(switchMethod.hosterList)
                                 viewModel.loadHosters(
                                     source = switchMethod.source,
                                     hosterList = switchMethod.hosterList,
-                                    hosterIndex = -1,
-                                    videoIndex = -1,
+                                    hosterIndex = savedQuality.first,
+                                    videoIndex = savedQuality.second,
                                 )
+                                // FOX <--
                             }
                         }
                     } else {
@@ -1339,11 +1343,14 @@ class PlayerActivity : BaseActivity() {
      * Called from the presenter if the initial load couldn't load the videos of the episode. In
      * this case the activity is closed and a toast is shown to the user.
      */
-    private fun setInitialEpisodeError(error: Throwable) {
+    internal fun setInitialEpisodeError(error: Throwable) {
         if (error is PlayerViewModel.ExceptionWithStringResource) {
             toast(error.stringResource)
         } else {
-            toast(error.message)
+            // FOX --> an error with no text must still show a message
+            val text = error.message
+            if (text != null) toast(text) else toast(MR.strings.unknown_error)
+            // FOX <--
         }
         logcat(LogPriority.ERROR, error)
         finish()
