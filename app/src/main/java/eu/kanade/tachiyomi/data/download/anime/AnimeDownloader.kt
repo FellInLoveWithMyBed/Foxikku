@@ -139,6 +139,12 @@ class AnimeDownloader(
     private val queueWake = MutableStateFlow(0)
 
     /**
+     * Whether the downloader is paused
+     */
+    @Volatile
+    var isPaused: Boolean = false
+
+    /**
      * Preference for user's choice of external downloader
      */
     private val preferences: DownloadPreferences by injectLazy()
@@ -155,12 +161,16 @@ class AnimeDownloader(
         get() = networkService.client
     // FOX <--
 
-    init {
-        scope.launch {
-            val episodes = async { store.restore() }
-            addAllToQueue(episodes.await())
-        }
+    // FOX --> keep the restore job, so a restarted download job waits for the saved queue
+    private val restoreJob = scope.launch {
+        val episodes = async { store.restore() }
+        addAllToQueue(episodes.await())
     }
+
+    suspend fun awaitRestore() {
+        restoreJob.join()
+    }
+    // FOX <--
 
     /**
      * Starts the downloader. It doesn't do anything if it's already running or there isn't anything
@@ -177,13 +187,20 @@ class AnimeDownloader(
         if (pending.isEmpty()) {
             return false
         }
-        val hadFinished = pending.any { it.status == AnimeDownload.State.ERROR }
-        pending.forEach { if (it.status != AnimeDownload.State.QUEUE) it.status = AnimeDownload.State.QUEUE }
+
+        isPaused = false
 
         if (isRunning) {
-            // A retried download stays in the queue, so wake the running job to pick it up.
-            if (hadFinished) queueWake.update { it + 1 }
+            // FOX --> only failed downloads go back to the queue; running downloads keep their state
+            val failed = pending.filter { it.status == AnimeDownload.State.ERROR }
+            if (failed.isEmpty()) {
+                return true
+            }
+            failed.forEach { it.status = AnimeDownload.State.QUEUE }
+            queueWake.update { it + 1 }
+            // FOX <--
         } else {
+            pending.forEach { if (it.status != AnimeDownload.State.QUEUE) it.status = AnimeDownload.State.QUEUE }
             launchDownloaderJob()
         }
 
@@ -200,15 +217,21 @@ class AnimeDownloader(
             .forEach { it.status = AnimeDownload.State.ERROR }
 
         if (reason != null) {
+            // FOX --> dismiss the progress notification and clear the pause state on a network stop
+            notifier.dismissProgress()
             notifier.onWarning(reason)
+            isPaused = false
             return
+            // FOX <--
         }
 
-        if (queueState.value.isNotEmpty()) {
+        if (isPaused && queueState.value.isNotEmpty()) {
             notifier.onPaused()
         } else {
             notifier.onComplete()
         }
+
+        isPaused = false
 
         AnimeDownloadJob.stop(context)
     }
@@ -221,6 +244,7 @@ class AnimeDownloader(
         queueState.value
             .filter { it.status == AnimeDownload.State.DOWNLOADING }
             .forEach { it.status = AnimeDownload.State.QUEUE }
+        isPaused = true
     }
 
     /**

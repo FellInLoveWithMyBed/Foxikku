@@ -63,6 +63,8 @@ class AnimeDownloadManager(
     val queueState
         get() = downloader.queueState
 
+    suspend fun awaitRestore() = downloader.awaitRestore()
+
     // For use by DownloadService only
     fun downloaderStart() = downloader.start()
     fun downloaderStop(reason: String? = null) = downloader.stop(reason)
@@ -74,7 +76,12 @@ class AnimeDownloadManager(
      * Tells the downloader to begin downloads.
      */
     fun startDownloads() {
-        if (downloader.isRunning) return
+        // FOX --> wake a running downloader, so Retry all failed works while another download runs
+        if (downloader.isRunning) {
+            downloader.start()
+            return
+        }
+        // FOX <--
 
         if (AnimeDownloadJob.isRunning(context)) {
             downloader.start()
@@ -87,7 +94,10 @@ class AnimeDownloadManager(
      * Tells the downloader to pause downloads.
      */
     fun pauseDownloads() {
+        // FOX --> pause keeps the active items queued instead of marking them as errors
+        downloader.pause()
         downloader.stop()
+        // FOX <--
     }
 
     /**

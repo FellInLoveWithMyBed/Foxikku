@@ -54,7 +54,6 @@ import okio.buffer
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.storage.extension
 import tachiyomi.core.common.util.lang.launchIO
-import tachiyomi.core.common.util.lang.launchNow
 import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.system.ImageUtil
 import tachiyomi.core.common.util.system.logcat
@@ -143,12 +142,16 @@ class MangaDownloader(
     @Volatile
     var isPaused: Boolean = false
 
-    init {
-        launchNow {
-            val chapters = async { store.restore() }
-            addAllToQueue(chapters.await())
-        }
+    // FOX --> keep the restore job, so a restarted download job waits for the saved queue
+    private val restoreJob = scope.launch {
+        val chapters = async { store.restore() }
+        addAllToQueue(chapters.await())
     }
+
+    suspend fun awaitRestore() {
+        restoreJob.join()
+    }
+    // FOX <--
 
     /**
      * Starts the downloader. It doesn't do anything if it's already running or there isn't anything
@@ -165,15 +168,20 @@ class MangaDownloader(
         if (pending.isEmpty()) {
             return false
         }
-        val hadFinished = pending.any { it.status == MangaDownload.State.ERROR }
-        pending.forEach { if (it.status != MangaDownload.State.QUEUE) it.status = MangaDownload.State.QUEUE }
 
         isPaused = false
 
         if (isRunning) {
-            // A retried download stays in the queue, so wake the running job to pick it up.
-            if (hadFinished) queueWake.update { it + 1 }
+            // FOX --> only failed downloads go back to the queue; running downloads keep their state
+            val failed = pending.filter { it.status == MangaDownload.State.ERROR }
+            if (failed.isEmpty()) {
+                return true
+            }
+            failed.forEach { it.status = MangaDownload.State.QUEUE }
+            queueWake.update { it + 1 }
+            // FOX <--
         } else {
+            pending.forEach { if (it.status != MangaDownload.State.QUEUE) it.status = MangaDownload.State.QUEUE }
             launchDownloaderJob()
         }
 
@@ -190,8 +198,12 @@ class MangaDownloader(
             .forEach { it.status = MangaDownload.State.ERROR }
 
         if (reason != null) {
+            // FOX --> dismiss the progress notification and clear the pause state on a network stop
+            notifier.dismissProgress()
             notifier.onWarning(reason)
+            isPaused = false
             return
+            // FOX <--
         }
 
         if (isPaused && queueState.value.isNotEmpty()) {

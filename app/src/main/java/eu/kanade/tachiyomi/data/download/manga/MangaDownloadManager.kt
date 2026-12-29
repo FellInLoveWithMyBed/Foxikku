@@ -66,6 +66,8 @@ class MangaDownloadManager(
         get() = downloader.queueState
 
     // For use by DownloadService only
+    suspend fun awaitRestore() = downloader.awaitRestore()
+
     fun downloaderStart() = downloader.start()
     fun downloaderStop(reason: String? = null) = downloader.stop(reason)
 
@@ -76,7 +78,12 @@ class MangaDownloadManager(
      * Tells the downloader to begin downloads.
      */
     fun startDownloads() {
-        if (downloader.isRunning) return
+        // FOX --> wake a running downloader, so Retry all failed works while another download runs
+        if (downloader.isRunning) {
+            downloader.start()
+            return
+        }
+        // FOX <--
 
         if (MangaDownloadJob.isRunning(context)) {
             downloader.start()
@@ -369,6 +376,35 @@ class MangaDownloadManager(
             logcat(LogPriority.ERROR) { "Failed to rename source download folder: ${oldFolder.name}" }
         }
     }
+
+    // FOX --> keep the download folder in line with an edited manga title
+    suspend fun renameManga(source: MangaSource, oldTitle: String, newTitle: String) {
+        val oldName = provider.getMangaDirName(oldTitle)
+        val newName = provider.getMangaDirName(newTitle)
+        if (oldName == newName) return
+
+        val sourceDir = provider.findSourceDir(source) ?: return
+        val oldDir = sourceDir.findFile(oldName)?.takeIf { it.isDirectory } ?: return
+        if (sourceDir.findFile(newName) != null) {
+            logcat(LogPriority.WARN) { "Download folder already exists for title: $newName" }
+            return
+        }
+
+        if (oldName.equals(newName, ignoreCase = true)) {
+            val tempName = newName + MangaDownloader.TMP_DIR_SUFFIX
+            if (!oldDir.renameTo(tempName)) {
+                logcat(LogPriority.ERROR) { "Failed to rename manga download folder: $oldName" }
+                return
+            }
+        }
+
+        if (oldDir.renameTo(newName)) {
+            cache.invalidateCache()
+        } else {
+            logcat(LogPriority.ERROR) { "Failed to rename manga download folder: $oldName" }
+        }
+    }
+    // FOX <--
 
     /**
      * Renames an already downloaded chapter

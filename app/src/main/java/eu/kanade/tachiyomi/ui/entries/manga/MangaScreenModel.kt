@@ -120,6 +120,7 @@ import tachiyomi.i18n.aniyomi.trackers_updated_summary_manga
 import tachiyomi.i18n.chapter_settings_updated
 import tachiyomi.i18n.confirm_tracker_update
 import tachiyomi.i18n.delete_downloads_for_manga
+import tachiyomi.i18n.internal_error
 import tachiyomi.i18n.no_chapters_error
 import tachiyomi.i18n.track_error
 import tachiyomi.source.local.entries.manga.isLocal
@@ -558,7 +559,12 @@ class MangaScreenModel(
 
     private fun moveMangaToCategory(categoryIds: List<Long>) {
         screenModelScope.launchIO {
-            setMangaCategories.await(mangaId, categoryIds)
+            // FOX --> show a message when the database does not save the new categories
+            val saved = setMangaCategories.await(mangaId, categoryIds)
+            if (!saved) {
+                withUIContext { context.toast(MR.strings.internal_error) }
+            }
+            // FOX <--
         }
     }
 
@@ -1239,28 +1245,36 @@ class MangaScreenModel(
     }
 
     fun saveCustomMangaInfo(info: CustomMangaInfo) {
+        val oldManga = successState?.manga
+        val source = successState?.source
         screenModelScope.launchIO {
             if (info.isEmpty) {
                 resetCustomMangaInfo.reset(info.id)
             } else {
                 setCustomMangaInfo.set(info)
             }
-            refreshCustomMangaState(info.id)
+            refreshCustomMangaState(info.id, oldManga, source)
         }
     }
 
     fun resetCustomMangaInfo() {
         val manga = successState?.manga ?: return
+        val source = successState?.source
         screenModelScope.launchIO {
             resetCustomMangaInfo.reset(manga.id)
-            refreshCustomMangaState(manga.id)
+            refreshCustomMangaState(manga.id, manga, source)
         }
     }
 
     // The manga query does not watch custom_manga_info, so it does not re-emit after a save or reset.
     // Read the manga again to show the edited values without leaving the screen.
-    private suspend fun refreshCustomMangaState(mangaId: Long) {
+    private suspend fun refreshCustomMangaState(mangaId: Long, oldManga: Manga?, source: MangaSource?) {
         val updatedManga = mangaRepository.getMangaById(mangaId)
+        // FOX --> keep the download folder in line with an edited title
+        if (oldManga != null && source != null && oldManga.title != updatedManga.title) {
+            downloadManager.renameManga(source, oldManga.title, updatedManga.title)
+        }
+        // FOX <--
         updateSuccessState { it.copy(manga = updatedManga, dialog = null) }
     }
     // FOX <--

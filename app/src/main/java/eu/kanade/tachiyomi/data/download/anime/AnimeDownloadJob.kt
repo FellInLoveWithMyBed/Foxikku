@@ -54,6 +54,9 @@ class AnimeDownloadJob(context: Context, workerParams: WorkerParameters) : Corou
     }
 
     override suspend fun doWork(): Result {
+        // FOX --> wait for the saved queue before starting a download after a restart
+        downloadManager.awaitRestore()
+        // FOX <--
         var networkCheck = checkNetworkState(
             applicationContext.activeNetworkState(),
             downloadPreferences.downloadOnlyOverWifi().get(),
