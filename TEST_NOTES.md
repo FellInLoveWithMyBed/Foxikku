@@ -487,3 +487,35 @@ Phone checks for Courier:
 3. Airplane mode: add an entry, change score, mark seen. Each should show a toast and keep local state. Let the token expire (or revoke in the service) and refresh: check the track error toast.
 4. Tracking settings: toggle the switches, check sync from service pulls chapters, logout one service and check the other stays logged in and its tracks remain.
 5. Anime detail: next episode button, season numbers, filler tag, sort and order, unseen filter, downloaded state, restart and check they persist. Mark previous as watched, toggle fillermark, delete downloads with confirm, delete episodes confirm, remove from library and choose delete downloads.
+
+## 36. Private extension failure messages, appearance, language and statistics (Fixer, 29 Dec 2026)
+
+Commits `5e2522fcf`, `12c239285`, `f98299187`, `56b6ddd39`. Full `:app:testDebugUnitTest` GREEN: 249 tests, 0 failures, 0 errors (`Fixer Home/buffy-tests-29dec.log`). This suite included other agents' current worktree changes; our 6 new tests are green (`ExtensionInstallValidationTest` +1, `PlayerOrientationTest` 2, `AmoledColorSchemeTest` 2, `NavStyleTest` 1). Whole-repo `spotlessCheck` GREEN (`Fixer Home/buffy-spotless3-29dec.log`). No device run, no push.
+
+Fixed:
+- Private extension update failures now show a toast from the manga and anime loaders/installers: invalid package, downgrade, unsigned package, signature mismatch, copy/save failure, and temp file read/delete failure. The old extension file and its downloads stay as before. New base strings (Quill to translate in `i18n-fox`): `extension_install_failed`, `extension_update_downgrade`, `extension_update_unsigned`, `extension_update_signature_mismatch`, `extension_update_copy_failed`.
+- AMOLED pure black: background, surface, surfaceVariant and all surfaceContainer colors are now black for all themes, plus XML surfaceVariant and surfaceContainerLow/Lowest in the night theme. Dialogs and containers no longer use dark grey.
+- Player orientation: `ReverseLandscape` mapped to `SCREEN_ORIENTATION_REVERSE_PORTRAIT`; it now maps to reverse landscape. Added `PlayerOrientation.toActivityOrientation()`.
+- Navigation layout: `HomeScreen` cached the More tab when the screen model was created, so a layout change left Back/start logic on the old tab. It now reads the saved `navStyle.moreTab` live.
+- Language: extension language headers kept the localized name from the screen model; they now keep the language code and resolve the name in Compose with `LocalContext`, so they change right after a language switch. The Feed source subtitle is now resolved in Compose from the source, saved search and current locale.
+- Statistics: manga and anime stats models now collect the library flows, so the numbers update after reading without a restart; an ended flow shows the Retry state. Anime season entries now count episodes, viewed episodes and watch time from their child season episodes.
+
+Already correct (checked in code, not on a device):
+- Theme choices (mode, app theme, AMOLED switch, custom color/style) persist in preferences and recreate the Activity; `App.onCreate` restores the theme mode. Root Compose content wraps the app in `TachiyomiTheme`; dynamic MONET color uses `MonetColorScheme`.
+- Reader and player position: theme recreate saves state (`rememberSaveable` / saved state and player position persistence). No device check.
+- No app-wide orientation setting exists. The player default orientation is respected. Only per-entry reader orientation exists.
+- Navigation style is saved in `bottom_rail_nav_style`. No separate user-defined tab-order setting exists.
+- Language: `AppCompatDelegate.setApplicationLocales` recreates the Activity; manifest locale config and `autoStoreLocales=true` keep the choice after restart.
+- Manga stats library counts query the library view, read chapter counts and total chapters; total read duration comes from the history query. Counts count completed entries with 0 unread chapters as completed.
+
+Old-language screens or cases still possible:
+- On Android 12 and lower, strings formatted in ScreenModels with the `Application` context (for example manga/anime screen snackbars and dialogs, track dialogs, cover/image actions, backup/restore notifications) can stay in the old language until restart. Android 13+ updates app resources automatically. Needs Courier device check.
+- The `Navigation Style` title in `SettingsAppearanceScreen` is hardcoded English (not a translated string).
+- Notifications already posted before the change stay in the old language until posted again.
+
+Phone checks for Courier:
+1. Private extension update with wrong signature, downgrade and failed copy: check the toast appears and the old extension still works.
+2. Switch each theme choice and AMOLED, open dialogs (filter, delete confirm, tracker) and check surfaces are pure black. Rotate/check player reverse landscape.
+3. Change navigation layout in appearance, restart, and check the More/back/start tab behavior.
+4. Change app language, check Manga/Anime Extensions headers and Feed subtitles change at once, open several other screens and list any that stay old, then restart and check the language is kept.
+5. Read one chapter/episode, open Stats without restart and check the numbers change and match History/read chapters. Check an anime with child seasons.
