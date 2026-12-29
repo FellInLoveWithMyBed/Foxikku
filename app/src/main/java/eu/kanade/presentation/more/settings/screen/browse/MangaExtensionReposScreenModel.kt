@@ -6,12 +6,15 @@ import cafe.adriel.voyager.core.model.screenModelScope
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.source.service.SourcePreferences
 import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
+import logcat.LogPriority
 import mihon.domain.extensionrepo.manga.interactor.CreateMangaExtensionRepo
 import mihon.domain.extensionrepo.manga.interactor.DeleteMangaExtensionRepo
 import mihon.domain.extensionrepo.manga.interactor.GetMangaExtensionRepo
@@ -20,6 +23,7 @@ import mihon.domain.extensionrepo.manga.interactor.UpdateMangaExtensionRepo
 import mihon.domain.extensionrepo.model.ExtensionRepo
 import tachiyomi.core.common.preference.getAndSet
 import tachiyomi.core.common.util.lang.launchIO
+import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.error_repo_exists
 import tachiyomi.i18n.invalid_repo_name
@@ -45,6 +49,14 @@ class MangaExtensionReposScreenModel(
                 getExtensionRepo.subscribeAll(),
                 sourcePreferences.disabledMangaExtensionRepos().changes(),
             ) { repos, disabled -> repos.toImmutableSet() to disabled }
+                // FOX --> leave the loading state, so an error does not show a spinner forever
+                .catch {
+                    logcat(LogPriority.ERROR, it)
+                    mutableState.update {
+                        RepoScreenState.Success(repos = persistentSetOf(), disabledRepos = emptySet())
+                    }
+                }
+                // FOX <--
                 .collectLatest { (repos, disabled) ->
                     mutableState.update {
                         RepoScreenState.Success(

@@ -4,14 +4,17 @@ import androidx.compose.runtime.Immutable
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
+import logcat.LogPriority
 import mihon.domain.extension.anime.interactor.AddAnimeExtensionStore
 import mihon.domain.extension.anime.interactor.GetAnimeExtensionStores
 import mihon.domain.extension.anime.interactor.RemoveAnimeExtensionStore
 import mihon.domain.extension.anime.interactor.UpdateAnimeExtensionStores
 import mihon.domain.extension.anime.model.AnimeExtensionStore
 import tachiyomi.core.common.util.lang.launchIO
+import tachiyomi.core.common.util.system.logcat
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 
@@ -37,6 +40,14 @@ class AnimeExtensionStoresScreenModel(
     init {
         screenModelScope.launchIO {
             getExtensionStores.subscribe()
+                // FOX --> leave the loading state, so an error does not show a spinner forever
+                .catch {
+                    logcat(LogPriority.ERROR, it)
+                    mutableState.update {
+                        AnimeExtensionStoreScreenState.Success(stores = emptyList())
+                    }
+                }
+                // FOX <--
                 .collectLatest { stores ->
                     mutableState.update {
                         when (it) {
