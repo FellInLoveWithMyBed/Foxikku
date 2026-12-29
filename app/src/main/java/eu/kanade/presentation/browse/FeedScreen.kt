@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import eu.kanade.presentation.browse.manga.components.GlobalMangaSearchCardRow
 import eu.kanade.presentation.browse.manga.components.MangaSourceIcon
+import eu.kanade.presentation.util.formattedMessage
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.manga.getNameForMangaInfo
 import eu.kanade.tachiyomi.ui.browse.feed.FeedScreenState
@@ -68,6 +69,9 @@ data class FeedItemUI(
     val title: String,
     val subtitle: String,
     val results: List<Manga>?,
+    // FOX --> set when the feed request failed with a real error
+    val error: Throwable? = null,
+    // FOX <--
 )
 
 @Composable
@@ -134,6 +138,7 @@ fun FeedScreen(
                                 onClickManga = onClickManga,
                                 onLongClickManga = onLongClickManga,
                                 selectionIds = selection.map { it.id }.toSet(),
+                                onRetry = onRefresh,
                             )
                         }
                     }
@@ -150,8 +155,18 @@ fun FeedItem(
     onClickManga: (Manga) -> Unit,
     onLongClickManga: (Manga) -> Unit,
     selectionIds: Set<Long> = emptySet(),
+    onRetry: () -> Unit = {},
 ) {
     when {
+        // FOX --> a real feed error shows its message and a Retry button
+        item.error != null -> {
+            GlobalSearchErrorResultItem(
+                message = with(LocalContext.current) { item.error.formattedMessage },
+                onRetry = onRetry,
+            )
+        }
+
+        // FOX <--
         item.results == null -> {
             GlobalSearchLoadingResultItem()
         }

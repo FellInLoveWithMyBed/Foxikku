@@ -104,7 +104,7 @@ open class FeedScreenModel(
     fun init() {
         pushed = false
         screenModelScope.launchIO {
-            val newItems = state.value.items?.map { it.copy(results = null) } ?: return@launchIO
+            val newItems = state.value.items?.map { it.copy(results = null, error = null) } ?: return@launchIO
             mutableState.update { state ->
                 state.copy(
                     items = newItems.toImmutableList(),
@@ -251,37 +251,36 @@ open class FeedScreenModel(
         screenModelScope.launch {
             feedSavedSearch.map { itemUI ->
                 async {
-                    val page = try {
-                        if (itemUI.source != null) {
-                            withContext(coroutineDispatcher) {
-                                if (itemUI.savedSearch == null) {
-                                    if (itemUI.source.supportsLatest) {
-                                        itemUI.source.getLatestUpdates(1)
-                                    } else {
-                                        itemUI.source.getPopularManga(1)
-                                    }
+                    // FOX --> keep a real error apart from an empty or "no results" feed
+                    val fetch = withContext(coroutineDispatcher) {
+                        fetchFeed {
+                            val source = itemUI.source ?: return@fetchFeed emptyList()
+                            val page = if (itemUI.savedSearch == null) {
+                                if (source.supportsLatest) {
+                                    source.getLatestUpdates(1)
                                 } else {
-                                    itemUI.source.getSearchManga(
-                                        1,
-                                        itemUI.savedSearch.query.orEmpty(),
-                                        getFilterList(itemUI.savedSearch, itemUI.source),
-                                    )
+                                    source.getPopularManga(1)
                                 }
-                            }.mangas
-                        } else {
-                            emptyList()
+                            } else {
+                                source.getSearchManga(
+                                    1,
+                                    itemUI.savedSearch.query.orEmpty(),
+                                    getFilterList(itemUI.savedSearch, source),
+                                )
+                            }
+                            page.mangas
                         }
-                    } catch (e: Exception) {
-                        emptyList()
                     }
 
                     val result = withIOContext {
                         itemUI.copy(
-                            results = page
+                            results = fetch.mangas
                                 .map { it.toDomainManga(itemUI.source!!.id) }
                                 .distinctBy { it.url },
+                            error = fetch.error,
                         )
                     }
+                    // FOX <--
 
                     mutableState.update { state ->
                         state.copy(
