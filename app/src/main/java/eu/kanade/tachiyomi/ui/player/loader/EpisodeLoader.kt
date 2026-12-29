@@ -10,6 +10,7 @@ import eu.kanade.tachiyomi.animesource.online.ParsedAnimeHttpSource
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.ui.player.controls.components.sheets.HosterState
 import kotlinx.coroutines.CancellationException
+import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.source.local.entries.anime.LocalAnimeSource
@@ -85,14 +86,19 @@ class EpisodeLoader {
          */
         private suspend fun getHostersOnHttp(episode: Episode, source: AnimeHttpSource): List<Hoster> {
             // TODO(1.6): Remove else block when dropping support for ext lib <1.6
-            return if (checkHasHosters(source)) {
-                source.getHosterList(episode.toSEpisode())
-                    .let { source.run { it.sortHosters() } }
-            } else {
-                source.getVideoList(episode.toSEpisode())
-                    .let { source.run { it.sortVideos() } }
-                    .toHosterList()
+            // FOX --> load hosters on the IO dispatcher (Anikku v0.2.1)
+            val hasHosters = checkHasHosters(source)
+            return withIOContext {
+                if (hasHosters) {
+                    source.getHosterList(episode.toSEpisode())
+                        .let { source.run { it.sortHosters() } }
+                } else {
+                    source.getVideoList(episode.toSEpisode())
+                        .let { source.run { it.sortVideos() } }
+                        .toHosterList()
+                }
             }
+            // FOX <--
         }
 
         /**
@@ -174,18 +180,24 @@ class EpisodeLoader {
          * @param hoster the hoster.
          */
         private suspend fun getVideosOnHttp(source: AnimeHttpSource, hoster: Hoster): List<Video> {
-            return source.getVideoList(hoster)
+            // FOX --> load the videos on the IO dispatcher (Anikku v0.2.1)
+            return withIOContext { source.getVideoList(hoster) }
                 .parseVideoUrls(source)
+            // FOX <--
         }
 
         // TODO(1.6): Remove after ext lib bump
         private suspend fun List<Video>.parseVideoUrls(source: AnimeHttpSource): List<Video> {
-            return this.map { video ->
-                if (video.videoUrl != "null") return@map video
+            // FOX --> resolve the video URLs on the IO dispatcher (Anikku v0.2.1)
+            return withIOContext {
+                this@parseVideoUrls.map { video ->
+                    if (video.videoUrl != "null") return@map video
 
-                val newVideoUrl = source.getVideoUrl(video)
-                video.copy(videoUrl = newVideoUrl)
+                    val newVideoUrl = source.getVideoUrl(video)
+                    video.copy(videoUrl = newVideoUrl)
+                }
             }
+            // FOX <--
         }
 
         suspend fun loadHosterVideos(source: AnimeSource, hoster: Hoster, force: Boolean = false): HosterState {
