@@ -370,3 +370,28 @@ Left alone (other agents): `SecureActivityDelegate.kt` spotless violation; dirty
 - Tests: `AppLockLogicTest` (8) covers cold start, locked close, never/always/delayed timeout, save-close rules and secure screen policy.
 
 Phone checks needed: post new chapter/episode, download and image notifications and use Mark as read/seen, Download, open entry and close; check group counts after two updates; start backup/restore/sync and check one progress notice, cancel it, and no stuck 100%; complete and fail an app update; update manga and anime extensions together; on Android 13+ upgrade and refuse permission; enable app lock with Secure screen off, open recents while locked, cancel biometric and use PIN, test timeout, rotate, and lock over reader and player.
+
+## 32. Library management and download queue (Quill, 29 Dec 2026)
+
+Fixed (commits `d3e0efcd2`, `7ce9ead41`, `f9061f1a0`, `ae908ade1`, `e35d6b67b`):
+- Delete category: the manga exclude list was never cleaned (the include list was cleaned twice). Anime was correct.
+- Categories tab: the anime event collector ran only after the manga one ended, so anime errors never showed. Both run now.
+- Category create/rename: names are trimmed, blank names are rejected, rename back to the same name is not applied, and a category no longer conflicts with its own old name. A duplicate shows the "already exists" error.
+- Library settings: turning categorized display off reset only manga per-category sort. It resets anime too.
+- Download retry: retry did nothing while another download was active, so a failed chapter stayed failed. It now wakes the running queue. A cancelled active download goes back to the queue instead of staying "downloading". Same for anime.
+- New pure tests: `CategoryNameTest` (7), `DeleteMangaCategoryTest` (4), `DownloadQueueSelectTest` (5). All 16 green in `test-check04.log`.
+
+Already correct (no change):
+- Sort and filter choices are saved in preferences and read on start. Per-category sort is saved in category flags when categorized display is on.
+- Category create, rename, reorder and delete exist. Default category is a normal row (id 0). Delete removes the category links in SQL; a manga stays in its other categories. Move uses the Change category dialog with include/exclude.
+- Bulk selection: mark read/unread (unread resets to page 0), download, delete (with a confirm dialog), set category. Select all, invert, and range select from a long press to the last selected item. Selection mode ends and the toolbar clears when the selection empties or back is pressed.
+- Edit manga info: fields are trimmed, an empty or unchanged title falls back to the original, cancel only closes the dialog.
+- Download queue: order and pause state are saved and restored after restart. Failed chapters stay in the queue with an error icon. Cancel one chapter leaves the others running. Parallel downloads is 1 to 5 sources. Delete removes the folder, `_tmp` folders, `.cbz` and cache rows. Low space (under 200 MB) is checked before and after and shows a warning.
+- There is no drag-to-select gesture across items. Range selection is long press then tap the last item.
+
+Phone checks for Courier:
+1. Library: change sort and filter, close and reopen the app, check they are kept. Turn on categorized display, set a different sort per category, restart, check it is kept.
+2. Categories: create "  Test  " (name is trimmed), try empty and duplicate names, rename then rename back, delete a category, reorder. Check manga stay in their other categories.
+3. Bulk: select several manga, mark unread, set category, delete. Press back and empty the selection; check the toolbar clears.
+4. Edit info: change title to blank, save, check it falls back. Cancel an edit and check nothing changed.
+5. Downloads: start several from one source, retry a failed one while another runs (should start), cancel one (others continue), pause, restart, check order and pause. Delete a downloaded chapter and check the folder is gone.
