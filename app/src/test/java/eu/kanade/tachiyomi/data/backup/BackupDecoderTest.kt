@@ -116,10 +116,15 @@ class BackupDecoderTest {
 
     @Test
     fun `rejects a truncated gzip file with a clear IO error`() {
-        val bytes = gzip(ProtoBuf.Default.encodeToByteArray(Backup.serializer(), Backup(
-            backupManga = listOf(BackupManga(source = 1L, url = "manga", title = "Manga", favorite = true)),
-            isLegacy = false,
-        )))
+        val bytes = gzip(
+            ProtoBuf.Default.encodeToByteArray(
+                Backup.serializer(),
+                Backup(
+                    backupManga = listOf(BackupManga(source = 1L, url = "manga", title = "Manga", favorite = true)),
+                    isLegacy = false,
+                ),
+            ),
+        )
         shouldThrow<IOException> { decodeBytes(bytes.dropLast(8).toByteArray()) }
     }
 
