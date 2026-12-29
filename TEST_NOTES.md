@@ -395,3 +395,24 @@ Phone checks for Courier:
 3. Bulk: select several manga, mark unread, set category, delete. Press back and empty the selection; check the toolbar clears.
 4. Edit info: change title to blank, save, check it falls back. Cancel an edit and check nothing changed.
 5. Downloads: start several from one source, retry a failed one while another runs (should start), cancel one (others continue), pause, restart, check order and pause. Delete a downloaded chapter and check the folder is gone.
+
+## 33. NoResultsException error paths and R8 keep rule (Quill, 29 Dec 2026)
+
+Fixed (commits `8b952be59`, `4796ed8c9`, `57247c9ac`, `5bc5870e3`):
+- Error screens showed `NoResultsException: null` because the exception has no message. `formattedMessage` now maps `NoResultsException` to "No results found". This covers browse (manga and anime), entry error screens, and the recommendations group rows.
+- Recommendations group screen: its real-error branch now uses the same `formattedMessage` path as the group row and the rest of the app.
+- Feed: `getFeed` caught every source error and returned an empty list, so a network error showed "No results found". `fetchFeed` now treats `NoResultsException` and an empty list as "No results found" (no error), and keeps any other failure as an error. The feed row shows the error message and a Retry button that reloads the feed. New test `FeedFetchTest` (4).
+- R8: added `-keep class exh.recs.sources.NoResultsException { <init>(); }` in `app/proguard-rules.pro`.
+
+Checked on the release APK:
+- `:app:assembleRelease` online GREEN (`release-check02.log`).
+- Dumped the classes from `app-universal-release.apk` with `dexdump` (`dex-check01.log`): `Lexh/recs/sources/NoResultsException;` has `PUBLIC CONSTRUCTOR '<init>' ()V`. The release build keeps the constructor.
+- Focused tests GREEN (`test-check07.log`, 4 tests). `spotlessCheck` (`spotless-check57.log`) clean for my files, fails only on Fixer's `SourceFilterCopy.kt`.
+
+Not touched: global search and migration search messages (`Fixer` owns them).
+
+Phone checks for Courier:
+1. Browse with the Fox Test source in "no results" mode: the error screen should show "No results found", not `NoResultsException: null`.
+2. Open recommendations for an entry and check the MangaUpdates group row shows "No results found", same as the group screen.
+3. Feed with the source in "network error" mode: the feed row shows the error message and Retry. Retry should reload the row. With an empty list it still shows "No results found".
+4. On the release build, use the "no results" source mode once more to confirm the source can throw the exception.
