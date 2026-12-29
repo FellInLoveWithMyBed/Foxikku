@@ -5,12 +5,16 @@ import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import dev.icerock.moko.resources.StringResource
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import logcat.LogPriority
+import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.custombuttons.interactor.CreateCustomButton
 import tachiyomi.domain.custombuttons.interactor.DeleteCustomButton
 import tachiyomi.domain.custombuttons.interactor.GetCustomButtons
@@ -39,6 +43,14 @@ class PlayerSettingsCustomButtonScreenModel(
     init {
         screenModelScope.launch {
             getCustomButtons.subscribeAll()
+                // FOX --> leave the loading state, so an error does not show a spinner forever
+                .catch {
+                    logcat(LogPriority.ERROR, it)
+                    mutableState.update {
+                        CustomButtonScreenState.Success(customButtons = persistentListOf())
+                    }
+                }
+                // FOX <--
                 .collectLatest { customButtons ->
                     mutableState.update {
                         CustomButtonScreenState.Success(
