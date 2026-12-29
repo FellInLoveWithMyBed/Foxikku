@@ -18,6 +18,7 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.custombuttons.interactor.GetCustomButtons
 import tachiyomi.domain.custombuttons.model.CustomButton
 import tachiyomi.domain.storage.service.StorageManager
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -204,40 +205,97 @@ class MpvConfig(
         }
     }
 
-    private fun writeFontsConf(context: Context, mpvDir: UniFile) {
-        val parts = listOfNotNull(
-            "<fontconfig>",
-            // Android system fonts reside here
-            "<dir>/system/fonts/</dir>",
-            "<dir>/product/fonts/</dir>",
-            // User provided fonts
-            mpvDir.createDirectory(MPV_FONTS_DIR)?.filePath?.let { filePath -> "<dir>$filePath</dir>" },
-            // Point fontconfig to the right cache path so that caching works
-            "<cachedir>${context.cacheDir.path}</cachedir>",
-            // Conveniently there is *no* Java API to query the system default fonts, but we can
-            // manually specify the font families we know Android uses and provides by default.
-            "<alias><family>serif</family>",
-            "<prefer><family>Noto Serif</family></prefer>",
-            "</alias>",
-            "<alias><family>Sans Serif</family>",
-            "<prefer>",
-            "<family>Roboto</family>",
-            "<family>Noto Sans</family>", // other languages
-            "</prefer>",
-            "</alias>",
-            "<alias><family>monospace</family>",
-            "<prefer><family>Droid Sans Mono</family></prefer>",
-            "</alias>",
-            "</fontconfig>",
-        ).toMutableList()
-        try {
-            val file = mpvDir.createFile("fonts.conf")
-            file?.openOutputStream()?.bufferedWriter()?.use {
-                it.write(parts.joinToString("\n"))
+    /**
+     * Writes files/mpv/fonts.conf again and reports what font directories it found. Also called
+     * right before mpv starts (see PlayerActivity.setupPlayerMPV), so a missing or old font setup
+     * is repaired even when the copy on app resume was skipped, deferred or timed out.
+     */
+    fun ensureFontsConf(): FontSetup = writeFontsConf(context, getMpvDir())
+
+    private fun writeFontsConf(context: Context, mpvDir: UniFile): FontSetup {
+        // User provided fonts, then the Android system font directories
+        val appFontsDir = mpvDir.createDirectory(MPV_FONTS_DIR)?.filePath
+            ?: File(context.filesDir, "$MPV_DIR/$MPV_FONTS_DIR").also { it.mkdirs() }.path
+        val fontDirs = listOf("/system/fonts", "/product/fonts", appFontsDir).mapNotNull { path ->
+            val dir = File(path)
+            val count = try {
+                if (dir.isDirectory && dir.canRead()) {
+                    dir.listFiles()
+                        ?.count { it.isFile && FONT_EXTENSIONS.any { ext -> it.name.endsWith(ext, ignoreCase = true) } }
+                        ?: 0
+                } else {
+                    null
+                }
+            } catch (_: SecurityException) {
+                null
             }
+            count?.let { path to it }
+        }
+        // Keep the fontconfig cache in its own folder so it never mixes with other mpv caches
+        val cacheDir = File(context.cacheDir, "fontconfig")
+        val cachePath = cacheDir.path.takeIf { cacheDir.isDirectory || cacheDir.mkdirs() }
+
+        val preferSans = listOf("Roboto", "Roboto Flex", "Noto Sans", "Google Sans", "Droid Sans", "DejaVu Sans")
+        val parts = buildList {
+            add("<fontconfig>")
+            fontDirs.forEach { (path, _) -> add("  <dir>$path</dir>") }
+            if (cachePath != null) add("  <cachedir>$cachePath</cachedir>")
+            // There is no Java API to query the system default fonts, so name the families Android
+            // uses by default and let fontconfig pick the first one that exists on this device.
+            add("  <alias><family>serif</family><prefer>")
+            add("    <family>Noto Serif</family>")
+            preferSans.forEach { add("    <family>$it</family>") }
+            add("  </prefer></alias>")
+            add("  <alias><family>sans-serif</family><prefer>")
+            preferSans.forEach { add("    <family>$it</family>") }
+            add("  </prefer></alias>")
+            add("  <alias><family>Sans Serif</family><prefer>")
+            preferSans.forEach { add("    <family>$it</family>") }
+            add("  </prefer></alias>")
+            add("  <alias><family>monospace</family><prefer>")
+            MONOSPACE_FAMILIES.forEach { add("    <family>$it</family>") }
+            add("  </prefer></alias>")
+            // A track that asks for a family the phone does not have (Arial, Times New Roman, a
+            // fansub font) falls back to these, so libass still finds a font with glyphs.
+            add("  <match target=\"pattern\">")
+            add("    <edit name=\"family\" mode=\"append_last\" binding=\"weak\">")
+            preferSans.forEach { add("      <string>$it</string>") }
+            add("    </edit>")
+            add("  </match>")
+            add("</fontconfig>")
+        }
+
+        val confFile = File(context.filesDir, "$MPV_DIR/fonts.conf")
+        val written = try {
+            confFile.parentFile?.mkdirs()
+            confFile.writeText(parts.joinToString("\n", postfix = "\n"))
+            true
         } catch (e: IOException) {
             logcat(LogPriority.ERROR, e) { "Failed to write fonts.conf" }
+            false
         }
+
+        val setup = FontSetup(confFile.path, written, fontDirs)
+        val dirsSummary = fontDirs.joinToString(", ") { (path, count) -> "$path ($count fonts)" }
+        if (setup.fontCount == 0) {
+            logcat(LogPriority.WARN) {
+                "Subtitle fonts: fontconfig found no font files; fonts.conf=${setup.confPath} " +
+                    "(written=$written); dirs checked: $dirsSummary"
+            }
+        } else {
+            logcat(LogPriority.INFO) {
+                "Subtitle fonts: fonts.conf=${setup.confPath} (written=$written); $dirsSummary"
+            }
+        }
+        return setup
+    }
+
+    data class FontSetup(
+        val confPath: String,
+        val written: Boolean,
+        val fontDirs: List<Pair<String, Int>>,
+    ) {
+        val fontCount: Int get() = fontDirs.sumOf { it.second }
     }
 
     private fun deleteAndGet(parent: UniFile, name: String): UniFile {
@@ -266,5 +324,8 @@ class MpvConfig(
         const val MPV_SCRIPTS_DIR = "scripts"
         const val MPV_SCRIPTS_OPTS_DIR = "script-opts"
         const val MPV_SHADERS_DIR = "shaders"
+
+        private val FONT_EXTENSIONS = listOf(".ttf", ".otf", ".ttc", ".otc")
+        private val MONOSPACE_FAMILIES = listOf("Roboto Mono", "Droid Sans Mono", "Noto Sans Mono", "DejaVu Sans Mono")
     }
 }

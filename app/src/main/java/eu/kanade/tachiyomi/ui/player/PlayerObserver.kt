@@ -53,6 +53,13 @@ class PlayerObserver(val activity: PlayerActivity) :
         }
         if (text.contains("HTTP error")) httpError = text.removePrefix("http: ")
         logcat.logcat("mpv/$prefix", logPriority) { text }
+        // FOX --> make the libass font lines easy to find and let the player fall back if
+        // fontconfig cannot be used on this device
+        if (text.contains("fontselect") || text.contains("font provider") || text.contains("fontconfig")) {
+            logcat.logcat("SubtitleFonts", logPriority) { text }
+            activity.runOnUiThread { activity.onSubtitleFontLog(text) }
+        }
+        // FOX <--
     }
 
     companion object {

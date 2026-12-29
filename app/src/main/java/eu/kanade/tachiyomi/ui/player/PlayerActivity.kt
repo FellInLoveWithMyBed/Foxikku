@@ -86,6 +86,7 @@ import eu.kanade.tachiyomi.ui.player.settings.AdvancedPlayerPreferences
 import eu.kanade.tachiyomi.ui.player.settings.AudioPreferences
 import eu.kanade.tachiyomi.ui.player.settings.GesturePreferences
 import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
+import eu.kanade.tachiyomi.ui.player.settings.SubtitlePreferences
 import eu.kanade.tachiyomi.ui.player.utils.ChapterUtils
 import eu.kanade.tachiyomi.ui.player.utils.ChapterUtils.Companion.getStringRes
 import eu.kanade.tachiyomi.util.system.powerManager
@@ -153,6 +154,7 @@ class PlayerActivity : BaseActivity() {
     private val playerPreferences: PlayerPreferences by lazy { viewModel.playerPreferences }
     private val audioPreferences: AudioPreferences = Injekt.get()
     private val advancedPlayerPreferences: AdvancedPlayerPreferences = Injekt.get()
+    private val subtitlePreferences: SubtitlePreferences = Injekt.get()
     private val mpvConfig: MpvConfig = Injekt.get()
     private val networkPreferences: NetworkPreferences = Injekt.get()
     private val storageManager: StorageManager = Injekt.get()
@@ -163,6 +165,11 @@ class PlayerActivity : BaseActivity() {
     private var restoreAudioFocus: () -> Unit = {}
 
     private var pipRect: Rect? = null
+
+    // FOX --> set once when the subtitle font fallback (sub-ass-override=strip) was applied
+    private var fontFallbackApplied = false
+
+    // FOX <--
     val isPipSupportedAndEnabled by lazy {
         packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) &&
             playerPreferences.enablePip().get()
@@ -585,6 +592,11 @@ class PlayerActivity : BaseActivity() {
         }
         // FOX <--
 
+        // FOX --> always write files/mpv/fonts.conf right before mpv starts, so libass never runs
+        // with a missing or stale fontconfig file (the copy on app resume may have been skipped)
+        val fontSetup = mpvConfig.ensureFontsConf()
+        // FOX <--
+
         player.init(mpv)
 
         val fontsDirectory = mpvDir.createDirectory(MPV_FONTS_DIR)!!
@@ -592,6 +604,13 @@ class PlayerActivity : BaseActivity() {
         mpv.setPropertyString("osd-fonts-dir", fontsDirectory.filePath!!)
         mpv.setOptionString("sub-ass-force-margins", "yes")
         mpv.setOptionString("sub-use-margins", "yes")
+        // FOX --> no readable font file at all: drop ASS styling so plain text has the best chance
+        if (fontSetup.fontCount == 0 && !subtitlePreferences.overrideSubsASS().get()) {
+            fontFallbackApplied = true
+            mpv.setPropertyString("sub-ass-override", "strip")
+            logcat(LogPriority.WARN) { "Subtitle fonts: no font files found; set sub-ass-override=strip" }
+        }
+        // FOX <--
         mpv.addLogObserver(playerObserver)
         mpv.addObserver(playerObserver)
     }
@@ -765,17 +784,57 @@ class PlayerActivity : BaseActivity() {
         when (property.substringBeforeLast("/")) {
             "aid" -> trackId(value)?.let { viewModel.updateAudio(it) }
 
-            "sid" -> trackId(value)?.let { viewModel.updateSubtitle(it, viewModel.selectedSubtitles.value.second) }
+            "sid" -> {
+                trackId(value)?.let { viewModel.updateSubtitle(it, viewModel.selectedSubtitles.value.second) }
+                logSubtitleState(value)
+            }
 
             "secondary-sid" -> trackId(value)?.let {
                 viewModel.updateSubtitle(viewModel.selectedSubtitles.value.first, it)
             }
 
-            "hwdec", "hwdec-current" -> viewModel.getDecoder()
+            "hwdec", "hwdec-current" -> {
+                viewModel.getDecoder()
+                logSubtitleState(mpv.ifInitialized()?.getPropertyString("sid") ?: "?")
+            }
 
             "user-data/aniyomi" -> viewModel.handleLuaInvocation(property, value)
         }
     }
+
+    // FOX --> one log line per subtitle/decoder change: enough to see on a phone why no text
+    // is drawn (no subtitle visible, ASS override, hardware decoder, font family)
+    private fun logSubtitleState(sid: String) {
+        val m = mpv.ifInitialized() ?: return
+        logcat(LogPriority.INFO) {
+            "Subtitle state: sid=$sid hwdec-current=${m.getPropertyString("hwdec-current")} " +
+                "sub-visibility=${m.getPropertyBoolean("sub-visibility")} " +
+                "sub-ass-override=${m.getPropertyString("sub-ass-override")} " +
+                "sub-font=${m.getPropertyString("sub-font")}"
+        }
+    }
+
+    /**
+     * Called for libass / fontconfig log lines. If libass cannot use fontconfig, switch once to
+     * plain text (sub-ass-override=strip), unless the user chose to force the app style.
+     */
+    internal fun onSubtitleFontLog(text: String) {
+        val lower = text.lowercase()
+        val failed = (
+            lower.contains("fontconfig") &&
+                (lower.contains("no usable") || lower.contains("no valid") || lower.contains("failed"))
+            ) ||
+            lower.contains("can't find selected font provider") ||
+            lower.contains("failed to find any fallback")
+        if (!failed || fontFallbackApplied || player.isExiting) return
+        fontFallbackApplied = true
+        logcat(LogPriority.WARN) { "Subtitle fonts: libass reports a font problem: $text" }
+        if (!subtitlePreferences.overrideSubsASS().get()) {
+            mpv.ifInitialized()?.setPropertyString("sub-ass-override", "strip")
+            logcat(LogPriority.WARN) { "Subtitle fonts: set sub-ass-override=strip so plain text can show" }
+        }
+    }
+    // FOX <--
 
     @SuppressLint("NewApi")
     internal fun onObserverEvent(property: String, value: Double) {

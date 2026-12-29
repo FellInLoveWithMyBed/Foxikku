@@ -132,7 +132,11 @@ class AniyomiMPVView(context: Context, attributes: AttributeSet?) : BaseMPVView(
         if (decoderPreferences.useYUV420P().get()) {
             mpv?.setOptionString("vf", "format=yuv420p")
         }
-        mpv?.setOptionString("msg-level", "all=" + if (networkPreferences.verboseLogging().get()) "v" else "warn")
+        // FOX --> keep libass info lines (font provider, font picked for each track) in logcat also
+        // without verbose logging, so the subtitle font path is visible on a real phone
+        val msgLevel = if (networkPreferences.verboseLogging().get()) "all=v" else "all=warn,sub/ass=info"
+        mpv?.setOptionString("msg-level", msgLevel)
+        // FOX <--
 
         mpv?.setPropertyBoolean("keep-open", true)
         mpv?.setPropertyBoolean("input-default-bindings", true)
