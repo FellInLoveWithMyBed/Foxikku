@@ -451,7 +451,7 @@ Fixed (commits `59928e396`, `cd1d5aa0b`, `662858a3e`):
 - Clear cookies: the action now reports a failure with the cache error toast instead of crashing.
 - Free space figure (`StorageInfo`): it now recomputes after the chapter cache is cleared, without a restart.
 - Clear database (manga and anime): the delete is wrapped, so a failure shows an error toast and keeps the selection. Success shows the done toast. The anime screen's invert action showed the "Select all" label; it now shows "Invert selection".
-- Settings search: the "No results found" message now sits below the search bar. The match and breadcrumb helpers moved to `SettingsSearchLogic.kt` with `SettingsSearchLogicTest` (5 tests).
+- Settings search: the "No results found" message now sits below the search bar. The match and breadcrumb helpers moved to `SettingsSearchLogic.kt` with `SettingsSearchLogicTest` (5 tests). Also renamed `FeedFetch.kt` to `FeedFetchResult.kt` for the ktlint file name rule (`c807a43bf`).
 
 Already correct (no change):
 - Settings search reads the translated title and subtitle, ignores case, links each result to its screen with breadcrumbs, and shows "No results found" when nothing matches. The search covers every settings screen on the Settings page, including the player settings group.
