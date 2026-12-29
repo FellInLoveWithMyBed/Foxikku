@@ -47,6 +47,24 @@ internal fun requireDownloadComplete(complete: Boolean, message: String) {
 }
 
 /**
+ * Picks the downloads that should run now: one per source, in queue order, only the unfinished
+ * ones, and at most [maxParallelSources] different sources at once (clamped to 1 to 5).
+ */
+internal fun <T> selectActiveDownloads(
+    downloads: List<T>,
+    maxParallelSources: Int,
+    sourceOf: (T) -> Any,
+    isActive: (T) -> Boolean,
+): List<T> {
+    return downloads.asSequence()
+        .filter(isActive)
+        .groupBy(sourceOf)
+        .toList()
+        .take(maxParallelSources.coerceIn(1, 5))
+        .map { (_, sourceDownloads) -> sourceDownloads.first() }
+}
+
+/**
  * Picks the message for an unfinished download: low storage space or a general download error.
  */
 internal fun downloadIncompleteMessage(

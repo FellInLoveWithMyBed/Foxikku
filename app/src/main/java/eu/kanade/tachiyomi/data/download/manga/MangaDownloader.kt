@@ -13,6 +13,7 @@ import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
 import eu.kanade.tachiyomi.data.download.requireDownloadComplete
 import eu.kanade.tachiyomi.data.download.requireDownloadDirectory
 import eu.kanade.tachiyomi.data.download.requireDownloadRenamed
+import eu.kanade.tachiyomi.data.download.selectActiveDownloads
 import eu.kanade.tachiyomi.data.library.manga.MangaLibraryUpdateNotifier
 import eu.kanade.tachiyomi.data.notification.NotificationHandler
 import eu.kanade.tachiyomi.source.UnmeteredSource
@@ -127,6 +128,9 @@ class MangaDownloader(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var downloaderJob: Job? = null
 
+    // Bumped when a retried download must be picked up by the running queue.
+    private val queueWake = MutableStateFlow(0)
+
     /**
      * Whether the downloader is running.
      */
@@ -153,18 +157,27 @@ class MangaDownloader(
      * @return true if the downloader is started, false otherwise.
      */
     fun start(): Boolean {
-        if (isRunning || queueState.value.isEmpty()) {
+        if (queueState.value.isEmpty()) {
             return false
         }
 
         val pending = queueState.value.filter { it.status != MangaDownload.State.DOWNLOADED }
+        if (pending.isEmpty()) {
+            return false
+        }
+        val hadFinished = pending.any { it.status == MangaDownload.State.ERROR }
         pending.forEach { if (it.status != MangaDownload.State.QUEUE) it.status = MangaDownload.State.QUEUE }
 
         isPaused = false
 
-        launchDownloaderJob()
+        if (isRunning) {
+            // A retried download stays in the queue, so wake the running job to pick it up.
+            if (hadFinished) queueWake.update { it + 1 }
+        } else {
+            launchDownloaderJob()
+        }
 
-        return pending.isNotEmpty()
+        return true
     }
 
     /**
@@ -220,16 +233,17 @@ class MangaDownloader(
         if (isRunning) return
 
         downloaderJob = scope.launch {
-            val activeDownloadsFlow = queueState.transformLatest { queue ->
+            val activeDownloadsFlow = combine(queueState, queueWake) { queue, _ -> queue }.transformLatest { queue ->
                 while (true) {
-                    val activeDownloads = queue.asSequence()
-                        .filter {
-                            it.status.value <= MangaDownload.State.DOWNLOADING.value
-                        } // Ignore completed downloads, leave them in the queue
-                        .groupBy { it.source }
+                    val activeDownloads = selectActiveDownloads(
+                        downloads = queue,
                         // FOX --> use the Parallel downloads setting (1 to 5), it was never read
-                        .toList().take(downloadPreferences.numberOfDownloads().get().coerceIn(1, 5))
-                        .map { (_, downloads) -> downloads.first() }
+                        maxParallelSources = downloadPreferences.numberOfDownloads().get(),
+                        // FOX <--
+                        sourceOf = MangaDownload::source,
+                        // Ignore completed downloads, leave them in the queue
+                        isActive = { it.status.value <= MangaDownload.State.DOWNLOADING.value },
+                    )
                     emit(activeDownloads)
 
                     if (activeDownloads.isEmpty()) break
@@ -250,6 +264,10 @@ class MangaDownloader(
                     val downloadJobsToStop = downloadJobs.filter { it.key !in activeDownloads }
                     downloadJobsToStop.forEach { (download, job) ->
                         job.cancel()
+                        // A cancelled active download goes back to the queue so it runs later.
+                        if (download.status == MangaDownload.State.DOWNLOADING) {
+                            download.status = MangaDownload.State.QUEUE
+                        }
                         downloadJobs.remove(download)
                     }
 
