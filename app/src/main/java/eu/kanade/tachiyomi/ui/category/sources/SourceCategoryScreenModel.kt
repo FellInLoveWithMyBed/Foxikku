@@ -10,12 +10,16 @@ import eu.kanade.domain.source.interactor.DeleteSourceCategory
 import eu.kanade.domain.source.interactor.GetSourceCategories
 import eu.kanade.domain.source.interactor.RenameSourceCategory
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
+import logcat.LogPriority
 import tachiyomi.core.common.util.lang.launchIO
+import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.fox.FXMR
 import tachiyomi.i18n.fox.source_category_invalid_name
@@ -37,6 +41,14 @@ class SourceCategoryScreenModel(
     init {
         screenModelScope.launchIO {
             getSourceCategories.subscribe(isAnime)
+                // FOX --> leave the loading state, so an error does not show a spinner forever
+                .catch {
+                    logcat(LogPriority.ERROR, it)
+                    mutableState.update {
+                        SourceCategoryScreenState.Success(categories = persistentListOf())
+                    }
+                }
+                // FOX <--
                 .collectLatest { categories ->
                     mutableState.update {
                         SourceCategoryScreenState.Success(
