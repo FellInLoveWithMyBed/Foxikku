@@ -21,6 +21,8 @@ import eu.kanade.tachiyomi.animesource.model.Track
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
+import eu.kanade.tachiyomi.data.download.isAnimeDownloadComplete
+import eu.kanade.tachiyomi.data.download.requireDownloadRenamed
 import eu.kanade.tachiyomi.data.library.anime.AnimeLibraryUpdateNotifier
 import eu.kanade.tachiyomi.data.notification.NotificationHandler
 import eu.kanade.tachiyomi.data.torrent.service.TorrentServerService
@@ -397,7 +399,7 @@ class AnimeDownloader(
 
             val filename = DiskUtil.buildValidFilename("${download.anime.title} - ${download.episode.name}")
             tmpDir.findFile("${filename}_tmp.mkv")?.delete()
-            tmpDir.renameTo(episodeDirname)
+            requireDownloadRenamed(tmpDir.renameTo(episodeDirname), episodeDirname)
 
             cache.addEpisode(episodeDirname, animeDir, download.anime)
 
@@ -635,10 +637,12 @@ class AnimeDownloader(
                 ffmpegOptions,
                 {
                     if (it.returnCode.isValueSuccess) {
-                        tmpDir.findFile("$filename.tmp")?.apply {
-                            renameTo("$filename.mkv")
+                        val tmpFile = tmpDir.findFile("$filename.tmp")
+                        if (tmpFile != null && tmpFile.renameTo("$filename.mkv")) {
+                            continuation.resume(it)
+                        } else {
+                            continuation.resumeWithException(Exception("Failed to finalize ffmpeg output"))
                         }
-                        continuation.resume(it)
                     } else {
                         continuation.resumeWithException(Exception("Error in ffmpeg!"))
                     }
@@ -889,8 +893,7 @@ class AnimeDownloader(
         download: AnimeDownload,
         tmpDir: UniFile,
     ): Boolean {
-        val downloadedVideo = tmpDir.listFiles().orEmpty().filterNot { it.extension == ".tmp" }
-        return downloadedVideo.size == 1
+        return isAnimeDownloadComplete(tmpDir.listFiles().orEmpty().map { it.name })
     }
 
     /**
@@ -908,13 +911,13 @@ class AnimeDownloader(
         dirname: String,
     ) {
         // Ensure that the episode folder has the full video
-        val downloadedVideo = tmpDir.listFiles().orEmpty().filterNot { it.extension == ".tmp" }
+        val isComplete = isAnimeDownloadComplete(tmpDir.listFiles().orEmpty().map { it.name })
 
-        download.status = if (downloadedVideo.size == 1) {
+        download.status = if (isComplete) {
             // Only rename the directory if it's downloaded
             val filename = DiskUtil.buildValidFilename("${download.anime.title} - ${download.episode.name}")
             tmpDir.findFile("${filename}_tmp.mkv")?.delete()
-            tmpDir.renameTo(dirname)
+            requireDownloadRenamed(tmpDir.renameTo(dirname), dirname)
 
             cache.addEpisode(dirname, animeDir, download.anime)
 

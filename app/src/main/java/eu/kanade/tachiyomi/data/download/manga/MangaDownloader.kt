@@ -9,6 +9,7 @@ import eu.kanade.domain.items.chapter.model.toSChapter
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.data.cache.ChapterCache
 import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
+import eu.kanade.tachiyomi.data.download.requireDownloadRenamed
 import eu.kanade.tachiyomi.data.library.manga.MangaLibraryUpdateNotifier
 import eu.kanade.tachiyomi.data.notification.NotificationHandler
 import eu.kanade.tachiyomi.source.UnmeteredSource
@@ -429,7 +430,7 @@ class MangaDownloader(
             if (downloadPreferences.saveChaptersAsCBZ().get()) {
                 archiveChapter(mangaDir, chapterDirname, tmpDir)
             } else {
-                tmpDir.renameTo(chapterDirname)
+                requireDownloadRenamed(tmpDir.renameTo(chapterDirname), chapterDirname)
             }
             cache.addChapter(chapterDirname, mangaDir, download.manga)
 
@@ -534,7 +535,7 @@ class MangaDownloader(
                 throttledSource.saveTo(file.openOutputStream())
                 throttledSource.close()
                 val extension = getImageExtension(response, file)
-                file.renameTo("$filename.$extension")
+                requireDownloadRenamed(file.renameTo("$filename.$extension"), "$filename.$extension")
             } catch (e: Exception) {
                 response.close()
                 file.delete()
@@ -569,8 +570,11 @@ class MangaDownloader(
                 input.copyTo(output)
             }
         }
-        val extension = ImageUtil.findImageType(cacheFile.inputStream()) ?: return tmpFile
-        tmpFile.renameTo("$filename.${extension.extension}")
+        val extension = ImageUtil.findImageType(cacheFile.inputStream()) ?: run {
+            tmpFile.delete()
+            error("Unknown image type")
+        }
+        requireDownloadRenamed(tmpFile.renameTo("$filename.${extension.extension}"), "$filename.${extension.extension}")
         cacheFile.delete()
         return tmpFile
     }
@@ -646,12 +650,17 @@ class MangaDownloader(
         tmpDir: UniFile,
     ) {
         val zip = mangaDir.createFile("$dirname.cbz$TMP_DIR_SUFFIX")!!
-        ZipWriter(context, zip).use { writer ->
-            tmpDir.listFiles()?.forEach { file ->
-                writer.write(file)
+        try {
+            ZipWriter(context, zip).use { writer ->
+                tmpDir.listFiles()?.forEach { file ->
+                    writer.write(file)
+                }
             }
+            requireDownloadRenamed(zip.renameTo("$dirname.cbz"), "$dirname.cbz")
+        } catch (e: Exception) {
+            zip.delete()
+            throw e
         }
-        zip.renameTo("$dirname.cbz")
         tmpDir.delete()
     }
 

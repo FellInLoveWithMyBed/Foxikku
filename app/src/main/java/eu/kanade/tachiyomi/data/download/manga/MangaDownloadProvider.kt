@@ -2,6 +2,7 @@ package eu.kanade.tachiyomi.data.download.manga
 
 import android.content.Context
 import com.hippo.unifile.UniFile
+import eu.kanade.tachiyomi.data.download.downloadDirNamesWithTmp
 import eu.kanade.tachiyomi.source.MangaSource
 import eu.kanade.tachiyomi.util.storage.DiskUtil
 import logcat.LogPriority
@@ -101,10 +102,12 @@ class MangaDownloadProvider(
      */
     fun findChapterDirs(chapters: List<Chapter>, manga: Manga, source: MangaSource): Pair<UniFile?, List<UniFile>> {
         val mangaDir = findMangaDir(manga.title, source) ?: return null to emptyList()
-        return mangaDir to chapters.mapNotNull { chapter ->
-            getValidChapterDirNames(chapter.name, chapter.scanlator).asSequence()
-                .mapNotNull { mangaDir.findFile(it) }
-                .firstOrNull()
+        return mangaDir to chapters.flatMap { chapter ->
+            val names = downloadDirNamesWithTmp(
+                getValidChapterDirNames(chapter.name, chapter.scanlator),
+                MangaDownloader.TMP_DIR_SUFFIX,
+            )
+            names.mapNotNull { mangaDir.findFile(it) }
         }
     }
 

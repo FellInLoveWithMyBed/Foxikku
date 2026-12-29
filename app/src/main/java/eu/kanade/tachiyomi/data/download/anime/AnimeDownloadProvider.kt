@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.data.download.anime
 import android.content.Context
 import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.animesource.AnimeSource
+import eu.kanade.tachiyomi.data.download.downloadDirNamesWithTmp
 import eu.kanade.tachiyomi.util.storage.DiskUtil
 import logcat.LogPriority
 import tachiyomi.core.common.i18n.stringResource
@@ -101,10 +102,12 @@ class AnimeDownloadProvider(
      */
     fun findEpisodeDirs(episodes: List<Episode>, anime: Anime, source: AnimeSource): Pair<UniFile?, List<UniFile>> {
         val animeDir = findAnimeDir(anime.title, source) ?: return null to emptyList()
-        return animeDir to episodes.mapNotNull { episode ->
-            getValidEpisodeDirNames(episode.name, episode.scanlator).asSequence()
-                .mapNotNull { animeDir.findFile(it) }
-                .firstOrNull()
+        return animeDir to episodes.flatMap { episode ->
+            val names = downloadDirNamesWithTmp(
+                getValidEpisodeDirNames(episode.name, episode.scanlator),
+                AnimeDownloader.TMP_DIR_SUFFIX,
+            )
+            names.mapNotNull { animeDir.findFile(it) }
         }
     }
 
