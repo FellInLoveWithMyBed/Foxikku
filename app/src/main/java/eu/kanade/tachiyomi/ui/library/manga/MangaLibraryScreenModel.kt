@@ -26,6 +26,7 @@ import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.HttpSource
+import eu.kanade.tachiyomi.ui.library.hasActiveLibraryFilters
 import eu.kanade.tachiyomi.util.chapter.getNextUnread
 import eu.kanade.tachiyomi.util.removeCovers
 import exh.util.isEhBasedManga
@@ -37,6 +38,7 @@ import kotlinx.collections.immutable.mutate
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
@@ -72,6 +74,7 @@ import tachiyomi.domain.library.manga.model.sort
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.manga.service.MangaSourceManager
+import tachiyomi.domain.storage.service.StorageManager
 import tachiyomi.domain.track.manga.interactor.GetTracksPerManga
 import tachiyomi.domain.track.manga.model.MangaTrack
 import tachiyomi.source.local.entries.manga.isLocal
@@ -100,6 +103,7 @@ class MangaLibraryScreenModel(
     private val downloadManager: MangaDownloadManager = Injekt.get(),
     private val downloadCache: MangaDownloadCache = Injekt.get(),
     private val trackerManager: TrackerManager = Injekt.get(),
+    private val storageManager: StorageManager = Injekt.get(),
     // FOX --> clean titles, ported from Komikku
     private val setCustomMangaInfo: SetCustomMangaInfo = Injekt.get(),
     // FOX <--
@@ -108,6 +112,14 @@ class MangaLibraryScreenModel(
     var activeCategoryIndex: Int by libraryPreferences.lastUsedMangaCategory().asState(
         screenModelScope,
     )
+
+    // FOX --> re-check local source folders when the library screen resumes
+    private val localRefresh = MutableStateFlow(0)
+
+    fun refreshLocalEntries() {
+        localRefresh.update { it + 1 }
+    }
+    // FOX <--
 
     init {
         screenModelScope.launchIO {
@@ -159,8 +171,10 @@ class MangaLibraryScreenModel(
             getLibraryItemPreferencesFlow(),
             getTrackingFilterFlow(),
         ) { prefs, trackFilter ->
-            (
-                listOf(
+            // FOX --> include the global downloaded-only filter in the active filter state
+            hasActiveLibraryFilters(
+                globalFilterDownloaded = prefs.globalFilterDownloaded,
+                filters = listOf(
                     prefs.filterDownloaded,
                     prefs.filterUnread,
                     prefs.filterStarted,
@@ -170,9 +184,9 @@ class MangaLibraryScreenModel(
                     // FOX -->
                     prefs.filterLewd,
                     // FOX <--
-                ) +
-                    trackFilter.values
-                ).any { it != TriState.DISABLED }
+                ) + trackFilter.values,
+            )
+            // FOX <--
         }
             .distinctUntilChanged()
             .onEach {
@@ -409,8 +423,16 @@ class MangaLibraryScreenModel(
             getLibraryManga.subscribe(),
             getLibraryItemPreferencesFlow(),
             downloadCache.changes,
-        ) { libraryMangaList, prefs, _ ->
+            localRefresh,
+        ) { libraryMangaList, prefs, _, _ ->
+            // FOX --> hide local entries whose source folder was removed from storage
+            val localDir = storageManager.getLocalMangaSourceDirectory()
             libraryMangaList
+                .filter { libraryManga ->
+                    !libraryManga.manga.isLocal() ||
+                        localDir?.findFile(libraryManga.manga.url)?.isDirectory == true
+                }
+                // FOX <--
                 .map { libraryManga ->
                     // Display mode based on user preference: take it from global library setting or category
                     MangaLibraryItem(
@@ -624,8 +646,9 @@ class MangaLibraryScreenModel(
         if (state.value.categories.isEmpty()) return null
 
         return withIOContext {
+            val category = state.value.categories.getOrNull(activeCategoryIndex) ?: return@withIOContext null
             state.value
-                .getLibraryItemsByCategoryId(state.value.categories[activeCategoryIndex].id)
+                .getLibraryItemsByCategoryId(category.id)
                 ?.randomOrNull()
         }
     }
@@ -741,7 +764,7 @@ class MangaLibraryScreenModel(
     fun invertSelection(index: Int) {
         mutableState.update { state ->
             val newSelection = state.selection.mutate { list ->
-                val categoryId = state.categories[index].id
+                val categoryId = state.categories.getOrNull(index)?.id ?: return@mutate
                 val items = state.getLibraryItemsByCategoryId(categoryId)?.fastMap { it.libraryManga }.orEmpty()
                 val selectedIds = list.fastMap { it.id }
                 val (toRemove, toAdd) = items.fastPartition { it.id in selectedIds }

@@ -27,6 +27,7 @@ import eu.kanade.tachiyomi.data.cache.AnimeCoverCache
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadCache
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.data.track.TrackerManager
+import eu.kanade.tachiyomi.ui.library.hasActiveLibraryFilters
 import eu.kanade.tachiyomi.util.episode.getNextUnseen
 import eu.kanade.tachiyomi.util.removeBackgrounds
 import eu.kanade.tachiyomi.util.removeCovers
@@ -36,6 +37,7 @@ import kotlinx.collections.immutable.mutate
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
@@ -69,6 +71,7 @@ import tachiyomi.domain.library.anime.model.sort
 import tachiyomi.domain.library.model.LibraryDisplayMode
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
+import tachiyomi.domain.storage.service.StorageManager
 import tachiyomi.domain.track.anime.interactor.GetTracksPerAnime
 import tachiyomi.domain.track.anime.model.AnimeTrack
 import tachiyomi.source.local.entries.anime.isLocal
@@ -98,11 +101,20 @@ class AnimeLibraryScreenModel(
     private val downloadManager: AnimeDownloadManager = Injekt.get(),
     private val downloadCache: AnimeDownloadCache = Injekt.get(),
     private val trackerManager: TrackerManager = Injekt.get(),
+    private val storageManager: StorageManager = Injekt.get(),
 ) : StateScreenModel<AnimeLibraryScreenModel.State>(State()) {
 
     var activeCategoryIndex: Int by libraryPreferences.lastUsedAnimeCategory().asState(
         screenModelScope,
     )
+
+    // FOX --> re-check local source folders when the library screen resumes
+    private val localRefresh = MutableStateFlow(0)
+
+    fun refreshLocalEntries() {
+        localRefresh.update { it + 1 }
+    }
+    // FOX <--
 
     init {
         screenModelScope.launchIO {
@@ -154,17 +166,19 @@ class AnimeLibraryScreenModel(
             getAnimelibItemPreferencesFlow(),
             getTrackingFilterFlow(),
         ) { prefs, trackFilter ->
-            (
-                listOf(
+            // FOX --> include the global downloaded-only filter in the active filter state
+            hasActiveLibraryFilters(
+                globalFilterDownloaded = prefs.globalFilterDownloaded,
+                filters = listOf(
                     prefs.filterDownloaded,
                     prefs.filterUnseen,
                     prefs.filterStarted,
                     prefs.filterBookmarked,
                     prefs.filterCompleted,
                     prefs.filterIntervalCustom,
-                ) +
-                    trackFilter.values
-                ).any { it != TriState.DISABLED }
+                ) + trackFilter.values,
+            )
+            // FOX <--
         }
             .distinctUntilChanged()
             .onEach {
@@ -399,8 +413,16 @@ class AnimeLibraryScreenModel(
             getLibraryAnime.subscribe(),
             getAnimelibItemPreferencesFlow(),
             downloadCache.changes,
-        ) { animelibAnimeList, prefs, _ ->
+            localRefresh,
+        ) { animelibAnimeList, prefs, _, _ ->
+            // FOX --> hide local entries whose source folder was removed from storage
+            val localDir = storageManager.getLocalAnimeSourceDirectory()
             animelibAnimeList
+                .filter { animelibAnime ->
+                    !animelibAnime.anime.isLocal() ||
+                        localDir?.findFile(animelibAnime.anime.url)?.isDirectory == true
+                }
+                // FOX <--
                 .map { animelibAnime ->
                     // Display mode based on user preference: take it from global library setting or category
                     AnimeLibraryItem(
@@ -615,8 +637,9 @@ class AnimeLibraryScreenModel(
         if (state.value.categories.isEmpty()) return null
 
         return withIOContext {
+            val category = state.value.categories.getOrNull(activeCategoryIndex) ?: return@withIOContext null
             state.value
-                .getAnimelibItemsByCategoryId(state.value.categories[activeCategoryIndex].id)
+                .getAnimelibItemsByCategoryId(category.id)
                 ?.randomOrNull()
         }
     }
@@ -696,7 +719,7 @@ class AnimeLibraryScreenModel(
     fun invertSelection(index: Int) {
         mutableState.update { state ->
             val newSelection = state.selection.mutate { list ->
-                val categoryId = state.categories[index].id
+                val categoryId = state.categories.getOrNull(index)?.id ?: return@mutate
                 val items = state.getAnimelibItemsByCategoryId(categoryId)?.fastMap { it.libraryAnime }.orEmpty()
                 val selectedIds = list.fastMap { it.id }
                 val (toRemove, toAdd) = items.fastPartition { it.id in selectedIds }
