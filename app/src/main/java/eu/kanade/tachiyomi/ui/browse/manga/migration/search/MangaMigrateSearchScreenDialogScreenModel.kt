@@ -17,7 +17,7 @@ class MangaMigrateSearchScreenDialogScreenModel(
 
     init {
         screenModelScope.launch {
-            val manga = getManga.await(mangaId)!!
+            val manga = getManga.await(mangaId) ?: return@launch
 
             mutableState.update {
                 it.copy(manga = manga)

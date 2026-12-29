@@ -37,6 +37,7 @@ fun GlobalAnimeSearchScreen(
     onToggleResults: () -> Unit,
     getAnime: @Composable (Anime) -> State<Anime>,
     onClickSource: (AnimeSource) -> Unit,
+    onRetrySource: (AnimeSource) -> Unit = {},
     onClickItem: (Anime) -> Unit,
     onLongClickItem: (Anime) -> Unit,
 ) {
@@ -92,6 +93,7 @@ fun GlobalAnimeSearchScreen(
             contentPadding = paddingValues,
             getAnime = getAnime,
             onClickSource = onClickSource,
+            onRetrySource = onRetrySource,
             onClickItem = onClickItem,
             onLongClickItem = onLongClickItem,
             // FOX --> bulk favourite, ported from Komikku
@@ -118,6 +120,7 @@ internal fun GlobalSearchContent(
     onClickSource: (AnimeSource) -> Unit,
     onClickItem: (Anime) -> Unit,
     onLongClickItem: (Anime) -> Unit,
+    onRetrySource: (AnimeSource) -> Unit = {},
     fromSourceId: Long? = null,
     // FOX --> bulk favourite, ported from Komikku
     selectionIds: Set<Long> = emptySet(),
@@ -152,7 +155,10 @@ internal fun GlobalSearchContent(
                         }
 
                         is AnimeSearchItemResult.Error -> {
-                            GlobalSearchErrorResultItem(message = result.throwable.message)
+                            GlobalSearchErrorResultItem(
+                                message = result.throwable.message,
+                                onRetry = { onRetrySource(source) },
+                            )
                         }
                     }
                 }

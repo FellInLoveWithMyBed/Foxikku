@@ -19,7 +19,7 @@ class MigrateAnimeSearchScreenModel(
     init {
         extensionFilter = initialExtensionFilter
         screenModelScope.launch {
-            val anime = getAnime.await(animeId)!!
+            val anime = getAnime.await(animeId) ?: return@launch
             mutableState.update {
                 it.copy(
                     fromSourceId = anime.source,

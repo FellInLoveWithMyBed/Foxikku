@@ -35,23 +35,27 @@ class MigrateMangaSearchScreen(private val mangaId: Long) : Screen() {
             getManga = { screenModel.getManga(it) },
             onChangeSearchFilter = screenModel::setSourceFilter,
             onToggleResults = screenModel::toggleFilterResults,
-            onClickSource = {
-                navigator.push(
-                    MangaSourceSearchScreen(dialogState.manga!!, it.id, state.searchQuery),
-                )
+            onRetrySource = screenModel::retrySource,
+            onClickSource = { source ->
+                dialogState.manga?.let {
+                    navigator.push(MangaSourceSearchScreen(it, source.id, state.searchQuery))
+                }
             },
-            onClickItem = {
-                dialogScreenModel.setDialog(
-                    MangaMigrateSearchScreenDialogScreenModel.Dialog.Migrate(it),
-                )
+            onClickItem = { manga ->
+                if (dialogState.manga != null) {
+                    dialogScreenModel.setDialog(
+                        MangaMigrateSearchScreenDialogScreenModel.Dialog.Migrate(manga),
+                    )
+                }
             },
             onLongClickItem = { navigator.push(MangaScreen(it.id, true)) },
         )
 
         when (val dialog = dialogState.dialog) {
             is MangaMigrateSearchScreenDialogScreenModel.Dialog.Migrate -> {
+                val oldManga = dialogState.manga ?: return
                 MigrateMangaDialog(
-                    oldManga = dialogState.manga!!,
+                    oldManga = oldManga,
                     newManga = dialog.manga,
                     screenModel = rememberScreenModel { MigrateMangaDialogScreenModel() },
                     onDismissRequest = { dialogScreenModel.setDialog(null) },

@@ -20,6 +20,7 @@ fun MigrateMangaSearchScreen(
     onToggleResults: () -> Unit,
     getManga: @Composable (Manga) -> State<Manga>,
     onClickSource: (CatalogueSource) -> Unit,
+    onRetrySource: (CatalogueSource) -> Unit = {},
     onClickItem: (Manga) -> Unit,
     onLongClickItem: (Manga) -> Unit,
 ) {
@@ -46,6 +47,7 @@ fun MigrateMangaSearchScreen(
             contentPadding = paddingValues,
             getManga = getManga,
             onClickSource = onClickSource,
+            onRetrySource = onRetrySource,
             onClickItem = onClickItem,
             onLongClickItem = onLongClickItem,
         )

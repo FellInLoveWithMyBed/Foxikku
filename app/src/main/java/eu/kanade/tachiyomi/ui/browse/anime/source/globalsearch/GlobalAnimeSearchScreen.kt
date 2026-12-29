@@ -81,6 +81,7 @@ class GlobalAnimeSearchScreen(
                 getAnime = { screenModel.getAnime(it) },
                 onChangeSearchFilter = screenModel::setSourceFilter,
                 onToggleResults = screenModel::toggleFilterResults,
+                onRetrySource = screenModel::retrySource,
                 onClickSource = {
                     navigator.push(BrowseAnimeSourceScreen(it.id, state.searchQuery))
                 },

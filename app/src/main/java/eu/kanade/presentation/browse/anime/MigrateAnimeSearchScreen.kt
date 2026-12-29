@@ -20,6 +20,7 @@ fun MigrateAnimeSearchScreen(
     onToggleResults: () -> Unit,
     getAnime: @Composable (Anime) -> State<Anime>,
     onClickSource: (AnimeSource) -> Unit,
+    onRetrySource: (AnimeSource) -> Unit = {},
     onClickItem: (Anime) -> Unit,
     onLongClickItem: (Anime) -> Unit,
 ) {
@@ -46,6 +47,7 @@ fun MigrateAnimeSearchScreen(
             contentPadding = paddingValues,
             getAnime = getAnime,
             onClickSource = onClickSource,
+            onRetrySource = onRetrySource,
             onClickItem = onClickItem,
             onLongClickItem = onLongClickItem,
         )

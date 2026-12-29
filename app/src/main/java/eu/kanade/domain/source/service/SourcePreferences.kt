@@ -86,6 +86,16 @@ class SourcePreferences(
         false,
     )
 
+    fun globalMangaSearchPinnedOnly() = preferenceStore.getBoolean(
+        Preference.appStateKey("global_manga_search_pinned_only"),
+        true,
+    )
+
+    fun globalAnimeSearchPinnedOnly() = preferenceStore.getBoolean(
+        Preference.appStateKey("global_anime_search_pinned_only"),
+        true,
+    )
+
     // Mixture Sources
 
     fun disabledAnimeSources() = preferenceStore.getStringSet("hidden_anime_catalogues", emptySet())

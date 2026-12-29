@@ -37,6 +37,7 @@ fun GlobalMangaSearchScreen(
     onToggleResults: () -> Unit,
     getManga: @Composable (Manga) -> State<Manga>,
     onClickSource: (CatalogueSource) -> Unit,
+    onRetrySource: (CatalogueSource) -> Unit = {},
     onClickItem: (Manga) -> Unit,
     onLongClickItem: (Manga) -> Unit,
 ) {
@@ -92,6 +93,7 @@ fun GlobalMangaSearchScreen(
             contentPadding = paddingValues,
             getManga = getManga,
             onClickSource = onClickSource,
+            onRetrySource = onRetrySource,
             onClickItem = onClickItem,
             onLongClickItem = onLongClickItem,
             // FOX --> bulk favourite, ported from Komikku
@@ -118,6 +120,7 @@ internal fun GlobalSearchContent(
     onClickSource: (CatalogueSource) -> Unit,
     onClickItem: (Manga) -> Unit,
     onLongClickItem: (Manga) -> Unit,
+    onRetrySource: (CatalogueSource) -> Unit = {},
     fromSourceId: Long? = null,
     // FOX --> bulk favourite, ported from Komikku
     selectionIds: Set<Long> = emptySet(),
@@ -152,7 +155,10 @@ internal fun GlobalSearchContent(
                         }
 
                         is MangaSearchItemResult.Error -> {
-                            GlobalSearchErrorResultItem(message = result.throwable.message)
+                            GlobalSearchErrorResultItem(
+                                message = result.throwable.message,
+                                onRetry = { onRetrySource(source) },
+                            )
                         }
                     }
                 }

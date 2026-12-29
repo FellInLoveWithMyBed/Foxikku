@@ -19,7 +19,7 @@ class MigrateMangaSearchScreenModel(
     init {
         extensionFilter = initialExtensionFilter
         screenModelScope.launch {
-            val manga = getManga.await(mangaId)!!
+            val manga = getManga.await(mangaId) ?: return@launch
             mutableState.update {
                 it.copy(
                     fromSourceId = manga.source,

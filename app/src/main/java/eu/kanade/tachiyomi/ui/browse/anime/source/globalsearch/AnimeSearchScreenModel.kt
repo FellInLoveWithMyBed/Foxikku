@@ -10,14 +10,17 @@ import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.presentation.util.ioCoroutineScope
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
+import eu.kanade.tachiyomi.ui.browse.globalsearch.runSourceSearchWithTimeout
 import kotlinx.collections.immutable.PersistentMap
 import kotlinx.collections.immutable.mutate
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toPersistentMap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.update
@@ -64,6 +67,15 @@ abstract class AnimeSearchScreenModel(
     }
 
     init {
+        mutableState.update {
+            it.copy(
+                sourceFilter = if (preferences.globalAnimeSearchPinnedOnly().get()) {
+                    AnimeSourceFilter.PinnedOnly
+                } else {
+                    AnimeSourceFilter.All
+                },
+            )
+        }
         screenModelScope.launch {
             preferences.globalSearchFilterState().changes().collectLatest { state ->
                 mutableState.update { it.copy(onlyShowHasResults = state) }
@@ -112,6 +124,7 @@ abstract class AnimeSearchScreenModel(
     }
 
     fun setSourceFilter(filter: AnimeSourceFilter) {
+        preferences.globalAnimeSearchPinnedOnly().set(filter == AnimeSourceFilter.PinnedOnly)
         mutableState.update { it.copy(sourceFilter = filter) }
         search()
     }
@@ -131,6 +144,7 @@ abstract class AnimeSearchScreenModel(
         this.lastQuery = query
         this.lastSourceFilter = sourceFilter
 
+        searchJob?.cancel()
         val sources = getSelectedSources()
 
         // Reuse previous results if possible
@@ -152,30 +166,55 @@ abstract class AnimeSearchScreenModel(
         searchJob = ioCoroutineScope.launch {
             sources.map { source ->
                 async {
-                    if (state.value.items[source] !is AnimeSearchItemResult.Loading) {
-                        return@async
-                    }
-                    try {
-                        val page = withContext(coroutineDispatcher) {
-                            source.getSearchAnime(1, query, source.getFilterList())
-                        }
-
-                        val titles = page.animes.map {
-                            networkToLocalAnime.await(it.toDomainAnime(source.id))
-                        }
-
-                        if (isActive) {
-                            updateItem(source, AnimeSearchItemResult.Success(titles))
-                        }
-                    } catch (e: Exception) {
-                        if (isActive) {
-                            updateItem(source, AnimeSearchItemResult.Error(e))
-                        }
-                    }
+                    searchSource(source, query)
                 }
             }
                 .awaitAll()
         }
+    }
+
+    /** Runs one source again without touching the other result groups. */
+    fun retrySource(source: AnimeSource) {
+        val query = state.value.searchQuery
+        if (query.isNullOrBlank() || state.value.items[source] == null) return
+        updateItem(source, AnimeSearchItemResult.Loading)
+        ioCoroutineScope.launch {
+            searchSource(source, query)
+        }
+    }
+
+    private suspend fun searchSource(source: AnimeSource, query: String) {
+        if (state.value.items[source] !is AnimeSearchItemResult.Loading) return
+        try {
+            val page = runSourceSearchWithTimeout {
+                withContext(coroutineDispatcher) {
+                    source.getSearchAnime(1, query, source.getFilterList())
+                }
+            }
+
+            val titles = page.animes.map {
+                networkToLocalAnime.await(it.toDomainAnime(source.id))
+            }
+
+            if (currentCoroutineContext().isActive && state.value.searchQuery == query) {
+                updateItem(source, AnimeSearchItemResult.Success(titles))
+            }
+        } catch (e: CancellationException) {
+            if (!currentCoroutineContext().isActive) throw e
+            if (state.value.searchQuery == query) {
+                updateItem(source, AnimeSearchItemResult.Error(e))
+            }
+        } catch (e: Exception) {
+            if (currentCoroutineContext().isActive && state.value.searchQuery == query) {
+                updateItem(source, AnimeSearchItemResult.Error(e))
+            }
+        }
+    }
+
+    override fun onDispose() {
+        searchJob?.cancel()
+        coroutineDispatcher.close()
+        super.onDispose()
     }
 
     private fun updateItems(items: PersistentMap<AnimeSource, AnimeSearchItemResult>) {
@@ -203,9 +242,9 @@ abstract class AnimeSearchScreenModel(
         val onlyShowHasResults: Boolean = false,
         val items: PersistentMap<AnimeSource, AnimeSearchItemResult> = persistentMapOf(),
     ) {
-        val progress: Int = items.count { it.value !is AnimeSearchItemResult.Loading }
-        val total: Int = items.size
-        val filteredItems = items.filter { (_, result) -> result.isVisible(onlyShowHasResults) }
+        val progress: Int = AnimeSearchStateLogic.progress(items)
+        val total: Int = AnimeSearchStateLogic.total(items)
+        val filteredItems = AnimeSearchStateLogic.filteredItems(items, onlyShowHasResults)
     }
 }
 
