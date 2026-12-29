@@ -11,15 +11,19 @@ import dalvik.system.PathClassLoader
 import eu.kanade.domain.extension.manga.interactor.TrustMangaExtension
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.extension.PrivateExtensionInstallCheck
+import eu.kanade.tachiyomi.extension.PrivateExtensionInstallFailure
 import eu.kanade.tachiyomi.extension.checkPrivateExtensionInstall
 import eu.kanade.tachiyomi.extension.manga.model.MangaExtension
 import eu.kanade.tachiyomi.extension.manga.model.MangaLoadResult
+import eu.kanade.tachiyomi.extension.privateExtensionInstallFailureMessage
 import eu.kanade.tachiyomi.extension.replacePrivateExtensionFile
+import eu.kanade.tachiyomi.extension.toFailure
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.MangaSource
 import eu.kanade.tachiyomi.source.SourceFactory
 import eu.kanade.tachiyomi.util.lang.Hash
 import eu.kanade.tachiyomi.util.system.ChildFirstPathClassLoader
+import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
@@ -72,11 +76,17 @@ internal object MangaExtensionLoader {
     private fun getPrivateExtensionDir(context: Context) = File(context.filesDir, "exts")
 
     fun installPrivateExtensionFile(context: Context, file: File): Boolean {
+        // FOX --> tell the user why a private extension install or update failed
         val extension = context.packageManager.getPackageArchiveInfo(
             file.absolutePath,
             PACKAGE_FLAGS,
         )
-            ?.takeIf { isPackageAnExtension(it) } ?: return false
+            ?.takeIf { isPackageAnExtension(it) } ?: run {
+            logcat(LogPriority.ERROR) { "Downloaded file is not a valid extension." }
+            context.toast(privateExtensionInstallFailureMessage(PrivateExtensionInstallFailure.INVALID_PACKAGE))
+            return false
+        }
+        // FOX <--
         val currentExtension = getMangaExtensionPackageInfoFromPkgName(
             context,
             extension.packageName,
@@ -101,6 +111,11 @@ internal object MangaExtensionLoader {
 
                 PrivateExtensionInstallCheck.OK -> {}
             }
+            // FOX --> tell the user why the install or update was rejected
+            check.toFailure()?.let { failure ->
+                context.toast(privateExtensionInstallFailureMessage(failure))
+            }
+            // FOX <--
             return false
         }
 
@@ -114,6 +129,11 @@ internal object MangaExtensionLoader {
         )
         if (!replacePrivateExtensionFile(file, target, temp)) {
             logcat(LogPriority.ERROR) { "Failed to copy extension file." }
+            // FOX --> tell the user the extension file could not be saved
+            context.toast(
+                privateExtensionInstallFailureMessage(PrivateExtensionInstallFailure.COPY_FAILED),
+            )
+            // FOX <--
             return false
         }
         if (currentExtension != null) {

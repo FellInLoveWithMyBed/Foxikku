@@ -4,6 +4,12 @@ import io.kotest.matchers.shouldBe
 import mihon.domain.extensionrepo.service.ExtensionRepoValidation
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import tachiyomi.i18n.MR
+import tachiyomi.i18n.extension_install_failed
+import tachiyomi.i18n.extension_update_copy_failed
+import tachiyomi.i18n.extension_update_downgrade
+import tachiyomi.i18n.extension_update_signature_mismatch
+import tachiyomi.i18n.extension_update_unsigned
 import java.io.File
 
 class ExtensionInstallValidationTest {
@@ -92,6 +98,26 @@ class ExtensionInstallValidationTest {
 
         target.readText() shouldBe "new"
         temp.exists() shouldBe false
+    }
+
+    @Test
+    fun `private extension failures keep a clear message`() {
+        PrivateExtensionInstallCheck.OK.toFailure() shouldBe null
+        PrivateExtensionInstallCheck.DOWNGRADE.toFailure() shouldBe PrivateExtensionInstallFailure.DOWNGRADE
+        PrivateExtensionInstallCheck.UNSIGNED.toFailure() shouldBe PrivateExtensionInstallFailure.UNSIGNED
+        PrivateExtensionInstallCheck.SIGNATURE_MISMATCH.toFailure() shouldBe
+            PrivateExtensionInstallFailure.SIGNATURE_MISMATCH
+
+        privateExtensionInstallFailureMessage(PrivateExtensionInstallFailure.INVALID_PACKAGE) shouldBe
+            MR.strings.extension_install_failed
+        privateExtensionInstallFailureMessage(PrivateExtensionInstallFailure.DOWNGRADE) shouldBe
+            MR.strings.extension_update_downgrade
+        privateExtensionInstallFailureMessage(PrivateExtensionInstallFailure.UNSIGNED) shouldBe
+            MR.strings.extension_update_unsigned
+        privateExtensionInstallFailureMessage(PrivateExtensionInstallFailure.SIGNATURE_MISMATCH) shouldBe
+            MR.strings.extension_update_signature_mismatch
+        privateExtensionInstallFailureMessage(PrivateExtensionInstallFailure.COPY_FAILED) shouldBe
+            MR.strings.extension_update_copy_failed
     }
 
     @Test

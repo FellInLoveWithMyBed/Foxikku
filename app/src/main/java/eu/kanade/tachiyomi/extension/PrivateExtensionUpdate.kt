@@ -1,6 +1,13 @@
 package eu.kanade.tachiyomi.extension
 
+import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.util.storage.copyAndSetReadOnlyTo
+import tachiyomi.i18n.MR
+import tachiyomi.i18n.extension_install_failed
+import tachiyomi.i18n.extension_update_copy_failed
+import tachiyomi.i18n.extension_update_downgrade
+import tachiyomi.i18n.extension_update_signature_mismatch
+import tachiyomi.i18n.extension_update_unsigned
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -10,6 +17,14 @@ internal enum class PrivateExtensionInstallCheck {
     DOWNGRADE,
     UNSIGNED,
     SIGNATURE_MISMATCH,
+}
+
+internal enum class PrivateExtensionInstallFailure {
+    INVALID_PACKAGE,
+    DOWNGRADE,
+    UNSIGNED,
+    SIGNATURE_MISMATCH,
+    COPY_FAILED,
 }
 
 internal fun checkPrivateExtensionInstall(
@@ -31,6 +46,25 @@ internal fun checkPrivateExtensionInstall(
         return PrivateExtensionInstallCheck.SIGNATURE_MISMATCH
     }
     return PrivateExtensionInstallCheck.OK
+}
+
+internal fun PrivateExtensionInstallCheck.toFailure(): PrivateExtensionInstallFailure? {
+    return when (this) {
+        PrivateExtensionInstallCheck.OK -> null
+        PrivateExtensionInstallCheck.DOWNGRADE -> PrivateExtensionInstallFailure.DOWNGRADE
+        PrivateExtensionInstallCheck.UNSIGNED -> PrivateExtensionInstallFailure.UNSIGNED
+        PrivateExtensionInstallCheck.SIGNATURE_MISMATCH -> PrivateExtensionInstallFailure.SIGNATURE_MISMATCH
+    }
+}
+
+internal fun privateExtensionInstallFailureMessage(failure: PrivateExtensionInstallFailure): StringResource {
+    return when (failure) {
+        PrivateExtensionInstallFailure.INVALID_PACKAGE -> MR.strings.extension_install_failed
+        PrivateExtensionInstallFailure.DOWNGRADE -> MR.strings.extension_update_downgrade
+        PrivateExtensionInstallFailure.UNSIGNED -> MR.strings.extension_update_unsigned
+        PrivateExtensionInstallFailure.SIGNATURE_MISMATCH -> MR.strings.extension_update_signature_mismatch
+        PrivateExtensionInstallFailure.COPY_FAILED -> MR.strings.extension_update_copy_failed
+    }
 }
 
 /**
