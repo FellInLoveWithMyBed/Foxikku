@@ -21,7 +21,10 @@ import eu.kanade.tachiyomi.animesource.model.Track
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
+import eu.kanade.tachiyomi.data.download.downloadIncompleteMessage
 import eu.kanade.tachiyomi.data.download.isAnimeDownloadComplete
+import eu.kanade.tachiyomi.data.download.requireDownloadComplete
+import eu.kanade.tachiyomi.data.download.requireDownloadDirectory
 import eu.kanade.tachiyomi.data.download.requireDownloadRenamed
 import eu.kanade.tachiyomi.data.library.anime.AnimeLibraryUpdateNotifier
 import eu.kanade.tachiyomi.data.notification.NotificationHandler
@@ -74,13 +77,17 @@ import tachiyomi.domain.download.service.DownloadPreferences
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.domain.source.anime.service.AnimeSourceManager
+import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.i18n.aniyomi.download_insufficient_space
 import tachiyomi.i18n.aniyomi.download_queue_size_warning
 import tachiyomi.i18n.aniyomi.video_list_empty_error
+import tachiyomi.i18n.download_notifier_unknown_error
+import tachiyomi.i18n.invalid_location
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
+import java.io.IOException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -359,24 +366,19 @@ class AnimeDownloader(
      * @param download the episode to be downloaded.
      */
     private suspend fun downloadEpisode(download: AnimeDownload) {
-        val animeDir = provider.getAnimeDir(download.anime.title, download.source)
-
-        val availSpace = DiskUtil.getAvailableStorageSpace(animeDir)
-        if (availSpace != -1L && availSpace < MIN_DISK_SPACE) {
-            download.status = AnimeDownload.State.ERROR
-            notifier.onError(
-                context.stringResource(AYMR.strings.download_insufficient_space),
-                download.episode.name,
-                download.anime.title,
-                download.anime.id,
-            )
-            return
-        }
-
-        val episodeDirname = provider.getEpisodeDirName(download.episode.name, download.episode.scanlator)
-        val tmpDir = animeDir.createDirectory(episodeDirname + TMP_DIR_SUFFIX)!!
-
         try {
+            val animeDir = provider.getAnimeDir(download.anime.title, download.source)
+
+            val availSpace = DiskUtil.getAvailableStorageSpace(animeDir)
+            if (availSpace != -1L && availSpace < MIN_DISK_SPACE) {
+                throw IOException(context.stringResource(AYMR.strings.download_insufficient_space))
+            }
+
+            val episodeDirname = provider.getEpisodeDirName(download.episode.name, download.episode.scanlator)
+            val tmpDir = requireDownloadDirectory(
+                animeDir.createDirectory(episodeDirname + TMP_DIR_SUFFIX),
+                context.stringResource(MR.strings.invalid_location, episodeDirname),
+            )
             if (download.video == null) {
                 // Pull video from network and add them to download object
                 val hosters = EpisodeLoader.getHosters(download.episode, download.anime, download.source)
@@ -392,10 +394,15 @@ class AnimeDownloader(
                 getOrDownloadVideoFile(download, tmpDir)
             }
 
-            if (!isDownloadSuccessful(download, tmpDir)) {
-                download.status = AnimeDownload.State.ERROR
-                return
-            }
+            val lowSpace = DiskUtil.getAvailableStorageSpace(animeDir).let { it != -1L && it < MIN_DISK_SPACE }
+            requireDownloadComplete(
+                isDownloadSuccessful(download, tmpDir),
+                downloadIncompleteMessage(
+                    lowSpace,
+                    context.stringResource(AYMR.strings.download_insufficient_space),
+                    context.stringResource(MR.strings.download_notifier_unknown_error),
+                ),
+            )
 
             val filename = DiskUtil.buildValidFilename("${download.anime.title} - ${download.episode.name}")
             tmpDir.findFile("${filename}_tmp.mkv")?.delete()
@@ -412,7 +419,7 @@ class AnimeDownloader(
             logcat(LogPriority.ERROR, error)
             download.status = AnimeDownload.State.ERROR
             notifier.onError(
-                error.message,
+                error.message ?: context.stringResource(MR.strings.download_notifier_unknown_error),
                 download.episode.name,
                 download.anime.title,
                 download.anime.id,

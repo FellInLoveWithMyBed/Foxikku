@@ -35,6 +35,42 @@ class DownloadFilesTest {
     }
 
     @Test
+    fun `a missing chapter folder fails with the location message`() {
+        val error = shouldThrow<IOException> {
+            requireDownloadDirectory(null, "Invalid location: Chapter 1")
+        }
+        error.message shouldBe "Invalid location: Chapter 1"
+    }
+
+    @Test
+    fun `a finished chapter folder is accepted`() {
+        val folder = io.mockk.mockk<com.hippo.unifile.UniFile>()
+        requireDownloadDirectory(folder, "Invalid location") shouldBe folder
+    }
+
+    @Test
+    fun `an unfinished download throws instead of staying silent`() {
+        val error = shouldThrow<IOException> {
+            requireDownloadComplete(false, "Could not download chapter due to unexpected error")
+        }
+        error.message shouldBe "Could not download chapter due to unexpected error"
+    }
+
+    @Test
+    fun `an unfinished download reports low space when the disk is full`() {
+        downloadIncompleteMessage(
+            lowSpace = true,
+            lowSpaceMessage = "low space",
+            unknownMessage = "unknown",
+        ) shouldBe "low space"
+        downloadIncompleteMessage(
+            lowSpace = false,
+            lowSpaceMessage = "low space",
+            unknownMessage = "unknown",
+        ) shouldBe "unknown"
+    }
+
+    @Test
     fun `chapter deletion names include the temp folder`() {
         downloadDirNamesWithTmp(listOf("Chapter 1", "Chapter 1.cbz"), "_tmp") shouldBe listOf(
             "Chapter 1",

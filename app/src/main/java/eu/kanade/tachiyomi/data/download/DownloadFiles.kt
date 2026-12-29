@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.data.download
 
+import com.hippo.unifile.UniFile
 import java.io.IOException
 
 /**
@@ -26,4 +27,32 @@ internal fun isAnimeDownloadComplete(fileNames: List<String?>): Boolean {
  */
 internal fun downloadDirNamesWithTmp(names: List<String>, tmpSuffix: String): List<String> {
     return names.flatMap { listOf(it, "$it$tmpSuffix") }
+}
+
+/**
+ * Fails with a message the user can act on when a chapter or episode folder cannot be created.
+ * A missing folder returns null from UniFile.createDirectory, which must not turn into a crash.
+ */
+internal fun requireDownloadDirectory(directory: UniFile?, message: String): UniFile {
+    return directory ?: throw IOException(message)
+}
+
+/**
+ * Fails when a download did not finish. An error is shown instead of a silent ERROR state.
+ */
+internal fun requireDownloadComplete(complete: Boolean, message: String) {
+    if (!complete) {
+        throw IOException(message)
+    }
+}
+
+/**
+ * Picks the message for an unfinished download: low storage space or a general download error.
+ */
+internal fun downloadIncompleteMessage(
+    lowSpace: Boolean,
+    lowSpaceMessage: String,
+    unknownMessage: String,
+): String {
+    return if (lowSpace) lowSpaceMessage else unknownMessage
 }

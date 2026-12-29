@@ -8,7 +8,10 @@ import eu.kanade.domain.entries.manga.model.getComicInfo
 import eu.kanade.domain.items.chapter.model.toSChapter
 import eu.kanade.domain.source.service.SourcePreferences
 import eu.kanade.tachiyomi.data.cache.ChapterCache
+import eu.kanade.tachiyomi.data.download.downloadIncompleteMessage
 import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
+import eu.kanade.tachiyomi.data.download.requireDownloadComplete
+import eu.kanade.tachiyomi.data.download.requireDownloadDirectory
 import eu.kanade.tachiyomi.data.download.requireDownloadRenamed
 import eu.kanade.tachiyomi.data.library.manga.MangaLibraryUpdateNotifier
 import eu.kanade.tachiyomi.data.notification.NotificationHandler
@@ -67,10 +70,13 @@ import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.i18n.aniyomi.download_insufficient_space
 import tachiyomi.i18n.aniyomi.download_queue_size_warning
 import tachiyomi.i18n.download_notifier_split_page_not_found
+import tachiyomi.i18n.download_notifier_unknown_error
+import tachiyomi.i18n.invalid_location
 import tachiyomi.i18n.page_list_empty_error
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.io.File
+import java.io.IOException
 import java.util.Locale
 
 /**
@@ -337,24 +343,19 @@ class MangaDownloader(
      * @param download the chapter to be downloaded.
      */
     private suspend fun downloadChapter(download: MangaDownload) {
-        val mangaDir = provider.getMangaDir(download.manga.title, download.source)
-
-        val availSpace = DiskUtil.getAvailableStorageSpace(mangaDir)
-        if (availSpace != -1L && availSpace < MIN_DISK_SPACE) {
-            download.status = MangaDownload.State.ERROR
-            notifier.onError(
-                context.stringResource(AYMR.strings.download_insufficient_space),
-                download.chapter.name,
-                download.manga.title,
-                download.manga.id,
-            )
-            return
-        }
-
-        val chapterDirname = provider.getChapterDirName(download.chapter.name, download.chapter.scanlator)
-        val tmpDir = mangaDir.createDirectory(chapterDirname + TMP_DIR_SUFFIX)!!
-
         try {
+            val mangaDir = provider.getMangaDir(download.manga.title, download.source)
+
+            val availSpace = DiskUtil.getAvailableStorageSpace(mangaDir)
+            if (availSpace != -1L && availSpace < MIN_DISK_SPACE) {
+                throw IOException(context.stringResource(AYMR.strings.download_insufficient_space))
+            }
+
+            val chapterDirname = provider.getChapterDirName(download.chapter.name, download.chapter.scanlator)
+            val tmpDir = requireDownloadDirectory(
+                mangaDir.createDirectory(chapterDirname + TMP_DIR_SUFFIX),
+                context.stringResource(MR.strings.invalid_location, chapterDirname),
+            )
             // If the page list already exists, start from the file
             val pageList = download.pages ?: run {
                 // Otherwise, pull page list from network and add them to download object
@@ -414,10 +415,15 @@ class MangaDownloader(
                 }
 
             // Do after download completes
-            if (!isDownloadSuccessful(download, tmpDir)) {
-                download.status = MangaDownload.State.ERROR
-                return
-            }
+            val lowSpace = DiskUtil.getAvailableStorageSpace(mangaDir).let { it != -1L && it < MIN_DISK_SPACE }
+            requireDownloadComplete(
+                isDownloadSuccessful(download, tmpDir),
+                downloadIncompleteMessage(
+                    lowSpace,
+                    context.stringResource(AYMR.strings.download_insufficient_space),
+                    context.stringResource(MR.strings.download_notifier_unknown_error),
+                ),
+            )
 
             createComicInfoFile(
                 tmpDir,
@@ -442,7 +448,12 @@ class MangaDownloader(
             // If the page list threw, it will resume here
             logcat(LogPriority.ERROR, error)
             download.status = MangaDownload.State.ERROR
-            notifier.onError(error.message, download.chapter.name, download.manga.title, download.manga.id)
+            notifier.onError(
+                error.message ?: context.stringResource(MR.strings.download_notifier_unknown_error),
+                download.chapter.name,
+                download.manga.title,
+                download.manga.id,
+            )
         }
     }
 
