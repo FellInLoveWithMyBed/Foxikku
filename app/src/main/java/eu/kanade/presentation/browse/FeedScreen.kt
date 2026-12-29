@@ -36,6 +36,7 @@ import eu.kanade.presentation.util.formattedMessage
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.manga.getNameForMangaInfo
 import eu.kanade.tachiyomi.ui.browse.feed.FeedScreenState
+import eu.kanade.tachiyomi.util.system.LocaleHelper
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay
@@ -67,7 +68,6 @@ data class FeedItemUI(
     val savedSearch: SavedSearch?,
     val source: CatalogueSource?,
     val title: String,
-    val subtitle: String,
     val results: List<Manga>?,
     // FOX --> set when the feed request failed with a real error
     val error: Throwable? = null,
@@ -122,7 +122,13 @@ fun FeedScreen(
                     ) { item ->
                         GlobalSearchResultItem(
                             title = item.title,
-                            subtitle = item.subtitle,
+                            // FOX --> resolve the subtitle here, so it follows a language change
+                            subtitle = if (item.savedSearch != null) {
+                                item.source?.name ?: item.feed.source.toString()
+                            } else {
+                                LocaleHelper.getLocalizedDisplayName(item.source?.lang)
+                            },
+                            // FOX <--
                             onClick = {
                                 if (item.savedSearch != null && item.source != null) {
                                     onClickSavedSearch(item.savedSearch, item.source)

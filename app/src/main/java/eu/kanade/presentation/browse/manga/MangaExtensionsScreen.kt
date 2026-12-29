@@ -217,9 +217,9 @@ private fun ExtensionContent(
                         )
                     }
 
-                    is MangaExtensionUiModel.Header.Text -> {
+                    is MangaExtensionUiModel.Header.Language -> {
                         ExtensionHeader(
-                            text = header.text,
+                            text = LocaleHelper.getSourceDisplayName(header.lang, context),
                             modifier = Modifier.animateItemFastScroll(),
                         )
                     }

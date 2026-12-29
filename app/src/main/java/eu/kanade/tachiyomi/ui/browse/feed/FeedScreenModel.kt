@@ -14,7 +14,6 @@ import eu.kanade.presentation.browse.FeedItemUI
 import eu.kanade.tachiyomi.data.source.manga.SavedSearchFilters
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.model.FilterList
-import eu.kanade.tachiyomi.util.system.LocaleHelper
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -238,11 +237,6 @@ open class FeedScreenModel(
             savedSearch,
             source,
             savedSearch?.name ?: (source?.name ?: feed.source.toString()),
-            if (savedSearch != null) {
-                source?.name ?: feed.source.toString()
-            } else {
-                LocaleHelper.getLocalizedDisplayName(source?.lang)
-            },
             results,
         )
     }

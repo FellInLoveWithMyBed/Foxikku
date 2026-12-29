@@ -1,6 +1,5 @@
 package eu.kanade.tachiyomi.ui.browse.anime.extension
 
-import android.app.Application
 import androidx.compose.runtime.Immutable
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
@@ -49,7 +48,6 @@ class AnimeExtensionsScreenModel(
     private val currentDownloads = MutableStateFlow<Map<String, InstallStep>>(hashMapOf())
 
     init {
-        val context = Injekt.get<Application>()
         val extensionMapper: (Map<String, InstallStep>) -> ((AnimeExtension) -> AnimeExtensionUiModel.Item) = { map ->
             {
                 AnimeExtensionUiModel.Item(it, map[it.pkgName] ?: InstallStep.Idle)
@@ -128,9 +126,9 @@ class AnimeExtensionsScreenModel(
                     .groupBy { it.lang }
                     .toSortedMap(LocaleHelper.comparator)
                     .map { (lang, exts) ->
-                        AnimeExtensionUiModel.Header.Text(
-                            LocaleHelper.getSourceDisplayName(lang, context),
-                        ) to exts.map(extensionMapper(downloads))
+                        // FOX --> resolve the language name in the UI, so it follows a language change
+                        AnimeExtensionUiModel.Header.Language(lang) to exts.map(extensionMapper(downloads))
+                        // FOX <--
                     }
 
                 if (languagesWithExtensions.isNotEmpty()) {
@@ -251,7 +249,10 @@ typealias ItemGroups = MutableMap<AnimeExtensionUiModel.Header, List<AnimeExtens
 object AnimeExtensionUiModel {
     sealed interface Header {
         data class Resource(val textRes: StringResource) : Header
-        data class Text(val text: String) : Header
+
+        // FOX --> keep the language code, so the screen resolves it with the current locale
+        data class Language(val lang: String) : Header
+        // FOX <--
     }
     data class Item(
         val extension: AnimeExtension,

@@ -219,9 +219,9 @@ private fun AnimeExtensionContent(
                         )
                     }
 
-                    is AnimeExtensionUiModel.Header.Text -> {
+                    is AnimeExtensionUiModel.Header.Language -> {
                         ExtensionHeader(
-                            text = header.text,
+                            text = LocaleHelper.getSourceDisplayName(header.lang, context),
                             modifier = Modifier.animateItemFastScroll(),
                         )
                     }
