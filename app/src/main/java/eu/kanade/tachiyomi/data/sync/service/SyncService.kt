@@ -121,8 +121,8 @@ abstract class SyncService(
         remoteCategories: List<BackupCategory>,
         mergedCategories: List<BackupCategory>,
     ): List<BackupManga> {
-        fun key(manga: BackupManga) =
-            "${manga.source}|${manga.url}|${manga.title.lowercase().trim()}|${manga.author?.lowercase()?.trim()}"
+        // Source + url identifies an entry. Title and author can change on one device.
+        fun key(manga: BackupManga) = "${manga.source}|${manga.url}"
 
         val localMap = localList.orEmpty().associateBy { key(it) }
         val remoteMap = remoteList.orEmpty().associateBy { key(it) }
@@ -148,17 +148,26 @@ abstract class SyncService(
                 local == null && remote != null -> remapCategories(remote, remoteCategoriesByOrder)
 
                 local != null && remote != null -> {
-                    val merged = if (local.version >= remote.version) {
+                    // FOX --> a tie on version is decided by the last change, so a newer edit on one device
+                    // is not overwritten by an older edit on the other device
+                    val localWins = localWins(
+                        localVersion = local.version,
+                        localModifiedAt = local.lastModifiedAt,
+                        remoteVersion = remote.version,
+                        remoteModifiedAt = remote.lastModifiedAt,
+                    )
+                    val merged = if (localWins) {
                         remapCategories(local, localCategoriesByOrder)
                     } else {
                         remapCategories(remote, remoteCategoriesByOrder)
                     }
-                    val other = if (local.version >= remote.version) remote else local
-                    val otherCategories = if (local.version >= remote.version) {
+                    val other = if (localWins) remote else local
+                    val otherCategories = if (localWins) {
                         remoteCategoriesByOrder
                     } else {
                         localCategoriesByOrder
                     }
+                    // FOX <--
 
                     // The version alone can undo an add or a removal made later on the other device.
                     if ((other.favoriteModifiedAt ?: 0L) > (merged.favoriteModifiedAt ?: 0L)) {
@@ -182,8 +191,8 @@ abstract class SyncService(
         remoteCategories: List<BackupCategory>,
         mergedCategories: List<BackupCategory>,
     ): List<BackupAnime> {
-        fun key(anime: BackupAnime) =
-            "${anime.source}|${anime.url}|${anime.title.lowercase().trim()}|${anime.author?.lowercase()?.trim()}"
+        // Source + url identifies an entry. Title and author can change on one device.
+        fun key(anime: BackupAnime) = "${anime.source}|${anime.url}"
 
         val localMap = localList.orEmpty().associateBy { key(it) }
         val remoteMap = remoteList.orEmpty().associateBy { key(it) }
@@ -209,13 +218,19 @@ abstract class SyncService(
                 local == null && remote != null -> remapCategories(remote, remoteCategoriesByOrder)
 
                 local != null && remote != null -> {
-                    val merged = if (local.version >= remote.version) {
+                    val localWins = localWins(
+                        localVersion = local.version,
+                        localModifiedAt = local.lastModifiedAt,
+                        remoteVersion = remote.version,
+                        remoteModifiedAt = remote.lastModifiedAt,
+                    )
+                    val merged = if (localWins) {
                         remapCategories(local, localCategoriesByOrder)
                     } else {
                         remapCategories(remote, remoteCategoriesByOrder)
                     }
-                    val other = if (local.version >= remote.version) remote else local
-                    val otherCategories = if (local.version >= remote.version) {
+                    val other = if (localWins) remote else local
+                    val otherCategories = if (localWins) {
                         remoteCategoriesByOrder
                     } else {
                         localCategoriesByOrder
@@ -233,6 +248,20 @@ abstract class SyncService(
                 else -> null
             }
         }
+    }
+
+    /**
+     * Both devices bump the version when they change the same entry, so equal versions are decided by the last
+     * change. With the same version and change time, the local entry wins.
+     */
+    private fun localWins(
+        localVersion: Long,
+        localModifiedAt: Long,
+        remoteVersion: Long,
+        remoteModifiedAt: Long,
+    ): Boolean {
+        if (localVersion != remoteVersion) return localVersion > remoteVersion
+        return localModifiedAt >= remoteModifiedAt
     }
 
     private fun mergeCategoriesLists(

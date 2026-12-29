@@ -10,10 +10,18 @@ import eu.kanade.tachiyomi.data.testutil.LocalHttpServer
 import io.kotest.matchers.shouldBe
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.protobuf.ProtoBuf
+import okhttp3.Credentials
 import org.junit.jupiter.api.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 class SyncServicesTest {
 
@@ -249,6 +257,134 @@ class SyncServicesTest {
     private fun String.isQuotedEtag(): Boolean {
         val value = removePrefix("W/")
         return value.length >= 2 && value.startsWith('"') && value.endsWith('"')
+    }
+
+    @Test
+    fun `webdav shows one error and stops after a rejected download`() = withServer({ request ->
+        when (request.method) {
+            "MKCOL" -> LocalHttpServer.Response(201)
+            else -> LocalHttpServer.Response(401)
+        }
+    }) { server ->
+        val preferences = webDavPreferences("${server.url}/dav")
+        val service = WebDavSyncService(context, json, preferences, notifier, ProtoBuf.Default)
+
+        service.doSync(syncData(localBackup())) shouldBe null
+
+        server.requests.map { it.method } shouldBe listOf("MKCOL", "GET")
+        preferences.lastSyncEtag().get() shouldBe ""
+        verify(exactly = 1) { notifier.showSyncError(any()) }
+    }
+
+    @Test
+    fun `webdav shows one error and keeps the etag after a rejected upload`() = withServer({ request ->
+        when (request.method) {
+            "MKCOL" -> LocalHttpServer.Response(201)
+            "GET" -> LocalHttpServer.Response(404)
+            else -> LocalHttpServer.Response(401)
+        }
+    }) { server ->
+        val preferences = webDavPreferences("${server.url}/dav")
+        preferences.lastSyncEtag().set("\"old-etag\"")
+        val service = WebDavSyncService(context, json, preferences, notifier, ProtoBuf.Default)
+
+        service.doSync(syncData(localBackup())) shouldBe null
+
+        server.requests.map { it.method } shouldBe listOf("MKCOL", "GET", "PUT")
+        preferences.lastSyncEtag().get() shouldBe "\"old-etag\""
+        verify(exactly = 1) { notifier.showSyncError(any()) }
+    }
+
+    @Test
+    fun `webdav returns null and shows one error when the server is unreachable`(): Unit = runBlocking {
+        val preferences = webDavPreferences("")
+        val closedServer = LocalHttpServer { LocalHttpServer.Response(200) }
+        val url = closedServer.url
+        closedServer.close()
+        preferences.webDavUrl().set("$url/dav")
+        val service = WebDavSyncService(context, json, preferences, notifier, ProtoBuf.Default)
+
+        service.doSync(syncData(localBackup())) shouldBe null
+
+        verify(exactly = 1) { notifier.showSyncError(any()) }
+    }
+
+    @Test
+    fun `webdav sends the current password on every request of the next sync`() = withServer({ request ->
+        when (request.method) {
+            "MKCOL" -> LocalHttpServer.Response(201)
+            "GET" -> LocalHttpServer.Response(404)
+            else -> LocalHttpServer.Response(201, headers = mapOf("ETag" to "\"e\""))
+        }
+    }) { server ->
+        val preferences = webDavPreferences("${server.url}/dav")
+        WebDavSyncService(context, json, preferences, notifier, ProtoBuf.Default)
+            .doSync(syncData(localBackup()))
+        preferences.webDavPassword().set("new-secret")
+
+        WebDavSyncService(context, json, preferences, notifier, ProtoBuf.Default)
+            .doSync(syncData(localBackup()))
+
+        server.requests.take(3).forEach {
+            it.header("Authorization") shouldBe Credentials.basic("user", "secret")
+        }
+        server.requests.drop(3).forEach {
+            it.header("Authorization") shouldBe Credentials.basic("user", "new-secret")
+        }
+    }
+
+    @Test
+    fun `cancelling a webdav sync stops it without an error`(): Unit = runBlocking {
+        val release = CountDownLatch(1)
+        val server = LocalHttpServer { request ->
+            if (request.method == "MKCOL") {
+                LocalHttpServer.Response(201)
+            } else {
+                release.await(5, TimeUnit.SECONDS)
+                LocalHttpServer.Response(404)
+            }
+        }
+        try {
+            val service = WebDavSyncService(
+                context,
+                json,
+                webDavPreferences("${server.url}/dav"),
+                notifier,
+                ProtoBuf.Default,
+            )
+            val job = launch(Dispatchers.Default) { service.doSync(syncData(localBackup())) }
+            withTimeout(3000) {
+                while (server.requests.none { it.method == "GET" }) delay(10)
+            }
+            job.cancelAndJoin()
+            job.isCancelled shouldBe true
+            verify(exactly = 0) { notifier.showSyncError(any()) }
+        } finally {
+            release.countDown()
+            server.close()
+        }
+    }
+
+    @Test
+    fun `cancelling a sync yomi sync stops it without an error`(): Unit = runBlocking {
+        val release = CountDownLatch(1)
+        val server = LocalHttpServer {
+            release.await(5, TimeUnit.SECONDS)
+            LocalHttpServer.Response(404)
+        }
+        try {
+            val service = SyncYomiSyncService(context, json, yomiPreferences(server.url), notifier, ProtoBuf.Default)
+            val job = launch(Dispatchers.Default) { service.doSync(syncData(localBackup())) }
+            withTimeout(3000) {
+                while (server.requests.isEmpty()) delay(10)
+            }
+            job.cancelAndJoin()
+            job.isCancelled shouldBe true
+            verify(exactly = 0) { notifier.showSyncError(any()) }
+        } finally {
+            release.countDown()
+            server.close()
+        }
     }
 
     @Test

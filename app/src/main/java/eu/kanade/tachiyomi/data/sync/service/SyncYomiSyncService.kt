@@ -10,6 +10,7 @@ import eu.kanade.tachiyomi.data.sync.SyncNotifier
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.PUT
 import eu.kanade.tachiyomi.network.await
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.protobuf.ProtoBuf
@@ -55,7 +56,11 @@ class SyncYomiSyncService(
             if (!pushSyncData(finalSyncData, etag)) return null
             // FOX <--
             return finalSyncData.backup
+        } catch (e: CancellationException) {
+            // FOX --> a cancelled sync is not an error and must stop the job
+            throw e
         } catch (e: Exception) {
+            // FOX <--
             logcat(LogPriority.ERROR) { "Error syncing: ${e.message}" }
             notifier.showSyncError(e.message)
             return null

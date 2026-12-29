@@ -3,6 +3,9 @@ package eu.kanade.tachiyomi.data.sync.service
 import android.content.Context
 import eu.kanade.domain.sync.SyncPreferences
 import eu.kanade.tachiyomi.data.backup.models.Backup
+import eu.kanade.tachiyomi.data.backup.models.BackupAnime
+import eu.kanade.tachiyomi.data.backup.models.BackupCategory
+import eu.kanade.tachiyomi.data.backup.models.BackupChapter
 import eu.kanade.tachiyomi.data.backup.models.BackupFeed
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
 import eu.kanade.tachiyomi.data.backup.models.BackupPreference
@@ -124,6 +127,106 @@ class SyncServiceMergeTest {
         merged.favoriteModifiedAt shouldBe 200L
         merged.dateAdded shouldBe 1000L
         merged.version shouldBe 5L
+    }
+
+    @Test
+    fun `merge takes the newer change when both devices bump the same entry to the same version`() {
+        val local = SyncData(
+            backup = Backup(
+                backupManga = listOf(
+                    BackupManga(
+                        source = 1L,
+                        url = "m1",
+                        title = "Old title",
+                        author = "Local author",
+                        description = "Local description",
+                        version = 6L,
+                        lastModifiedAt = 100L,
+                    ),
+                ),
+                backupAnime = listOf(
+                    BackupAnime(
+                        source = 2L,
+                        url = "a1",
+                        title = "Old anime",
+                        version = 4L,
+                        lastModifiedAt = 100L,
+                    ),
+                ),
+            ),
+        )
+        val remote = SyncData(
+            backup = Backup(
+                backupManga = listOf(
+                    BackupManga(
+                        source = 1L,
+                        url = "m1",
+                        title = "New title",
+                        author = "Remote author",
+                        description = "Remote description",
+                        version = 6L,
+                        lastModifiedAt = 200L,
+                    ).apply {
+                        chapters = listOf(BackupChapter(url = "c1", name = "Chapter 1", read = true))
+                    },
+                ),
+                backupCategories = listOf(BackupCategory(name = "Cat", order = 1, id = 5L)),
+                backupAnime = listOf(
+                    BackupAnime(
+                        source = 2L,
+                        url = "a1",
+                        title = "New anime",
+                        version = 4L,
+                        lastModifiedAt = 200L,
+                    ),
+                ),
+            ),
+        )
+
+        val merged = service().merge(local, remote).backup!!
+
+        val manga = merged.backupManga.single()
+        manga.title shouldBe "New title"
+        manga.author shouldBe "Remote author"
+        manga.description shouldBe "Remote description"
+        manga.version shouldBe 6L
+        manga.lastModifiedAt shouldBe 200L
+        manga.chapters.single().read shouldBe true
+        merged.backupAnime.single().title shouldBe "New anime"
+    }
+
+    @Test
+    fun `merge keeps the local entry when both devices changed it at the same time`() {
+        val local = SyncData(
+            backup = Backup(
+                backupManga = listOf(
+                    BackupManga(
+                        source = 1L,
+                        url = "m1",
+                        title = "Local title",
+                        version = 6L,
+                        lastModifiedAt = 200L,
+                    ),
+                ),
+            ),
+        )
+        val remote = SyncData(
+            backup = Backup(
+                backupManga = listOf(
+                    BackupManga(
+                        source = 1L,
+                        url = "m1",
+                        title = "Remote title",
+                        version = 6L,
+                        lastModifiedAt = 200L,
+                    ),
+                ),
+            ),
+        )
+
+        val merged = service().merge(local, remote).backup!!.backupManga.single()
+
+        merged.title shouldBe "Local title"
     }
 
     @Test
