@@ -253,3 +253,31 @@ Found clean, no change:
 - New helpers in `LibraryUpdateSupport.kt` and `BackupJobPolicy.kt`; `LibraryUpdateSupportTest` (5) and `BackupJobPolicyTest` (4). Update error store already persisted and capped errors; setup constraints already require a connected network for scheduled work.
 - Log: `Fixer Home/tests-29dec-5.log`; `:app:testDebugUnitTest` BUILD SUCCESSFUL, 163 tests, 0 failed. Spotless: see `Fixer Home/spotless-29dec-2.log`.
 - Not covered: WorkManager timing on a device, real offline scheduled run, phone backup/library update checks.
+
+## Hunt: loading states left on errors, reverse check and i18n check (Quill, 29 Dec 2026)
+
+Not run on a phone. `:app:compileReleaseKotlin` online GREEN (`Quill Home/build-check44.log`; `build-check42.log` failed in my new stats tabs on a non-exhaustive `when`, fixed). `spotlessCheck`: every file I touched passes. The whole-repo task fails only on two files of other agents' uncommitted work (`BackupJobPolicy.kt`, `ReaderPrefetch.kt`, both in `spotless-check50.log`); earlier runs also listed their `BackupCreateJob.kt`, `HttpPageLoader.kt`, `ReaderImageCheckTest.kt`. I did not touch those files. Eleven fixes, one commit each, all local on `main`.
+
+Notes: these fixes need a failed list load to show, so most are hard to see by hand. The taps below are where to look.
+
+- [ ] **Migration source list** (`d85cf2ec7`). Browse > Migrate (manga or anime) > pick sources: if the source list fails to load, the empty state shows (not a spinner forever).
+- [ ] **Sources list** (`a26cee3e3`). Browse > Anime Sources / Manga Sources: if the list fails to load, the empty state shows with the error snackbar.
+- [ ] **Feed** (`4970f14c0`). Feed tab: if the feed list fails to load, the empty state shows with the error snackbar.
+- [ ] **Extension language filter** (`2769fe1a9`). Settings > Browse > Extension languages (manga and anime): if the languages fail to load, an empty list shows and the error toast still shows.
+- [ ] **Extension repos and stores** (`5a88d7ca8`). Settings > Browse > Extension repos (manga) and Extension stores (anime): a failed list load shows the empty state.
+- [ ] **Source categories** (`e678c91d7`). Browse > Sources > Edit categories (source categories screen): a failed list load shows the empty state.
+- [ ] **Extensions screen** (`8a56acb1d`). Settings > Browse > Extensions (manga and anime): a failed list load shows the empty state.
+- [ ] **Per-source recommendations** (`f7dc71ca2`). Manga detail > Recommendations > tap a source group: if the manga lookup fails, the "not found" message shows.
+- [ ] **Custom buttons** (`601914748`). Settings > Player > Custom buttons: a failed list load shows the empty state.
+- [ ] **Statistics** (`768f802fe`). More > Statistics: if the load fails, an error screen with a Retry button shows. Tap Retry: the stats load again. Same for the anime tab.
+- [ ] **Anime extension store retry** (`e73cd4d2a`, formatting follow-up `504e928e3`). Settings > Browse > Extension stores (anime) > add a store with a bad URL: the error text shows. Tap Add again: the old error clears while it processes, and the new result shows. A working store closes the dialog.
+
+Reverse check (a success path that leaves an error or snackbar set, so a retry looks failed):
+- Found one: the anime extension store dialog kept the old error text during a retry (`e73cd4d2a`).
+- Clean: restore backup validate clears the error on success (`RestoreBackupScreenModel.validate`), sources filter error state is replaced on the next success, global search error cards are replaced on a new search, feed items are replaced on refresh, recommendation error items are replaced on retry, custom button and manga repo dialogs are cleared on success.
+- Left unchanged, no catch and no error state in the screen (same as upstream Mihon; the load is a local DB read, and source refresh errors there are caught and show a snackbar): `MangaScreenModel` and `AnimeScreenModel` first load (`awaitManga`/`awaitChapters`), `CommonStorageScreenModel` (it sets an empty Success before the work), `MigrationListScreenModel` / migration config screens (items default to empty), `PlayerSettingsEditorScreenModel` (list reads the local config folder; create/rename/delete errors toast), `DeepLink*ScreenModel` (has a NoResults state), `CodeEditScreenModel` (has an Error state), reader page list (a failed page shows its own error with retry).
+
+i18n-fox check:
+- One strings file exists: `i18n-fox/src/commonMain/moko-resources/base/strings.xml`, 199 keys, 0 duplicates. No other translation files exist in `i18n-fox`, so there is no missing translation key to add.
+- All 179 keys used in app code (`FXMR.strings.*` and `tachiyomi.i18n.fox.*` imports) exist in the file. No missing key, no raw-key fallback. The banner switches and panorama and related-manga strings added in this work are present.
+- Defined but not used in code (harmless leftover strings, no change): `action_panorama_cover`, `pref_theme_cover_based`, `pref_theme_cover_based_style`, `saved_searches_add_feed`, `saved_searches_delete`, the `rec_*` keys, `pref_discord_incognito_categories_details`, the `discord_status_*` keys, `discord_app_description_anime`, `discord_download_button_anime`.
