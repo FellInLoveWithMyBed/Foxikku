@@ -27,6 +27,7 @@ import cafe.adriel.voyager.core.model.rememberScreenModel
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.core.util.ifMangaSourcesLoaded
+import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.browse.InLibraryBadge
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.library.components.CommonEntryItemDefaults
@@ -45,6 +46,9 @@ import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.screens.LoadingScreen
+import tachiyomi.presentation.core.util.collectAsState
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 
 class BrowseRecommendsScreen(
     private val mangaId: Long,
@@ -152,9 +156,14 @@ private fun RecommendationGridItem(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
+    // FOX --> panorama cover, ported from Komikku/Anikku
+    val usePanoramaCover by remember { Injekt.get<UiPreferences>().usePanoramaCoverFlow() }.collectAsState()
+    // FOX <--
     EntryComfortableGridItem(
         isSelected = false,
-        usePanoramaCover = false,
+        // FOX --> follow the panorama cover flow switch, not a fixed false
+        usePanoramaCover = usePanoramaCover,
+        // FOX <--
         coverRatio = remember { mutableFloatStateOf(1f) },
         title = manga.title,
         titleMaxLines = 3,

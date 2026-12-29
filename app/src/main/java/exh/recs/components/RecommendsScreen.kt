@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.browse.GlobalSearchErrorResultItem
 import eu.kanade.presentation.browse.GlobalSearchLoadingResultItem
 import eu.kanade.presentation.browse.GlobalSearchResultItem
@@ -35,6 +36,9 @@ import tachiyomi.domain.entries.manga.model.asMangaCover
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.util.collectAsState
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 
 @Composable
 fun RecommendsScreen(
@@ -120,6 +124,9 @@ private fun RecommendationCardRow(
     onClick: (Manga) -> Unit,
     onLongClick: (Manga) -> Unit,
 ) {
+    // FOX --> panorama cover, ported from Komikku/Anikku
+    val usePanoramaCover by remember { Injekt.get<UiPreferences>().usePanoramaCoverFlow() }.collectAsState()
+    // FOX <--
     LazyRow(
         contentPadding = PaddingValues(MaterialTheme.padding.small),
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
@@ -129,7 +136,9 @@ private fun RecommendationCardRow(
             Box(modifier = Modifier.width(96.dp)) {
                 EntryComfortableGridItem(
                     isSelected = false,
-                    usePanoramaCover = false,
+                    // FOX --> follow the panorama cover flow switch, not a fixed false
+                    usePanoramaCover = usePanoramaCover,
+                    // FOX <--
                     coverRatio = remember { mutableFloatStateOf(1f) },
                     title = manga.title,
                     titleMaxLines = 3,
