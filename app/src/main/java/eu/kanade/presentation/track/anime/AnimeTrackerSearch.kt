@@ -185,9 +185,11 @@ fun AnimeTrackerSearch(
                         .fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.small),
                 ) {
+                    // FOX --> disabled until a result is selected, the confirm callback ignores a null selection
                     Button(
                         onClick = { onConfirmSelection(false) },
                         modifier = Modifier.weight(1f),
+                        enabled = selected != null,
                         elevation = ButtonDefaults.elevatedButtonElevation(),
                     ) {
                         Text(text = stringResource(MR.strings.action_track))
@@ -195,6 +197,7 @@ fun AnimeTrackerSearch(
                     if (supportsPrivateTracking) {
                         Button(
                             onClick = { onConfirmSelection(true) },
+                            enabled = selected != null,
                             elevation = ButtonDefaults.elevatedButtonElevation(),
                         ) {
                             Icon(
@@ -203,6 +206,7 @@ fun AnimeTrackerSearch(
                             )
                         }
                     }
+                    // FOX <--
                 }
             }
         },
