@@ -19,8 +19,21 @@ class ReaderImageCheckTest {
 
     @Test
     fun `jpeg png gif webp and avif headers are image data`() {
-        isImageHeader(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte())) shouldBe true
-        isImageHeader(byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(), 0x0D, 0x0A, 0x1A, 0x0A)) shouldBe true
+        isImageHeader(
+            byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte()),
+        ) shouldBe true
+        isImageHeader(
+            byteArrayOf(
+                0x89.toByte(),
+                'P'.code.toByte(),
+                'N'.code.toByte(),
+                'G'.code.toByte(),
+                0x0D,
+                0x0A,
+                0x1A,
+                0x0A,
+            ),
+        ) shouldBe true
         isImageHeader("GIF89a".toByteArray()) shouldBe true
         isImageHeader("RIFF0000WEBP".toByteArray()) shouldBe true
         isImageHeader("0000ftypavif".toByteArray()) shouldBe true
@@ -31,7 +44,18 @@ class ReaderImageCheckTest {
         val file = File(tempDir, "page.0")
         file.writeText("<html>error</html>")
         isValidImageFile(file) shouldBe false
-        file.writeBytes(byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(), 0x0D, 0x0A, 0x1A, 0x0A))
+        file.writeBytes(
+            byteArrayOf(
+                0x89.toByte(),
+                'P'.code.toByte(),
+                'N'.code.toByte(),
+                'G'.code.toByte(),
+                0x0D,
+                0x0A,
+                0x1A,
+                0x0A,
+            ),
+        )
         isValidImageFile(file) shouldBe true
     }
 

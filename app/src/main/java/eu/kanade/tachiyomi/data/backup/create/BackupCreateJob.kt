@@ -26,12 +26,12 @@ import eu.kanade.tachiyomi.util.system.workManager
 import kotlinx.coroutines.CancellationException
 import logcat.LogPriority
 import tachiyomi.core.common.i18n.stringResource
-import tachiyomi.i18n.MR
-import tachiyomi.i18n.creating_backup_error
-import tachiyomi.i18n.no_location_set
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.backup.service.BackupPreferences
 import tachiyomi.domain.storage.service.StorageManager
+import tachiyomi.i18n.MR
+import tachiyomi.i18n.creating_backup_error
+import tachiyomi.i18n.no_location_set
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.util.concurrent.TimeUnit
@@ -51,11 +51,13 @@ class BackupCreateJob(private val context: Context, workerParams: WorkerParamete
                 logcat { "Skipping scheduled backup while a restore runs" }
                 return Result.success()
             }
+
             BackupJobDecision.FAIL_NO_LOCATION -> {
                 logcat(LogPriority.ERROR) { "No backup location is set" }
                 notifier.showBackupError(context.stringResource(MR.strings.no_location_set))
                 return Result.failure()
             }
+
             BackupJobDecision.RUN -> {}
         }
         val backupUri = uri ?: return Result.failure()
