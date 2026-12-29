@@ -143,6 +143,7 @@ fun SubtitleDelayPanel(
             onTypeChange = { affectedSubtitle = it },
             onApply = {
                 preferences.subtitlesDelay().set(delay)
+                preferences.subtitlesSecondaryDelay().set(secondaryDelay)
                 if (speed in 0.1f..10f) preferences.subtitlesSpeed().set(speed)
             },
             onReset = {
