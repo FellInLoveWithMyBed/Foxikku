@@ -229,3 +229,27 @@ Found clean, no change:
 - Defect fixed: categories were restored in parallel with library entries, so an entry could look up categories before they existed and lose its categories. `BackupRestorer` now waits for the categories job before restoring entries. `BackupRestorerTest` +1.
 - Saved search and feed restore (feed parent row) was fixed in section 19.
 - Not covered: phone restore with categories and chapter memos.
+
+## 24. Download location and storage errors (Fixer, 29 Dec 2026)
+
+- Defect fixed: in `MangaDownloader.downloadChapter` and `AnimeDownloader.downloadEpisode`, the folder lookup, free space check and temp folder creation ran before the `try`. A removed or renamed SD/user folder threw outside the handler, and a null `createDirectory` became an NPE outside it. The job catch did not set the download to ERROR and showed a weak message, so the item could stay stuck. Now all of it runs inside the handler, a null folder throws an actionable `Invalid location: <name>` error, and the download is set to ERROR with an error notification.
+- Defect fixed: a page failure or full disk left `isDownloadSuccessful` false and set ERROR with no notification. It now throws an error with the low-space message or the general download error, so the user sees it. No chapter or episode is marked downloaded.
+- New helpers in `DownloadFiles.kt`; `DownloadFilesTest` +4. Provider lookup already threw `invalid_location` for a missing base folder; that path is clean.
+- Not covered: real SD card removal, Android SAF permission revoke, real full disk. Courier phone checks needed.
+
+## 25. Reader page data and prefetch cancellation (Fixer, 29 Dec 2026)
+
+- Defect fixed: `HttpPageLoader` cached a 200 response with HTML or no bytes and marked the page READY; the broken data stayed in the chapter cache and came back on reopen. It now checks the response header for real image data before caching, checks the cached file too, and downloads a broken cached file again. Bad URLs and HTTP errors already threw and showed the page error with Retry; the page list failure path already sets `ReaderChapter.State.Error` and the transition error with Retry. Both clean.
+- Defect fixed: when the reader switched chapters, the old chapter stayed in `ViewerChapters` as the previous neighbor, so its `HttpPageLoader` was not recycled and its queued prefetch kept loading old pages. `PageLoader.cancelPrefetch` now cancels the old chapter prefetch work when the active chapter changes, removes its queued prefetch entries, and `PrefetchGuard` skips stale work. A cancelled page load goes back to QUEUE instead of ERROR.
+- Defect fixed: `HttpPageLoader.recycle` used the global `launchIO` (GlobalScope) for the page list cache save. It now uses the loader scope with `NonCancellable`.
+- New `ReaderImageCheckTest` (5) and `ReaderPrefetchTest` (2).
+- Not covered: phone reader checks for broken pages and fast chapter switching.
+
+## 26. Library update and scheduled backup jobs (Fixer, 29 Dec 2026)
+
+- Defect fixed: in both library update jobs, a throw from outside the inner try (DB lookup, notification, wrapper) cancelled the whole source coroutine and `awaitAll` cancelled the other sources, and the failure was not recorded. `updateEntriesCatching` now catches each entry throw (except cancellation) and records it, so the rest of the source and the other sources still update, and `UpdateErrorStores` stores the failure.
+- Defect fixed: a scheduled library update returned `Result.retry()` when offline on a wifi-only run or while a manual update ran; it could retry again and again. It now skips that run with `Result.success()` and waits for the next interval. `addMangaToQueue`/`addAnimeToQueue` now run inside the job try/finally so the progress notification is always cancelled and an error does not escape. `CancellationException` is rethrown.
+- Defect fixed: `BackupCreateJob` returned `Result.retry()` while a restore ran (scheduled backup could retry forever); it now skips that scheduled run with success. A missing backup location failed silently; it now shows the error notification. Auto backup failures were silent; they now show the error notification too. `CancellationException` is no longer caught as a failure.
+- New helpers in `LibraryUpdateSupport.kt` and `BackupJobPolicy.kt`; `LibraryUpdateSupportTest` (5) and `BackupJobPolicyTest` (4). Update error store already persisted and capped errors; setup constraints already require a connected network for scheduled work.
+- Log: `Fixer Home/tests-29dec-5.log`; `:app:testDebugUnitTest` BUILD SUCCESSFUL, 163 tests, 0 failed. Spotless: see `Fixer Home/spotless-29dec-2.log`.
+- Not covered: WorkManager timing on a device, real offline scheduled run, phone backup/library update checks.
