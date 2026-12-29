@@ -868,6 +868,8 @@ class PlayerActivity : BaseActivity() {
         val subTitle = m.getPropertyString("current-tracks/sub/title").orEmpty()
         val hwdec = m.getPropertyString("hwdec")
         val hwdecCurrent = m.getPropertyString("hwdec-current")
+        // FOX --> keep the decoder line in the More sheet in sync with the real decoder
+        if (hwdecCurrent != null) viewModel.updateActiveDecoder(hwdecCurrent)
         val subVisibility = m.getPropertyBoolean("sub-visibility")
         val subOverride = m.getPropertyString("sub-ass-override")
         val subFont = m.getPropertyString("sub-font")
