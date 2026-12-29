@@ -67,6 +67,9 @@ class MangaSourcesScreenModel(
                 // FOX <--
                 .catch {
                     logcat(LogPriority.ERROR, it)
+                    // FOX --> leave the loading state, so an error does not show a spinner forever
+                    mutableState.update { state -> state.copy(isLoading = false) }
+                    // FOX <--
                     _events.send(Event.FailedFetchingSources)
                 }
                 .collectLatest { (sources, categories) ->
