@@ -116,6 +116,7 @@ import tachiyomi.i18n.aniyomi.no_seasons_error
 import tachiyomi.i18n.aniyomi.season_settings_updated
 import tachiyomi.i18n.aniyomi.snack_add_to_anime_library
 import tachiyomi.i18n.aniyomi.trackers_updated_summary_anime
+import tachiyomi.i18n.internal_error
 import tachiyomi.i18n.track_error
 import tachiyomi.source.local.entries.anime.isLocal
 import uy.kohesive.injekt.Injekt
@@ -566,7 +567,12 @@ class AnimeScreenModel(
 
     private fun moveAnimeToCategory(categoryIds: List<Long>) {
         screenModelScope.launchIO {
-            setAnimeCategories.await(animeId, categoryIds)
+            // FOX --> show a message when the database does not save the new categories
+            val saved = setAnimeCategories.await(animeId, categoryIds)
+            if (!saved) {
+                withUIContext { context.toast(MR.strings.internal_error) }
+            }
+            // FOX <--
         }
     }
 

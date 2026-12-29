@@ -8,11 +8,15 @@ class SetMangaCategories(
     private val mangaRepository: MangaRepository,
 ) {
 
-    suspend fun await(mangaId: Long, categoryIds: List<Long>) {
+    suspend fun await(mangaId: Long, categoryIds: List<Long>): Boolean {
         try {
             mangaRepository.setMangaCategories(mangaId, categoryIds)
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e)
+            // FOX --> tell the caller that the change failed, so the screen can show a message
+            return false
+            // FOX <--
         }
+        return true
     }
 }
