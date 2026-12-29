@@ -13,6 +13,7 @@ import eu.kanade.domain.entries.manga.model.toDomainManga
 import exh.recs.sources.RECOMMENDS_SOURCE
 import exh.recs.sources.RecommendationPagingSource
 import exh.recs.sources.RecommendationSource
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,6 +21,8 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import logcat.LogPriority
+import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.manga.interactor.GetManga
 import tachiyomi.domain.entries.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.entries.manga.model.Manga
@@ -41,7 +44,16 @@ class BrowseRecommendsScreenModel(
         screenModelScope.launch {
             // FOX --> do not return with recSource == null: the screen would spin forever. Mark it
             // as not found and show a message instead
-            val manga = getManga.await(mangaId)
+            // FOX --> a failed load must not leave recSource null and notFound false (spinner forever)
+            val manga = try {
+                getManga.await(mangaId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logcat(LogPriority.ERROR, e)
+                null
+            }
+            // FOX <--
             val recSource = manga?.let { m ->
                 RecommendationPagingSource.createSources(
                     m,
