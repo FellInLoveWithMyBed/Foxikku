@@ -326,3 +326,26 @@ Clean paths checked, no change:
 - Player progress used to write stale `seen=false`, `bookmark`, `fillermark` and an older second. `saveEpisodeProgress` now uses `updateEpisodeProgress`, which never clears `seen` or lowers `lastSecondSeen`; bookmark/fillermark stay in their own updates.
 - History: SQLite upserts for `history` and `animehistory` now keep the newer `last_read`/`last_seen` when two updates arrive out of order; the UNIQUE chapter/episode columns still prevent duplicate rows.
 - Tests: `ReadStateConcurrencyTest` runs real in-memory SQLite: sync-read plus stale reader progress, one history row with newest time and summed duration, seen/second and anime history (3 tests).
+
+## Hunt: reader and player controls, state restore and unit tests (Quill, 29 Dec 2026)
+
+Not run on a phone. `:app:compileReleaseKotlin` online GREEN (`Quill Home/build-check47.log`). `:app:testDebugUnitTest --tests "eu.kanade.tachiyomi.ui.player.*"` GREEN, 12 tests (`Quill Home/test-check01.log`). `spotlessCheck` (`Quill Home/spotless-check53.log`) fails only on `SecureActivityDelegate.kt` (another agent's file, not mine).
+
+Reader:
+- [ ] **Dual page checkboxes** (`b2faaa0f8`). Reader settings > Reading mode > Paged: "Split two pages" now turns split on, and the invert box under it turns page invert on. Before, "Split two pages" set "Invert pages" and the invert box set "Rotate to fit invert". Check: turn "Split two pages" on, read a two-page spread; pages show side by side. Turn the invert box on: the spread order flips.
+- [ ] **Reader menu after process kill** (`47d70c05a`). Open a chapter, open the reader menu, kill the app (recents or "Don't keep activities"), open the chapter again: the menu is still shown. Before it closed.
+- [ ] **Next chapter start page** (`47d70c05a`). Read to page 15 of chapter 1, go to chapter 2: chapter 2 opens at its own page (start for a new chapter), not at index 15. Then kill and reopen chapter 2: it opens at the page you left.
+
+Player:
+- [ ] **Resize mode after restart** (`1ae41361d`). Set a video to Stretch (resize button), close the app fully or restart the phone, play a video: Stretch is active at once. Before it was Fit until a rotation.
+- [ ] **Gesture and double tap setting changes** (`17913a1fe`). Change "Enable volume/brightness gestures", "Swap volume/brightness", "Smooth seek", "Show seek bar" or "Skip length" while a player is open: the next gesture uses the new setting. The shown/hidden controls state also survives a process kill.
+- [ ] **Secondary subtitle delay** (`978f4010f`). Subtitles > Delay > Secondary: change the delay, press Apply, restart the app, open the delay panel: the secondary delay is kept. Before it returned to 0.
+- [ ] **Default intro length dialog** (`536bef049`). Gestures > Default intro length: pick a value and press OK: the picked value is saved. Before a redraw could reset it to 0.
+
+Clean paths checked, no change:
+- Reader: tap zones and their layout, inversion for LTR and RTL (`RectF.invert`, `ViewerNavigation`), page transitions and `doubleTapAnimSpeed`, reader theme/background (`readerTheme`), color filter/grayscale/inverted, `keepScreenOn`, fullscreen and cutout (`cutoutShort`), brightness and custom brightness, rotation lock (`defaultOrientationType`, per-manga `setMangaOrientationType`/`setMangaReadingMode`), volume key page turn and invert (`useVolumeKeys`, `volumeKeysInvert` in `PagerViewer`/`WebtoonViewer`), `readWithLongTap`, image scale type, `dualPage*` in the page holders, `preserveReadingPosition`, `readerInstantRetry`, `skipRead`/`skipFiltered`/`skipDupe`, `navigateToPan`/`landscapeZoom`, `autoscrollInterval`/`smoothAutoScroll`. Tap to scroll is the autoscroll setting; there is no separate scroll amount setting, and there is no webtoon/paged text size setting (reader background is `readerTheme`). Rotation recreates the reader activity; the ViewModel and SavedStateHandle restore chapter and page (`chapter_id`, `page_index` were already saved).
+- Player: playback speed sheet (make default saves `playerSpeed`, reset deletes it and applies 1), bottom-left speed cycle saves, speed applied in `initOptions`; subtitle typography (font, size, bold, italic, border, shadow, justify, reset) saves and applies to mpv; primary delay and speed save; track choice by language/whitelist/blacklist (`TrackSelect`) is kept across episodes; `autoplayEnabled` read in `endFile`; sleep timer (`startTimer`, `remainingTime`, More sheet button); `preserveWatchingPosition`; playback position after process kill comes from saved progress plus `quality_index`/`episode_id`/`episode_position` in SavedStateHandle; rotation is handled by `configChanges` (no activity recreate) and `onConfigurationChanged` re-applies the saved aspect.
+
+Tests added: `app/src/test/java/eu/kanade/tachiyomi/ui/player/` — `controls/GestureMathTest` (4), `VideoAspectTest` (3), `utils/TrackSelectTest` (5). Run: `./gradlew :app:testDebugUnitTest --tests "eu.kanade.tachiyomi.ui.player.*"`.
+
+Left alone (other agents): `SecureActivityDelegate.kt` spotless violation; dirty files `NotificationReceiver`, `MainActivity`, `BasePreferences`, backup/download/library notifiers, `AnimeExtensionManager`, `OnboardingScreen`, `UnlockActivity`, new `NotificationLogic.kt`/`AppLockLogic.kt` and their tests.
