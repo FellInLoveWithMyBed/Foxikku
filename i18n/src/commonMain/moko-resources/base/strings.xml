@@ -337,11 +337,6 @@
     <string name="obsolete_extension_message">This extension is not associated with any store. It will not receive updates, may not function properly, and can cause issues with the app. Uninstalling it is recommended.</string>
     <string name="remove_private_extension_message">Do you really want to remove \"%s\" extension?</string>
     <string name="extension_api_error">Failed to fetch available extensions</string>
-    <string name="extension_install_failed">Could not install the extension</string>
-    <string name="extension_update_downgrade">Update rejected: the new version is older than the installed version</string>
-    <string name="extension_update_unsigned">Update rejected: the extension is not signed</string>
-    <string name="extension_update_signature_mismatch">Update rejected: the extension signature does not match the installed extension</string>
-    <string name="extension_update_copy_failed">Update failed: could not save the extension file</string>
     <string name="ext_info_version">Version</string>
     <string name="ext_info_language">Language</string>
     <string name="ext_info_age_rating">Age rating</string>

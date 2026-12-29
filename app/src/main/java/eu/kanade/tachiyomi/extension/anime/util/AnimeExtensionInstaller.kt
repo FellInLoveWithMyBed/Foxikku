@@ -30,8 +30,8 @@ import kotlinx.coroutines.flow.transformWhile
 import logcat.LogPriority
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
-import tachiyomi.i18n.MR
-import tachiyomi.i18n.extension_install_failed
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.extension_install_failed
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.io.File
@@ -178,7 +178,7 @@ internal class AnimeExtensionInstaller(private val context: Context) {
                 if (tempFile.exists() && !tempFile.delete()) {
                     // Unlikely but just in case
                     logcat(LogPriority.ERROR) { "Could not delete the temporary extension file." }
-                    context.toast(MR.strings.extension_install_failed)
+                    context.toast(FXMR.strings.extension_install_failed)
                     extensionManager.updateInstallStep(downloadId, InstallStep.Error)
                     return
                 }
@@ -197,7 +197,7 @@ internal class AnimeExtensionInstaller(private val context: Context) {
                     }
                 } catch (e: Exception) {
                     logcat(LogPriority.ERROR, e) { "Failed to read downloaded extension file." }
-                    context.toast(MR.strings.extension_install_failed)
+                    context.toast(FXMR.strings.extension_install_failed)
                     extensionManager.updateInstallStep(downloadId, InstallStep.Error)
                 }
 

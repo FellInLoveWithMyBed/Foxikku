@@ -4,12 +4,12 @@ import io.kotest.matchers.shouldBe
 import mihon.domain.extensionrepo.service.ExtensionRepoValidation
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
-import tachiyomi.i18n.MR
-import tachiyomi.i18n.extension_install_failed
-import tachiyomi.i18n.extension_update_copy_failed
-import tachiyomi.i18n.extension_update_downgrade
-import tachiyomi.i18n.extension_update_signature_mismatch
-import tachiyomi.i18n.extension_update_unsigned
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.extension_install_failed
+import tachiyomi.i18n.fox.extension_update_copy_failed
+import tachiyomi.i18n.fox.extension_update_downgrade
+import tachiyomi.i18n.fox.extension_update_signature_mismatch
+import tachiyomi.i18n.fox.extension_update_unsigned
 import java.io.File
 
 class ExtensionInstallValidationTest {
@@ -109,15 +109,15 @@ class ExtensionInstallValidationTest {
             PrivateExtensionInstallFailure.SIGNATURE_MISMATCH
 
         privateExtensionInstallFailureMessage(PrivateExtensionInstallFailure.INVALID_PACKAGE) shouldBe
-            MR.strings.extension_install_failed
+            FXMR.strings.extension_install_failed
         privateExtensionInstallFailureMessage(PrivateExtensionInstallFailure.DOWNGRADE) shouldBe
-            MR.strings.extension_update_downgrade
+            FXMR.strings.extension_update_downgrade
         privateExtensionInstallFailureMessage(PrivateExtensionInstallFailure.UNSIGNED) shouldBe
-            MR.strings.extension_update_unsigned
+            FXMR.strings.extension_update_unsigned
         privateExtensionInstallFailureMessage(PrivateExtensionInstallFailure.SIGNATURE_MISMATCH) shouldBe
-            MR.strings.extension_update_signature_mismatch
+            FXMR.strings.extension_update_signature_mismatch
         privateExtensionInstallFailureMessage(PrivateExtensionInstallFailure.COPY_FAILED) shouldBe
-            MR.strings.extension_update_copy_failed
+            FXMR.strings.extension_update_copy_failed
     }
 
     @Test

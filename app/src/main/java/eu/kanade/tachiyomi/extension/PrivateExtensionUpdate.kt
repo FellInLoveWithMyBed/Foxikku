@@ -2,12 +2,12 @@ package eu.kanade.tachiyomi.extension
 
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.tachiyomi.util.storage.copyAndSetReadOnlyTo
-import tachiyomi.i18n.MR
-import tachiyomi.i18n.extension_install_failed
-import tachiyomi.i18n.extension_update_copy_failed
-import tachiyomi.i18n.extension_update_downgrade
-import tachiyomi.i18n.extension_update_signature_mismatch
-import tachiyomi.i18n.extension_update_unsigned
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.extension_install_failed
+import tachiyomi.i18n.fox.extension_update_copy_failed
+import tachiyomi.i18n.fox.extension_update_downgrade
+import tachiyomi.i18n.fox.extension_update_signature_mismatch
+import tachiyomi.i18n.fox.extension_update_unsigned
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -59,11 +59,11 @@ internal fun PrivateExtensionInstallCheck.toFailure(): PrivateExtensionInstallFa
 
 internal fun privateExtensionInstallFailureMessage(failure: PrivateExtensionInstallFailure): StringResource {
     return when (failure) {
-        PrivateExtensionInstallFailure.INVALID_PACKAGE -> MR.strings.extension_install_failed
-        PrivateExtensionInstallFailure.DOWNGRADE -> MR.strings.extension_update_downgrade
-        PrivateExtensionInstallFailure.UNSIGNED -> MR.strings.extension_update_unsigned
-        PrivateExtensionInstallFailure.SIGNATURE_MISMATCH -> MR.strings.extension_update_signature_mismatch
-        PrivateExtensionInstallFailure.COPY_FAILED -> MR.strings.extension_update_copy_failed
+        PrivateExtensionInstallFailure.INVALID_PACKAGE -> FXMR.strings.extension_install_failed
+        PrivateExtensionInstallFailure.DOWNGRADE -> FXMR.strings.extension_update_downgrade
+        PrivateExtensionInstallFailure.UNSIGNED -> FXMR.strings.extension_update_unsigned
+        PrivateExtensionInstallFailure.SIGNATURE_MISMATCH -> FXMR.strings.extension_update_signature_mismatch
+        PrivateExtensionInstallFailure.COPY_FAILED -> FXMR.strings.extension_update_copy_failed
     }
 }
 
