@@ -686,3 +686,29 @@ Phone checks (none done yet):
 6. Backup export full: library with entries, categories and settings -> export -> restore on a clean profile -> entries, categories and settings come back.
 7. Backup export empty library on a clean profile: writes without error and restores clean.
 8. Backup export write failure (unwritable target or full storage): error shows and no partial file stays.
+
+## 41. Player on mpv-android-lib 0.1.14 (Quill, 29 Dec 2026)
+
+Library: `io.github.secozzi:mpv-android-lib:0.1.14` (Maven Central). `com.github.jmir1:ffmpeg-kit:1.18` stays, same as Anikku. The old `aniyomi-mpv-lib` and its `MPVLib` singleton are gone.
+
+Ported from Anikku v0.2.1 (`komikku-app/anikku`, master commits `8d8636c409ac`, `cb3988f6236b`, `c97002bbb161`, `80369e8934fc`, `6261ab8166a4`, `80c01aba4b1b`, `1777eccb5431`, `d22833a13373`):
+- Instance API: `MPV` is created and owned by `PlayerViewModel` (`config`, `config-dir`, shader/icc cache, `keep-open`) and closed in `onCleared()`. `AniyomiMPVView` extends the new `BaseMPVView` and gets the instance through `init(mpv)`; `BaseMPVView` attaches and detaches the surface. `PlayerObserver` implements `MPV.EventObserver` and `MPV.LogObserver`; `MPV_EVENT_END_FILE` reads `file_error` and adds the HTTP error text. The panels, sheets, gesture handler and custom buttons receive the `mpv` instance instead of calling the singleton. `proguard` keeps `is.xyz.mpv.**` members.
+- Copy mpv files on app resume: new `MpvConfig` copies scripts, script-opts, shaders, fonts, `aniyomi.lua`, `custombuttons.lua`, `cacert.pem` and `fonts.conf` on `MainActivity.onResume`. It has a `SupervisorJob` and exception handler, defers while a player lives, replays a deferred request, and `PlayerActivity` awaits the copy (5 s timeout) before `player.init(mpv)`.
+- IO context: `EpisodeLoader` runs hoster list, video list and video URL resolution in `withIOContext`.
+
+Already in the tree, kept: system font fallback (`fonts.conf` with `/system/fonts` and `/product/fonts`, settings switch and system font list in the subtitle typography card). Its `fonts.conf` write moved into `MpvConfig`; no new commit was needed for it.
+
+Skipped: download part of "Add option to skip invalid tracks". `Downloader.kt`, `DownloadPreferences.kt` and `SettingsDownloadScreen.kt` are Fixer's files. A pure `TrackFilter` helper (http-only check, parallel, cancellation rethrown, a failed check drops the track) and `TrackFilterTest` (7 tests) are added so the logic can be tested on the JVM; Fixer can call it from `getFFmpegOptions` with his HEAD/ranged GET check.
+
+AngelKrak `mpv-android-lib` v0.2.1 (GitHub release `AngelKrak/mpv-android` tag `v0.2.1`, `mpv-android-lib-v0.2.1.aar`): same classes and method signatures as official 0.1.14 (`MPV`, `BaseMPVView`, `MPVNode`, `Utils`, no `MPVLib`), native libs bundle FFmpeg 9.1 inside `libmpv.so`. `:app:assembleDebug` succeeds with the AAR (`build-check66.log`). Not adopted: playback on a device could not be checked here, so the build stays on official v0.1.14 until Courier confirms v0.2.1 plays on the emulator.
+
+Checks: `:app:compileReleaseKotlin` GREEN (`build-check67.log`), full `:app:testDebugUnitTest` GREEN 279 tests incl. `HosterLoaderTest` 6, `TrackFilterTest` 7, `TrackSelectTest` 5 (`test-check19.log`), whole-app `:app:spotlessCheck` GREEN (`spotless-check72.log`). Lock removed. No device test.
+
+Phone checks for Courier (anime repo: https://raw.githubusercontent.com/yuzono/anime-repo/repo/index.min.json):
+1. Open an anime and play an episode. Video must show, sound must play, pause/seek/next episode must work. No crash on open or on exit.
+2. Switch server and quality; go to next episode and check the same server is picked. Tap a bad server: message shown, other servers still listed.
+3. Audio and subtitle tracks: switch, check audio and subtitles change; next episode with the same tracks keeps the manual choice. Subtitle delay, size, style, position and colours change and stay.
+4. Add a bad subtitle file: message "Could not open the subtitle file".
+5. Episode with no video: toast names the problem and the player closes (no black screen). Episode URL that fails: mpv error message with HTTP text.
+6. Pause on call and on lost audio focus, resume after; background play off and on; picture in picture; external player; lock, rotation lock, resize mode, screenshot.
+7. mpv files: add a script or font in settings, close and reopen the app, play again and check the file is used (copy on resume). With the player open in PiP, resume the app and check no crash.
