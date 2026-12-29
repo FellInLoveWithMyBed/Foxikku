@@ -22,8 +22,11 @@ import eu.kanade.tachiyomi.animesource.model.AnimeUpdateStrategy
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
+import eu.kanade.tachiyomi.data.library.AutoLibraryJobDecision
 import eu.kanade.tachiyomi.data.library.UpdateError
 import eu.kanade.tachiyomi.data.library.UpdateErrorStores
+import eu.kanade.tachiyomi.data.library.decideAutoLibraryJob
+import eu.kanade.tachiyomi.data.library.updateEntriesCatching
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.util.storage.getUriCompat
 import eu.kanade.tachiyomi.util.system.createFileInCacheDir
@@ -103,19 +106,21 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
 
     override suspend fun doWork(): Result {
         if (tags.contains(WORK_NAME_AUTO)) {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
-                val preferences = Injekt.get<LibraryPreferences>()
-                val restrictions = preferences.autoUpdateDeviceRestrictions().get()
-                if ((DEVICE_ONLY_ON_WIFI in restrictions) && !context.isConnectedToWifi()) {
-                    return Result.retry()
-                }
+            val preferences = Injekt.get<LibraryPreferences>()
+            val restrictions = preferences.autoUpdateDeviceRestrictions().get()
+            val onlyOnWifi = Build.VERSION.SDK_INT < Build.VERSION_CODES.P &&
+                DEVICE_ONLY_ON_WIFI in restrictions
+            val decision = decideAutoLibraryJob(
+                onlyOnWifi = onlyOnWifi,
+                connectedToWifi = !onlyOnWifi || context.isConnectedToWifi(),
+                // FOX --> do not run while a manual anime update runs, like the manga job
+                manualRunning = context.workManager.isRunning(WORK_NAME_MANUAL),
+                // FOX <--
+            )
+            if (decision != AutoLibraryJobDecision.RUN) {
+                logcat { "Skipping scheduled anime library update: $decision" }
+                return Result.success()
             }
-
-            // FOX --> do not run while a manual anime update runs, like the manga job
-            if (context.workManager.isRunning(WORK_NAME_MANUAL)) {
-                return Result.retry()
-            }
-            // FOX <--
         }
 
         try {
@@ -127,20 +132,17 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
         libraryPreferences.lastUpdatedTimestamp().set(Instant.now().toEpochMilli())
 
         val categoryId = inputData.getLong(KEY_CATEGORY, -1L)
-        addAnimeToQueue(categoryId)
 
         return withIOContext {
             try {
+                addAnimeToQueue(categoryId)
                 updateEpisodeList()
                 Result.success()
-            } catch (e: Exception) {
-                if (e is CancellationException) {
-                    // Assume success although cancelled
-                    Result.success()
-                } else {
-                    logcat(LogPriority.ERROR, e)
-                    Result.failure()
-                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                logcat(LogPriority.ERROR, e)
+                Result.failure()
             } finally {
                 notifier.cancelProgressNotification()
             }
@@ -293,54 +295,56 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
                 .map { animeInSource ->
                     async {
                         semaphore.withPermit {
-                            animeInSource.forEach { libraryAnime ->
-                                val anime = libraryAnime.anime
-                                ensureActive()
+                            updateEntriesCatching(
+                                entries = animeInSource,
+                                onEntry = { libraryAnime ->
+                                    val anime = libraryAnime.anime
+                                    ensureActive()
 
-                                // Don't continue to update if anime is not in library
-                                if (anime.parentId == null && getAnime.await(anime.id)?.favorite != true) {
-                                    return@forEach
-                                }
+                                    // Don't continue to update if anime is not in library
+                                    if (anime.parentId != null || getAnime.await(anime.id)?.favorite == true) {
+                                        withUpdateNotification(
+                                            currentlyUpdatingAnime,
+                                            progressCount,
+                                            anime,
+                                        ) {
+                                            val newEpisodes = updateAnime(anime, fetchWindow)
+                                                .sortedByDescending { it.sourceOrder }
 
-                                withUpdateNotification(
-                                    currentlyUpdatingAnime,
-                                    progressCount,
-                                    anime,
-                                ) {
-                                    try {
-                                        val newEpisodes = updateAnime(anime, fetchWindow)
-                                            .sortedByDescending { it.sourceOrder }
+                                            if (newEpisodes.isNotEmpty()) {
+                                                val episodesToDownload =
+                                                    filterEpisodesForDownload.await(anime, newEpisodes)
 
-                                        if (newEpisodes.isNotEmpty()) {
-                                            val episodesToDownload = filterEpisodesForDownload.await(anime, newEpisodes)
+                                                if (episodesToDownload.isNotEmpty()) {
+                                                    hasDownloads.set(true)
+                                                }
 
-                                            if (episodesToDownload.isNotEmpty()) {
-                                                hasDownloads.set(true)
+                                                libraryPreferences.newAnimeUpdatesCount()
+                                                    .getAndSet { it + newEpisodes.size }
+
+                                                // Convert to the anime that contains new episodes
+                                                newUpdates.add(anime to newEpisodes.toTypedArray())
                                             }
-
-                                            libraryPreferences.newAnimeUpdatesCount()
-                                                .getAndSet { it + newEpisodes.size }
-
-                                            // Convert to the anime that contains new episodes
-                                            newUpdates.add(anime to newEpisodes.toTypedArray())
                                         }
-                                    } catch (e: Throwable) {
-                                        val errorMessage = when (e) {
-                                            is NoEpisodesException -> context.stringResource(
-                                                AYMR.strings.no_episodes_error,
-                                            )
-
-                                            // failedUpdates will already have the source, don't need to copy it into the message
-                                            is AnimeSourceNotInstalledException -> context.stringResource(
-                                                MR.strings.loader_not_implemented_error,
-                                            )
-
-                                            else -> e.message
-                                        }
-                                        failedUpdates.add(anime to errorMessage)
                                     }
-                                }
-                            }
+                                },
+                                onError = { libraryAnime, e ->
+                                    val anime = libraryAnime.anime
+                                    val errorMessage = when (e) {
+                                        is NoEpisodesException -> context.stringResource(
+                                            AYMR.strings.no_episodes_error,
+                                        )
+
+                                        // failedUpdates will already have the source, don't need to copy it into the message
+                                        is AnimeSourceNotInstalledException -> context.stringResource(
+                                            MR.strings.loader_not_implemented_error,
+                                        )
+
+                                        else -> e.message
+                                    }
+                                    failedUpdates.add(anime to errorMessage)
+                                },
+                            )
                         }
                     }
                 }

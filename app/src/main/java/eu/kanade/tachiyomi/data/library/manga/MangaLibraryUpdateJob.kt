@@ -24,8 +24,11 @@ import eu.kanade.domain.items.chapter.interactor.SyncChaptersWithSource
 import eu.kanade.domain.items.chapter.model.toSChapter
 import eu.kanade.tachiyomi.data.cache.MangaCoverCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
+import eu.kanade.tachiyomi.data.library.AutoLibraryJobDecision
 import eu.kanade.tachiyomi.data.library.UpdateError
 import eu.kanade.tachiyomi.data.library.UpdateErrorStores
+import eu.kanade.tachiyomi.data.library.decideAutoLibraryJob
+import eu.kanade.tachiyomi.data.library.updateEntriesCatching
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
@@ -108,17 +111,19 @@ class MangaLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
 
     override suspend fun doWork(): Result {
         if (tags.contains(WORK_NAME_AUTO)) {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
-                val preferences = Injekt.get<LibraryPreferences>()
-                val restrictions = preferences.autoUpdateDeviceRestrictions().get()
-                if ((DEVICE_ONLY_ON_WIFI in restrictions) && !context.isConnectedToWifi()) {
-                    return Result.retry()
-                }
-            }
-
-            // Find a running manual worker. If exists, try again later
-            if (context.workManager.isRunning(WORK_NAME_MANUAL)) {
-                return Result.retry()
+            val preferences = Injekt.get<LibraryPreferences>()
+            val restrictions = preferences.autoUpdateDeviceRestrictions().get()
+            val onlyOnWifi = Build.VERSION.SDK_INT < Build.VERSION_CODES.P &&
+                DEVICE_ONLY_ON_WIFI in restrictions
+            val decision = decideAutoLibraryJob(
+                onlyOnWifi = onlyOnWifi,
+                connectedToWifi = !onlyOnWifi || context.isConnectedToWifi(),
+                // Find a running manual worker. Skip this run and do not retry it.
+                manualRunning = context.workManager.isRunning(WORK_NAME_MANUAL),
+            )
+            if (decision != AutoLibraryJobDecision.RUN) {
+                logcat { "Skipping scheduled library update: $decision" }
+                return Result.success()
             }
         }
 
@@ -131,20 +136,17 @@ class MangaLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
         libraryPreferences.lastUpdatedTimestamp().set(Instant.now().toEpochMilli())
 
         val categoryId = inputData.getLong(KEY_CATEGORY, -1L)
-        addMangaToQueue(categoryId)
 
         return withIOContext {
             try {
+                addMangaToQueue(categoryId)
                 updateChapterList()
                 Result.success()
-            } catch (e: Exception) {
-                if (e is CancellationException) {
-                    // Assume success although cancelled
-                    Result.success()
-                } else {
-                    logcat(LogPriority.ERROR, e)
-                    Result.failure()
-                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                logcat(LogPriority.ERROR, e)
+                Result.failure()
             } finally {
                 notifier.cancelProgressNotification()
             }
@@ -276,53 +278,55 @@ class MangaLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
                 .map { mangaInSource ->
                     async {
                         semaphore.withPermit {
-                            mangaInSource.forEach { libraryManga ->
-                                val manga = libraryManga.manga
-                                ensureActive()
+                            updateEntriesCatching(
+                                entries = mangaInSource,
+                                onEntry = { libraryManga ->
+                                    val manga = libraryManga.manga
+                                    ensureActive()
 
-                                // Don't continue to update if manga is not in library
-                                if (getManga.await(manga.id)?.favorite != true) {
-                                    return@forEach
-                                }
+                                    // Don't continue to update if manga is not in library
+                                    if (getManga.await(manga.id)?.favorite == true) {
+                                        withUpdateNotification(
+                                            currentlyUpdatingManga,
+                                            progressCount,
+                                            manga,
+                                        ) {
+                                            val newChapters = updateManga(manga, fetchWindow)
+                                                .sortedByDescending { it.sourceOrder }
 
-                                withUpdateNotification(
-                                    currentlyUpdatingManga,
-                                    progressCount,
-                                    manga,
-                                ) {
-                                    try {
-                                        val newChapters = updateManga(manga, fetchWindow)
-                                            .sortedByDescending { it.sourceOrder }
+                                            if (newChapters.isNotEmpty()) {
+                                                val chaptersToDownload =
+                                                    filterChaptersForDownload.await(manga, newChapters)
+                                                if (chaptersToDownload.isNotEmpty()) {
+                                                    downloadChapters(manga, chaptersToDownload)
+                                                    hasDownloads.set(true)
+                                                }
+                                                libraryPreferences.newMangaUpdatesCount()
+                                                    .getAndSet { it + newChapters.size }
 
-                                        if (newChapters.isNotEmpty()) {
-                                            val chaptersToDownload = filterChaptersForDownload.await(manga, newChapters)
-                                            if (chaptersToDownload.isNotEmpty()) {
-                                                downloadChapters(manga, chaptersToDownload)
-                                                hasDownloads.set(true)
+                                                // Convert to the manga that contains new chapters
+                                                newUpdates.add(manga to newChapters.toTypedArray())
                                             }
-                                            libraryPreferences.newMangaUpdatesCount()
-                                                .getAndSet { it + newChapters.size }
-
-                                            // Convert to the manga that contains new chapters
-                                            newUpdates.add(manga to newChapters.toTypedArray())
                                         }
-                                    } catch (e: Throwable) {
-                                        val errorMessage = when (e) {
-                                            is NoChaptersException -> context.stringResource(
-                                                MR.strings.no_chapters_error,
-                                            )
-
-                                            // failedUpdates will already have the source, don't need to copy it into the message
-                                            is SourceNotInstalledException -> context.stringResource(
-                                                MR.strings.loader_not_implemented_error,
-                                            )
-
-                                            else -> e.message
-                                        }
-                                        failedUpdates.add(manga to errorMessage)
                                     }
-                                }
-                            }
+                                },
+                                onError = { libraryManga, e ->
+                                    val manga = libraryManga.manga
+                                    val errorMessage = when (e) {
+                                        is NoChaptersException -> context.stringResource(
+                                            MR.strings.no_chapters_error,
+                                        )
+
+                                        // failedUpdates will already have the source, don't need to copy it into the message
+                                        is SourceNotInstalledException -> context.stringResource(
+                                            MR.strings.loader_not_implemented_error,
+                                        )
+
+                                        else -> e.message
+                                    }
+                                    failedUpdates.add(manga to errorMessage)
+                                },
+                            )
                         }
                     }
                 }

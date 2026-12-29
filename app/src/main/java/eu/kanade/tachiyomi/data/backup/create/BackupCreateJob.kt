@@ -23,7 +23,12 @@ import eu.kanade.tachiyomi.util.system.cancelNotification
 import eu.kanade.tachiyomi.util.system.isRunning
 import eu.kanade.tachiyomi.util.system.setForegroundSafely
 import eu.kanade.tachiyomi.util.system.workManager
+import kotlinx.coroutines.CancellationException
 import logcat.LogPriority
+import tachiyomi.core.common.i18n.stringResource
+import tachiyomi.i18n.MR
+import tachiyomi.i18n.creating_backup_error
+import tachiyomi.i18n.no_location_set
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.backup.service.BackupPreferences
 import tachiyomi.domain.storage.service.StorageManager
@@ -38,12 +43,22 @@ class BackupCreateJob(private val context: Context, workerParams: WorkerParamete
 
     override suspend fun doWork(): Result {
         val isAutoBackup = inputData.getBoolean(IS_AUTO_BACKUP_KEY, true)
-
-        if (isAutoBackup && BackupRestoreJob.isRunning(context)) return Result.retry()
-
         val uri = inputData.getString(LOCATION_URI_KEY)?.toUri()
             ?: getAutomaticBackupLocation()
-            ?: return Result.failure()
+
+        when (decideBackupJob(isAutoBackup, BackupRestoreJob.isRunning(context), uri != null)) {
+            BackupJobDecision.SKIP_RESTORE_RUNNING -> {
+                logcat { "Skipping scheduled backup while a restore runs" }
+                return Result.success()
+            }
+            BackupJobDecision.FAIL_NO_LOCATION -> {
+                logcat(LogPriority.ERROR) { "No backup location is set" }
+                notifier.showBackupError(context.stringResource(MR.strings.no_location_set))
+                return Result.failure()
+            }
+            BackupJobDecision.RUN -> {}
+        }
+        val backupUri = uri ?: return Result.failure()
 
         setForegroundSafely()
 
@@ -51,14 +66,17 @@ class BackupCreateJob(private val context: Context, workerParams: WorkerParamete
             ?: BackupOptions()
 
         return try {
-            val location = BackupCreator(context, isAutoBackup).backup(uri, options)
+            val location = BackupCreator(context, isAutoBackup).backup(backupUri, options)
             if (!isAutoBackup) {
                 notifier.showBackupComplete(UniFile.fromUri(context, location.toUri())!!)
             }
             Result.success()
-        } catch (e: Exception) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
             logcat(LogPriority.ERROR, e)
-            if (!isAutoBackup) notifier.showBackupError(e.message)
+            // Also report a failed scheduled backup, so a broken location or full disk is visible.
+            notifier.showBackupError(e.message ?: context.stringResource(MR.strings.creating_backup_error))
             Result.failure()
         } finally {
             context.cancelNotification(Notifications.ID_BACKUP_PROGRESS)
