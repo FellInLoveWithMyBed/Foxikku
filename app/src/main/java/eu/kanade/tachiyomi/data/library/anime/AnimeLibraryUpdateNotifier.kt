@@ -23,12 +23,15 @@ import eu.kanade.tachiyomi.data.library.LibraryUpdateStatus
 import eu.kanade.tachiyomi.data.notification.NotificationHandler
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
+import eu.kanade.tachiyomi.data.notification.notificationProgressFraction
+import eu.kanade.tachiyomi.data.notification.staleGroupNotificationIds
 import eu.kanade.tachiyomi.source.UnmeteredSource
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.util.lang.chop
 import eu.kanade.tachiyomi.util.system.cancelNotification
 import eu.kanade.tachiyomi.util.system.getBitmapOrNull
 import eu.kanade.tachiyomi.util.system.notificationBuilder
+import eu.kanade.tachiyomi.util.system.notificationManager
 import eu.kanade.tachiyomi.util.system.notify
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchUI
@@ -109,16 +112,17 @@ class AnimeLibraryUpdateNotifier(
      * @param total the total progress.
      */
     fun showProgressNotification(anime: List<Anime>, current: Int, total: Int) {
+        val progressFraction = notificationProgressFraction(current, total)
         progressNotificationBuilder
             .setContentTitle(
                 context.stringResource(
                     MR.strings.notification_updating_progress,
-                    percentFormatter.format(current.toFloat() / total),
+                    percentFormatter.format(progressFraction),
                 ),
             )
 
         // FOX --> in-app progress banner, ported from Komikku
-        LibraryUpdateStatus.updateProgress(current.toFloat() / total)
+        LibraryUpdateStatus.updateProgress(progressFraction)
         // FOX <--
 
         if (!securityPreferences.hideNotificationContent().get()) {
@@ -248,6 +252,8 @@ class AnimeLibraryUpdateNotifier(
             setAutoCancel(true)
         }
 
+        cancelStaleEntryNotifications(updates)
+
         // Per-anime notification
         if (!securityPreferences.hideNotificationContent().get()) {
             launchUI {
@@ -330,11 +336,25 @@ class AnimeLibraryUpdateNotifier(
                         context,
                         anime,
                         episodes,
-                        Notifications.ID_NEW_CHAPTERS,
+                        Notifications.ID_NEW_EPISODES,
                     ),
                 )
             }
         }.build()
+    }
+
+    private fun cancelStaleEntryNotifications(updates: List<Pair<Anime, Array<Episode>>>) {
+        val active = runCatching {
+            context.notificationManager.activeNotifications.map {
+                it.id to it.notification.group
+            }
+        }.getOrDefault(emptyList())
+        staleGroupNotificationIds(
+            activeNotifications = active,
+            keepIds = updates.map { it.first.id.hashCode() }.toSet(),
+            summaryId = Notifications.ID_NEW_EPISODES,
+            group = Notifications.GROUP_NEW_EPISODES,
+        ).forEach(context::cancelNotification)
     }
 
     /**

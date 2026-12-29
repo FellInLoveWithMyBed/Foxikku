@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import androidx.core.app.NotificationCompat
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.core.security.SecurityPreferences
+import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.util.system.cancelNotification
 import eu.kanade.tachiyomi.util.system.notificationBuilder
@@ -57,17 +58,18 @@ class SyncNotifier(private val context: Context) {
                 setContentText(content)
             }
 
-            setProgress(maxAmount, progress, true)
+            if (maxAmount > 0) {
+                setProgress(maxAmount, progress, false)
+            } else {
+                setProgress(0, 0, true)
+            }
             setOnlyAlertOnce(true)
 
             clearActions()
             addAction(
                 R.drawable.ic_close_24dp,
                 context.stringResource(MR.strings.action_cancel),
-                eu.kanade.tachiyomi.data.notification.NotificationReceiver.cancelRestorePendingBroadcast(
-                    context,
-                    Notifications.ID_BACKUP_PROGRESS,
-                ),
+                NotificationReceiver.cancelSyncPendingBroadcast(context),
             )
 
             // The caller shows the builder, so ForegroundInfo does not show the notification twice
@@ -81,6 +83,8 @@ class SyncNotifier(private val context: Context) {
         with(completeNotificationBuilder) {
             setContentTitle(context.stringResource(FXMR.strings.sync_error))
             setContentText(error)
+            clearActions()
+            setContentIntent(null)
 
             show(Notifications.ID_BACKUP_COMPLETE)
         }
@@ -92,6 +96,8 @@ class SyncNotifier(private val context: Context) {
         with(completeNotificationBuilder) {
             setContentTitle(context.stringResource(FXMR.strings.sync_complete))
             setContentText(message)
+            clearActions()
+            setContentIntent(null)
 
             show(Notifications.ID_BACKUP_COMPLETE)
         }

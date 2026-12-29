@@ -46,12 +46,6 @@ internal class MangaDownloadNotifier(private val context: Context) {
         }
     }
 
-    private val errorNotificationBuilder by lazy {
-        context.notificationBuilder(Notifications.CHANNEL_DOWNLOADER_ERROR) {
-            setAutoCancel(false)
-        }
-    }
-
     /**
      * Status of download. Used for correct notification icon.
      */
@@ -179,7 +173,8 @@ internal class MangaDownloadNotifier(private val context: Context) {
      * Only works on Android 8+.
      */
     fun onWarning(reason: String, timeout: Long? = null, contentIntent: PendingIntent? = null, mangaId: Long? = null) {
-        with(errorNotificationBuilder) {
+        val builder = context.notificationBuilder(Notifications.CHANNEL_DOWNLOADER_ERROR)
+        with(builder) {
             setContentTitle(context.stringResource(MR.strings.download_notifier_downloader_title))
             setStyle(NotificationCompat.BigTextStyle().bigText(reason))
             setSmallIcon(R.drawable.ic_warning_white_24dp)
@@ -213,15 +208,17 @@ internal class MangaDownloadNotifier(private val context: Context) {
      * @param mangaId the id of the entry that the error occurred on
      */
     fun onError(error: String? = null, chapter: String? = null, mangaTitle: String? = null, mangaId: Long? = null) {
-        // Create notification
-        with(errorNotificationBuilder) {
+        val errorText = error ?: context.stringResource(MR.strings.download_notifier_unknown_error)
+        val builder = context.notificationBuilder(Notifications.CHANNEL_DOWNLOADER_ERROR) {
             setContentTitle(
                 mangaTitle?.plus(": $chapter") ?: context.stringResource(
                     MR.strings.download_notifier_downloader_title,
                 ),
             )
-            setContentText(error ?: context.stringResource(MR.strings.download_notifier_unknown_error))
+            setContentText(errorText)
+            setStyle(NotificationCompat.BigTextStyle().bigText(errorText))
             setSmallIcon(R.drawable.ic_warning_white_24dp)
+            setAutoCancel(true)
             clearActions()
             setContentIntent(NotificationHandler.openDownloadManagerPendingActivity(context))
             if (mangaId != null) {
@@ -232,9 +229,10 @@ internal class MangaDownloadNotifier(private val context: Context) {
                 )
             }
             setProgress(0, 0, false)
-
-            show(Notifications.ID_DOWNLOAD_CHAPTER_ERROR)
+            setOngoing(false)
         }
+
+        context.notify(Notifications.ID_DOWNLOAD_CHAPTER_ERROR, builder.build())
 
         // Reset download information
         isDownloading = false

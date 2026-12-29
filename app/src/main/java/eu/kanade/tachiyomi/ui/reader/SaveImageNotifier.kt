@@ -31,6 +31,9 @@ class SaveImageNotifier(private val context: Context) {
     private val notificationBuilder = context.notificationBuilder(Notifications.CHANNEL_COMMON)
     private val notificationId: Int = Notifications.ID_DOWNLOAD_IMAGE
 
+    @Volatile
+    private var isCleared = false
+
     /**
      * Called when image download/copy is complete.
      *
@@ -42,8 +45,12 @@ class SaveImageNotifier(private val context: Context) {
             .memoryCachePolicy(CachePolicy.DISABLED)
             .size(720, 1280)
             .target(
-                onSuccess = { showCompleteNotification(uri, it.asDrawable(context.resources).getBitmapOrNull()) },
-                onError = { onError(null) },
+                onSuccess = {
+                    if (!isCleared) {
+                        showCompleteNotification(uri, it.asDrawable(context.resources).getBitmapOrNull())
+                    }
+                },
+                onError = { if (!isCleared) onError(null) },
             )
             .build()
         context.imageLoader.enqueue(request)
@@ -53,6 +60,7 @@ class SaveImageNotifier(private val context: Context) {
      * Clears the notification message.
      */
     fun onClear() {
+        isCleared = true
         context.cancelNotification(notificationId)
     }
 
@@ -61,20 +69,24 @@ class SaveImageNotifier(private val context: Context) {
      * @param error string containing error information.
      */
     fun onError(error: String?) {
-        // Create notification
-        with(notificationBuilder) {
+        val errorBuilder = context.notificationBuilder(Notifications.CHANNEL_COMMON) {
             setContentTitle(context.stringResource(MR.strings.download_notifier_title_error))
             setContentText(error ?: context.stringResource(MR.strings.unknown_error))
             setSmallIcon(android.R.drawable.ic_menu_report_image)
         }
-        updateNotification()
+        context.notify(notificationId, errorBuilder.build())
     }
 
     private fun showCompleteNotification(uri: Uri, image: Bitmap?) {
         with(notificationBuilder) {
             setContentTitle(context.stringResource(MR.strings.picture_saved))
+            setContentText(null)
             setSmallIcon(R.drawable.ic_photo_24dp)
-            image?.let { setStyle(NotificationCompat.BigPictureStyle().bigPicture(it)) }
+            if (image != null) {
+                setStyle(NotificationCompat.BigPictureStyle().bigPicture(image))
+            } else {
+                setStyle(NotificationCompat.BigTextStyle())
+            }
             setLargeIcon(image)
             setAutoCancel(true)
 

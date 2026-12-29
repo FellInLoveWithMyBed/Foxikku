@@ -6,6 +6,7 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.core.security.SecurityPreferences
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
+import eu.kanade.tachiyomi.data.notification.extensionUpdatesNotificationId
 import eu.kanade.tachiyomi.util.system.cancelNotification
 import eu.kanade.tachiyomi.util.system.notify
 import uy.kohesive.injekt.Injekt
@@ -18,7 +19,7 @@ class ExtensionUpdateNotifier(
 
     fun promptUpdates(names: List<String>, anime: Boolean = false) {
         context.notify(
-            Notifications.ID_UPDATES_TO_EXTS,
+            extensionUpdatesNotificationId(anime),
             Notifications.CHANNEL_EXTENSIONS_UPDATE,
         ) {
             setContentTitle(
@@ -43,7 +44,7 @@ class ExtensionUpdateNotifier(
         }
     }
 
-    fun dismiss() {
-        context.cancelNotification(Notifications.ID_UPDATES_TO_EXTS)
+    fun dismiss(anime: Boolean = false) {
+        context.cancelNotification(extensionUpdatesNotificationId(anime))
     }
 }

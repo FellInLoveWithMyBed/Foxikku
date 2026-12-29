@@ -28,6 +28,7 @@ class OnboardingScreen : Screen() {
 
         val finishOnboarding: () -> Unit = {
             basePreferences.shownOnboardingFlow().set(true)
+            basePreferences.notificationPermissionRequested().set(true)
             navigator.pop()
         }
 

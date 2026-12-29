@@ -11,6 +11,7 @@ import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.data.notification.NotificationHandler
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
+import eu.kanade.tachiyomi.util.system.cancelNotification
 import eu.kanade.tachiyomi.util.system.notificationBuilder
 import eu.kanade.tachiyomi.util.system.notify
 import tachiyomi.core.common.i18n.stringResource
@@ -62,6 +63,8 @@ internal class AppUpdateNotifier(private val context: Context) {
         }
 
         with(notificationBuilder) {
+            setOngoing(false)
+            setProgress(0, 0, false)
             setContentTitle(context.stringResource(MR.strings.update_check_notification_update_available))
             setContentText(release.version)
             setSmallIcon(android.R.drawable.stat_sys_download_done)
@@ -87,13 +90,14 @@ internal class AppUpdateNotifier(private val context: Context) {
      *
      * @param title tile of notification.
      */
-    fun onDownloadStarted(title: String? = null): NotificationCompat.Builder {
+    fun onDownloadStarted(title: String? = null, post: Boolean = true): NotificationCompat.Builder {
         with(notificationBuilder) {
             title?.let { setContentTitle(title) }
             setContentText(
                 context.stringResource(MR.strings.update_check_notification_download_in_progress),
             )
             setSmallIcon(android.R.drawable.stat_sys_download)
+            setContentIntent(null)
             setOngoing(true)
 
             clearActions()
@@ -103,7 +107,7 @@ internal class AppUpdateNotifier(private val context: Context) {
                 NotificationReceiver.cancelDownloadAppUpdatePendingBroadcast(context),
             )
         }
-        notificationBuilder.show()
+        if (post) notificationBuilder.show()
         return notificationBuilder
     }
 
@@ -126,6 +130,7 @@ internal class AppUpdateNotifier(private val context: Context) {
      * @param uri path location of apk.
      */
     fun promptInstall(uri: Uri) {
+        context.cancelNotification(Notifications.ID_APP_UPDATER)
         val installIntent = NotificationHandler.installApkPendingActivity(context, uri)
         with(notificationBuilder) {
             setContentText(context.stringResource(MR.strings.update_check_notification_download_complete))
@@ -159,10 +164,13 @@ internal class AppUpdateNotifier(private val context: Context) {
      * @param url web location of apk to download.
      */
     fun onDownloadError(url: String) {
+        context.cancelNotification(Notifications.ID_APP_UPDATER)
         with(notificationBuilder) {
             setContentText(context.stringResource(MR.strings.update_check_notification_download_error))
             setSmallIcon(R.drawable.ic_warning_white_24dp)
             setOnlyAlertOnce(false)
+            setOngoing(false)
+            setContentIntent(null)
             setProgress(0, 0, false)
 
             clearActions()

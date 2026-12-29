@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.main
 
+import android.Manifest
 import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.Application
@@ -7,6 +8,7 @@ import android.app.SearchManager
 import android.app.assist.AssistContent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
@@ -85,6 +87,8 @@ import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
 import eu.kanade.tachiyomi.data.library.LibraryUpdateStatus
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
+import eu.kanade.tachiyomi.data.notification.isValidNotificationId
+import eu.kanade.tachiyomi.data.notification.shouldRequestNotificationPermission
 import eu.kanade.tachiyomi.data.player.service.HttpServerService
 import eu.kanade.tachiyomi.data.updater.AppUpdateChecker
 import eu.kanade.tachiyomi.data.updater.RELEASE_URL
@@ -168,6 +172,10 @@ class MainActivity : BaseActivity() {
 
     private var navigator: Navigator? = null
 
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) {}
+
     init {
         registerSecureActivity(this)
     }
@@ -187,6 +195,8 @@ class MainActivity : BaseActivity() {
             finish()
             return
         }
+
+        requestNotificationPermissionIfNeeded()
 
         setComposeContent {
             val context = LocalContext.current
@@ -505,9 +515,27 @@ class MainActivity : BaseActivity() {
         }
     }
 
+    private fun requestNotificationPermissionIfNeeded() {
+        val permissionGranted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        if (
+            !shouldRequestNotificationPermission(
+                sdkInt = Build.VERSION.SDK_INT,
+                onboardingComplete = preferences.shownOnboardingFlow().get(),
+                alreadyRequested = preferences.notificationPermissionRequested().get(),
+                permissionGranted = permissionGranted,
+            )
+        ) {
+            return
+        }
+
+        preferences.notificationPermissionRequested().set(true)
+        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
     private fun handleIntentAction(intent: Intent, navigator: Navigator): Boolean {
         val notificationId = intent.getIntExtra("notificationId", -1)
-        if (notificationId > -1) {
+        if (isValidNotificationId(notificationId)) {
             NotificationReceiver.dismissNotification(
                 applicationContext,
                 notificationId,

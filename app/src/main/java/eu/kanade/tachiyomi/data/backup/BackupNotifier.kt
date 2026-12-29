@@ -9,6 +9,7 @@ import eu.kanade.tachiyomi.core.security.SecurityPreferences
 import eu.kanade.tachiyomi.data.BackupRestoreStatus
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
+import eu.kanade.tachiyomi.data.notification.notificationProgressFraction
 import eu.kanade.tachiyomi.util.storage.getUriCompat
 import eu.kanade.tachiyomi.util.system.cancelNotification
 import eu.kanade.tachiyomi.util.system.notificationBuilder
@@ -58,14 +59,14 @@ class BackupNotifier(private val context: Context) {
         context.notify(id, build())
     }
 
-    fun showBackupProgress(): NotificationCompat.Builder {
+    fun showBackupProgress(post: Boolean = true): NotificationCompat.Builder {
         val builder = with(progressNotificationBuilder) {
             setContentTitle(context.stringResource(MR.strings.creating_backup))
 
             setProgress(0, 0, true)
         }
 
-        builder.show(Notifications.ID_BACKUP_PROGRESS)
+        if (post) builder.show(Notifications.ID_BACKUP_PROGRESS)
 
         return builder
     }
@@ -76,6 +77,8 @@ class BackupNotifier(private val context: Context) {
         with(completeNotificationBuilder) {
             setContentTitle(context.stringResource(MR.strings.creating_backup_error))
             setContentText(error)
+            clearActions()
+            setContentIntent(null)
 
             show(Notifications.ID_BACKUP_COMPLETE)
         }
@@ -88,6 +91,7 @@ class BackupNotifier(private val context: Context) {
             setContentTitle(context.stringResource(MR.strings.backup_created))
             setContentText(file.displayablePath)
 
+            setContentIntent(null)
             clearActions()
             addAction(
                 R.drawable.ic_share_24dp,
@@ -104,6 +108,7 @@ class BackupNotifier(private val context: Context) {
         progress: Int = 0,
         maxAmount: Int = 100,
         sync: Boolean = false,
+        post: Boolean = true,
     ): NotificationCompat.Builder {
         val builder = with(progressNotificationBuilder) {
             val contentTitle = if (sync) {
@@ -117,11 +122,15 @@ class BackupNotifier(private val context: Context) {
                 setContentText(content)
             }
 
-            setProgress(maxAmount, progress, false)
+            if (maxAmount > 0) {
+                setProgress(maxAmount, progress, false)
+            } else {
+                setProgress(0, 0, true)
+            }
             setOnlyAlertOnce(true)
 
             // FOX --> in-app progress banner
-            BackupRestoreStatus.updateProgress(progress.toFloat() / maxAmount)
+            BackupRestoreStatus.updateProgress(notificationProgressFraction(progress, maxAmount))
             // FOX <--
 
             clearActions()
@@ -135,7 +144,7 @@ class BackupNotifier(private val context: Context) {
             )
         }
 
-        builder.show(Notifications.ID_RESTORE_PROGRESS)
+        if (post) builder.show(Notifications.ID_RESTORE_PROGRESS)
 
         return builder
     }
@@ -146,6 +155,8 @@ class BackupNotifier(private val context: Context) {
         with(completeNotificationBuilder) {
             setContentTitle(context.stringResource(MR.strings.restoring_backup_error))
             setContentText(error)
+            clearActions()
+            setContentIntent(null)
 
             show(Notifications.ID_RESTORE_COMPLETE)
         }
@@ -187,6 +198,7 @@ class BackupNotifier(private val context: Context) {
             )
 
             clearActions()
+            setContentIntent(null)
             if (errorCount > 0 && !path.isNullOrEmpty() && !file.isNullOrEmpty()) {
                 val destFile = File(path, file)
                 val uri = destFile.getUriCompat(context)

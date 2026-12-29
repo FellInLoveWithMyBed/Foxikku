@@ -13,6 +13,7 @@ import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.data.library.anime.AnimeLibraryUpdateJob
 import eu.kanade.tachiyomi.data.library.manga.MangaLibraryUpdateJob
+import eu.kanade.tachiyomi.data.sync.SyncDataJob
 import eu.kanade.tachiyomi.data.updater.AppUpdateDownloadJob
 import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
@@ -116,6 +117,9 @@ class NotificationReceiver : BroadcastReceiver() {
 
             ACTION_CANCEL_ANIMELIB_UPDATE -> cancelAnimelibUpdate(context)
 
+            // Cancel library sync
+            ACTION_CANCEL_SYNC -> SyncDataJob.stop(context)
+
             // Start downloading app update
             ACTION_START_APP_UPDATE -> startDownloadAppUpdate(context, intent)
 
@@ -142,8 +146,8 @@ class NotificationReceiver : BroadcastReceiver() {
 
             // Mark updated manga chapters as read
             ACTION_MARK_AS_READ -> {
-                val notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, -1)
-                if (notificationId > -1) {
+                val notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, NO_NOTIFICATION_ID)
+                if (isValidNotificationId(notificationId)) {
                     dismissNotification(
                         context,
                         notificationId,
@@ -159,8 +163,8 @@ class NotificationReceiver : BroadcastReceiver() {
 
             // Mark updated anime episodes as seen
             ACTION_MARK_AS_SEEN -> {
-                val notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, -1)
-                if (notificationId > -1) {
+                val notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, NO_NOTIFICATION_ID)
+                if (isValidNotificationId(notificationId)) {
                     dismissNotification(
                         context,
                         notificationId,
@@ -176,8 +180,8 @@ class NotificationReceiver : BroadcastReceiver() {
 
             // Download manga chapters
             ACTION_DOWNLOAD_CHAPTER -> {
-                val notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, -1)
-                if (notificationId > -1) {
+                val notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, NO_NOTIFICATION_ID)
+                if (isValidNotificationId(notificationId)) {
                     dismissNotification(
                         context,
                         notificationId,
@@ -193,8 +197,8 @@ class NotificationReceiver : BroadcastReceiver() {
 
             // Download anime episodes
             ACTION_DOWNLOAD_EPISODE -> {
-                val notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, -1)
-                if (notificationId > -1) {
+                val notificationId = intent.getIntExtra(EXTRA_NOTIFICATION_ID, NO_NOTIFICATION_ID)
+                if (isValidNotificationId(notificationId)) {
                     dismissNotification(
                         context,
                         notificationId,
@@ -217,7 +221,6 @@ class NotificationReceiver : BroadcastReceiver() {
      */
     private fun dismissNotification(context: Context, notificationId: Int) {
         context.cancelNotification(notificationId)
-        context.notificationManager.cancelAll()
     }
 
     /**
@@ -413,6 +416,7 @@ class NotificationReceiver : BroadcastReceiver() {
 
         private const val ACTION_CANCEL_LIBRARY_UPDATE = "$ID.$NAME.CANCEL_LIBRARY_UPDATE"
         private const val ACTION_CANCEL_ANIMELIB_UPDATE = "$ID.$NAME.CANCEL_ANIMELIB_UPDATE"
+        private const val ACTION_CANCEL_SYNC = "$ID.$NAME.CANCEL_SYNC"
 
         private const val ACTION_START_APP_UPDATE = "$ID.$NAME.ACTION_START_APP_UPDATE"
         private const val ACTION_CANCEL_APP_UPDATE_DOWNLOAD = "$ID.$NAME.CANCEL_APP_UPDATE_DOWNLOAD"
@@ -607,22 +611,26 @@ class NotificationReceiver : BroadcastReceiver() {
 
             When programmatically dismissing this notification, the group notification is not automatically dismissed.
              */
-            val groupKey = context.notificationManager.activeNotifications.find {
+            val activeNotifications = context.notificationManager.activeNotifications
+            val groupKey = activeNotifications.find {
                 it.id == notificationId
             }?.groupKey
-
-            if (groupId != null && groupId != 0 && !groupKey.isNullOrEmpty()) {
-                val notifications = context.notificationManager.activeNotifications.filter {
-                    it.groupKey == groupKey
-                }
-
-                if (notifications.size == 2) {
-                    context.cancelNotification(groupId)
-                    return
-                }
+            val activeGroupIds = if (groupKey.isNullOrEmpty()) {
+                emptyList()
+            } else {
+                activeNotifications.filter { it.groupKey == groupKey }.map { it.id }
             }
 
             context.cancelNotification(notificationId)
+
+            if (
+                groupId != null &&
+                groupId != 0 &&
+                !groupKey.isNullOrEmpty() &&
+                shouldCancelGroupSummary(activeGroupIds, notificationId, groupId)
+            ) {
+                context.cancelNotification(groupId)
+            }
         }
 
         /**
@@ -895,6 +903,18 @@ class NotificationReceiver : BroadcastReceiver() {
         internal fun cancelAnimelibUpdatePendingBroadcast(context: Context): PendingIntent {
             val intent = Intent(context, NotificationReceiver::class.java).apply {
                 action = ACTION_CANCEL_ANIMELIB_UPDATE
+            }
+            return PendingIntent.getBroadcast(
+                context,
+                0,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        }
+
+        internal fun cancelSyncPendingBroadcast(context: Context): PendingIntent {
+            val intent = Intent(context, NotificationReceiver::class.java).apply {
+                action = ACTION_CANCEL_SYNC
             }
             return PendingIntent.getBroadcast(
                 context,
