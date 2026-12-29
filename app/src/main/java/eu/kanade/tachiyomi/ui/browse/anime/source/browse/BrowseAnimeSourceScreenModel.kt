@@ -24,6 +24,7 @@ import eu.kanade.presentation.util.ioCoroutineScope
 import eu.kanade.tachiyomi.animesource.model.AnimeFilterList
 import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
 import eu.kanade.tachiyomi.data.cache.AnimeCoverCache
+import eu.kanade.tachiyomi.ui.browse.SourceFilterCopy
 import eu.kanade.tachiyomi.util.removeBackgrounds
 import eu.kanade.tachiyomi.util.removeCovers
 import kotlinx.collections.immutable.ImmutableList
@@ -87,18 +88,19 @@ class BrowseAnimeSourceScreenModel(
     val source = sourceManager.getOrStub(sourceId)
 
     init {
+        val editableFilters = loadFilterList()
         mutableState.update {
             var query: String? = null
             var listing = it.listing
 
             if (listing is Listing.Search) {
                 query = listing.query
-                listing = Listing.Search(query, source.getFilterList())
+                listing = Listing.Search(query, SourceFilterCopy.anime(editableFilters, loadFilterList()))
             }
 
             it.copy(
                 listing = listing,
-                filters = source.getFilterList(),
+                filters = editableFilters,
                 toolbarQuery = query,
             )
         }
@@ -176,8 +178,19 @@ class BrowseAnimeSourceScreenModel(
         }.get()
     }
 
+    private fun loadFilterList(): AnimeFilterList {
+        return runCatching { source.getFilterList() }.getOrElse { AnimeFilterList() }
+    }
+
     fun resetFilters() {
-        mutableState.update { it.copy(filters = source.getFilterList()) }
+        val editableFilters = loadFilterList()
+        val listingFilters = loadFilterList()
+        mutableState.update { state ->
+            val listing = (state.listing as? Listing.Search)?.copy(
+                filters = SourceFilterCopy.anime(editableFilters, listingFilters),
+            ) ?: state.listing
+            state.copy(filters = editableFilters, listing = listing)
+        }
     }
 
     fun setListing(listing: Listing) {
@@ -194,13 +207,14 @@ class BrowseAnimeSourceScreenModel(
 
     fun search(query: String? = null, filters: AnimeFilterList? = null) {
         val input = state.value.listing as? Listing.Search
-            ?: Listing.Search(query = null, filters = source.getFilterList())
+            ?: Listing.Search(query = null, filters = loadFilterList())
+        val appliedFilters = SourceFilterCopy.anime(filters ?: input.filters, loadFilterList())
 
         mutableState.update {
             it.copy(
                 listing = input.copy(
                     query = query ?: input.query,
-                    filters = filters ?: input.filters,
+                    filters = appliedFilters,
                 ),
                 toolbarQuery = query ?: input.query,
             )
@@ -208,7 +222,7 @@ class BrowseAnimeSourceScreenModel(
     }
 
     fun searchGenre(genreName: String) {
-        val defaultFilters = source.getFilterList()
+        val defaultFilters = loadFilterList()
         var genreExists = false
 
         filter@ for (sourceFilter in defaultFilters) {
@@ -235,11 +249,12 @@ class BrowseAnimeSourceScreenModel(
                 }
             }
         }
+        val listingFilters = SourceFilterCopy.anime(defaultFilters, loadFilterList())
         mutableState.update {
             val listing = if (genreExists) {
-                Listing.Search(query = null, filters = defaultFilters)
+                Listing.Search(query = null, filters = listingFilters)
             } else {
-                Listing.Search(query = genreName, filters = defaultFilters)
+                Listing.Search(query = genreName, filters = listingFilters)
             }
             it.copy(
                 filters = defaultFilters,

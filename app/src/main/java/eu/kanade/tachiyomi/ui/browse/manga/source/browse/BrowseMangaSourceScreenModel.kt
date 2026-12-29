@@ -25,6 +25,7 @@ import eu.kanade.tachiyomi.data.cache.MangaCoverCache
 import eu.kanade.tachiyomi.data.source.manga.SavedSearchFilters
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.model.FilterList
+import eu.kanade.tachiyomi.ui.browse.SourceFilterCopy
 import eu.kanade.tachiyomi.util.removeCovers
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.PersistentList
@@ -102,18 +103,19 @@ class BrowseMangaSourceScreenModel(
 
     init {
         if (source is CatalogueSource) {
+            val editableFilters = loadFilterList()
             mutableState.update {
                 var query: String? = null
                 var listing = it.listing
 
                 if (listing is Listing.Search) {
                     query = listing.query
-                    listing = Listing.Search(query, source.getFilterList())
+                    listing = Listing.Search(query, SourceFilterCopy.manga(editableFilters, loadFilterList()))
                 }
 
                 it.copy(
                     listing = listing,
-                    filters = source.getFilterList(),
+                    filters = editableFilters,
                     toolbarQuery = query,
                 )
             }
@@ -208,10 +210,22 @@ class BrowseMangaSourceScreenModel(
         }.get()
     }
 
+    private fun loadFilterList(): FilterList {
+        val catalogueSource = source as? CatalogueSource ?: return FilterList()
+        return runCatching { catalogueSource.getFilterList() }.getOrElse { FilterList() }
+    }
+
     fun resetFilters() {
         if (source !is CatalogueSource) return
 
-        mutableState.update { it.copy(filters = source.getFilterList()) }
+        val editableFilters = loadFilterList()
+        val listingFilters = loadFilterList()
+        mutableState.update { state ->
+            val listing = (state.listing as? Listing.Search)?.copy(
+                filters = SourceFilterCopy.manga(editableFilters, listingFilters),
+            ) ?: state.listing
+            state.copy(filters = editableFilters, listing = listing)
+        }
     }
 
     fun setListing(listing: Listing) {
@@ -232,13 +246,14 @@ class BrowseMangaSourceScreenModel(
         if (source !is CatalogueSource) return
 
         val input = state.value.listing as? Listing.Search
-            ?: Listing.Search(query = null, filters = source.getFilterList())
+            ?: Listing.Search(query = null, filters = loadFilterList())
+        val appliedFilters = SourceFilterCopy.manga(filters ?: input.filters, loadFilterList())
 
         mutableState.update {
             it.copy(
                 listing = input.copy(
                     query = query ?: input.query,
-                    filters = filters ?: input.filters,
+                    filters = appliedFilters,
                 ),
                 toolbarQuery = query ?: input.query,
             )
@@ -248,7 +263,7 @@ class BrowseMangaSourceScreenModel(
     fun searchGenre(genreName: String) {
         if (source !is CatalogueSource) return
 
-        val defaultFilters = source.getFilterList()
+        val defaultFilters = loadFilterList()
         var genreExists = false
 
         filter@ for (sourceFilter in defaultFilters) {
@@ -276,11 +291,12 @@ class BrowseMangaSourceScreenModel(
             }
         }
 
+        val listingFilters = SourceFilterCopy.manga(defaultFilters, loadFilterList())
         mutableState.update {
             val listing = if (genreExists) {
-                Listing.Search(query = null, filters = defaultFilters)
+                Listing.Search(query = null, filters = listingFilters)
             } else {
-                Listing.Search(query = genreName, filters = defaultFilters)
+                Listing.Search(query = genreName, filters = listingFilters)
             }
             it.copy(
                 filters = defaultFilters,
@@ -400,7 +416,7 @@ class BrowseMangaSourceScreenModel(
                 it.isBlank() || it == GetRemoteManga.QUERY_POPULAR || it == GetRemoteManga.QUERY_LATEST
             }?.trim()
             // FOX --> save the filters of the filter sheet with the search
-            val filters = state.value.filters.let { if (it.isEmpty()) source.getFilterList() else it }
+            val filters = state.value.filters.let { if (it.isEmpty()) loadFilterList() else it }
             // FOX <--
             insertSavedSearch.await(
                 SavedSearch(
@@ -423,13 +439,14 @@ class BrowseMangaSourceScreenModel(
             if (source !is CatalogueSource) return@launchIO
             setDialog(null)
             // FOX --> restore the saved filters, or the source defaults without saved filters
-            val filters = SavedSearchFilters.decode(savedSearch.filtersJson) { source.getFilterList() }
+            val filters = SavedSearchFilters.decode(savedSearch.filtersJson) { loadFilterList() }
+            val listingFilters = SourceFilterCopy.manga(filters, loadFilterList())
             // FOX <--
             mutableState.update {
                 it.copy(
                     listing = Listing.Search(
                         query = savedSearch.query,
-                        filters = filters,
+                        filters = listingFilters,
                         savedSearchId = savedSearch.id,
                     ),
                     filters = filters,

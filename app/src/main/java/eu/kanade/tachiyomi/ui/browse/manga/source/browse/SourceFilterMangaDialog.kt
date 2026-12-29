@@ -157,15 +157,16 @@ private fun FilterItem(filter: Filter<*>, onUpdate: () -> Unit) {
             ) {
                 Column {
                     filter.values.mapIndexed { index, item ->
+                        val current = filter.state
                         SortItem(
                             label = item,
-                            sortDescending = filter.state?.ascending?.not()
-                                ?.takeIf { index == filter.state?.index },
+                            sortDescending = current?.ascending?.not()
+                                ?.takeIf { index == current.index },
                         ) {
-                            val ascending = if (index == filter.state?.index) {
-                                !filter.state!!.ascending
+                            val ascending = if (index == current?.index) {
+                                !(current?.ascending ?: true)
                             } else {
-                                filter.state!!.ascending
+                                current?.ascending ?: true
                             }
                             filter.state = Filter.Sort.Selection(
                                 index = index,
@@ -197,7 +198,7 @@ private fun Int.toTriStateFilter(): TriState {
         Filter.TriState.STATE_IGNORE -> TriState.DISABLED
         Filter.TriState.STATE_INCLUDE -> TriState.ENABLED_IS
         Filter.TriState.STATE_EXCLUDE -> TriState.ENABLED_NOT
-        else -> throw IllegalStateException("Unknown TriState state: $this")
+        else -> TriState.DISABLED
     }
 }
 
