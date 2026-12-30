@@ -26,9 +26,9 @@ The emulator scripts live in `Courier Home/tools/`. They do not change app code.
 ### What `player-test.sh` checks
 1. Local stream (Fox Sub Test, media from `10.0.2.2:8099`): player opens, mpv `file-loaded`, automatic subtitle chosen, subtitle text drawn (`SubtitleFonts: fontselect:`), no unrecognized format, pause/resume, seek, subtitles off, language switch to Italian (`#3`), fontselect again, subtitles off and on again.
 2. Decoder switches in the More sheet: SW, HW, HW+, Auto. For each one the test checks `Set property: hwdec`, `Subtitle restore: reload tracks after hwdec=...`, a new `fontselect:` line (subtitle text is drawn again), `hwdec-current`, and the sheet line `Hardware decoding mode: ...`.
-3. KickAssAnime: play Mashle Ep. 12 with built-in English subtitles, then switch to Ep. 11 (check `episode-title="Ep. 11` and a new `file-loaded`).
+3. KickAssAnime: play Mashle Ep. 12 with built-in English subtitles, then switch to Ep. 11 (check `episode-title="Ep. 11` and a new `file-loaded`). The test waits for the real log signal (`episode-title`, `file-loaded`, `chosen sid=`, `fontselect:`) and polls with large caps (90–180 s), not fixed sleeps. A slow hoster is not a bug: a FAIL here needs a timeout after the full cap, a player crash, or a missing signal. The run writes `kas.episode-11.wait` with the measured times.
 4. Torrentio (Fox Torrent test extension): play Fox Torrent S01E03 (fileIdx 2) through TorrServer.
-5. Download: download Mashle Ep. 12 (KickAssAnime), wait for the `.mkv` (no `_tmp` file left), check the ffmpeg log lines for video and audio (merged file), then remove the test download.
+5. Download: download Mashle Ep. 12 (KickAssAnime), wait for the `.mkv` (no `_tmp` file left), check the ffmpeg log lines for video and audio (merged file), then remove the test download. When the app logs a download error, the test stops waiting early. On a failed download or merge it writes `download-failure.txt` (or `download-merge-failure.txt`) with the app notification text, the logcat lines around the error, and the `_tmp` state, and adds `download.reason`, `download.notif`, `download.tmp` notes to the summary. A download FAIL needs that evidence in the outbox entry, not only the check name.
 6. Crash/ANR: check the logcat crash buffer and `lastanr` for `app.foxikku`.
 
 Each check prints `PASS`, `FAIL`, `SKIP` or `NOTE`. The test exits nonzero on a `FAIL`. The script needs `verbose_logging=true` for the app logs; it sets this at the start and turns it off again at the end.
@@ -39,6 +39,7 @@ Every run writes to `C:/Users/AndreaSpaltro/Desktop/Courier Home/player-test-run
 - `NN-*.png` - screenshots of each step (stream, pause, seek, subtitles, each decoder chip, KickAssAnime, Torrentio, download).
 - `logcat-full.txt` - full logcat of the run; `key-log.txt` and `decoder-step.log` - the filtered player lines for the failing area.
 - `crash.txt`, `lastanr.txt` - crash and ANR buffers at the end of the run.
+- `download-failure.txt` / `download-merge-failure.txt` - only on a download or merge FAIL: app notification text, file and `_tmp` state, logcat lines around the error. `download.log` - logcat of the download step.
 
 ### How to log a failure
 1. Run the test on a clean emulator: `emulator-reset.sh`, then `player-test.sh`.
