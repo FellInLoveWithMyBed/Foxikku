@@ -32,6 +32,7 @@ internal object CastUrlPolicy {
             }
 
             lower.startsWith("content://") || lower.startsWith("file://") -> Kind.LOCAL
+
             lower.startsWith("magnet:") || lower.startsWith("data:") || lower.startsWith("rtmp") ||
                 lower.contains("://") -> Kind.UNSUPPORTED
 

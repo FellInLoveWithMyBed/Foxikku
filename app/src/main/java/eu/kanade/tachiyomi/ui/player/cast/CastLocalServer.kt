@@ -6,7 +6,7 @@ import android.content.Context
 import android.net.Uri
 import fi.iki.elonen.NanoHTTPD
 import logcat.LogPriority
-import logcat.logcat
+import tachiyomi.core.common.util.system.logcat
 import java.io.File
 import java.io.FileInputStream
 import java.io.FilterInputStream

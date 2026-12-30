@@ -63,7 +63,9 @@ class CastUrlResolver(
 
     private fun castUrl(url: String, kind: CastUrlPolicy.Kind, baseUrl: String?): String? = when (kind) {
         CastUrlPolicy.Kind.DIRECT -> url
+
         CastUrlPolicy.Kind.LOOPBACK -> baseUrl?.let { "$it/proxy?url=${URLEncoder.encode(url, "UTF-8")}" }
+
         CastUrlPolicy.Kind.LOCAL -> baseUrl?.let { base ->
             val path = server.registerFile(url, CastUrlPolicy.fileName(url)) ?: return null
             base + path

@@ -8,7 +8,7 @@ import com.google.android.gms.cast.MediaTrack
 import com.google.android.gms.common.images.WebImage
 import eu.kanade.tachiyomi.animesource.model.Video
 import logcat.LogPriority
-import logcat.logcat
+import tachiyomi.core.common.util.system.logcat
 
 /**
  * Turns the episode that the phone plays into a Cast [MediaInfo].

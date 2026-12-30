@@ -14,7 +14,7 @@ class DefaultExceptionHandlerGuardTest {
         }
     }
 
-    private lateinit var original: Thread.UncaughtExceptionHandler?
+    private var original: Thread.UncaughtExceptionHandler? = null
 
     @BeforeEach
     fun saveOriginal() {

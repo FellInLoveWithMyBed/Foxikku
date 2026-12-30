@@ -2,7 +2,7 @@
 package eu.kanade.tachiyomi.ui.player.cast
 
 import logcat.LogPriority
-import logcat.logcat
+import tachiyomi.core.common.util.system.logcat
 import java.net.Inet4Address
 import java.net.NetworkInterface
 
