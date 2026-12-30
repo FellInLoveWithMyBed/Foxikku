@@ -173,6 +173,8 @@ class PlayerActivity : BaseActivity() {
     // hwdec fallback, vo reconfig). On some phones libass then stops drawing until the subtitle
     // track is loaded again.
     private var pendingSubtitleRestore: Runnable? = null
+    private var pendingSubtitleReapply: Runnable? = null
+    private val subtitleRestoreState = SubtitleRestoreState()
 
     // FOX <--
     val isPipSupportedAndEnabled by lazy {
@@ -430,6 +432,14 @@ class PlayerActivity : BaseActivity() {
     override fun onDestroy() {
         player.isExiting = true
 
+        // FOX --> drop a subtitle restore that is still waiting for its second step
+        pendingSubtitleRestore?.let { player.removeCallbacks(it) }
+        pendingSubtitleRestore = null
+        pendingSubtitleReapply?.let { player.removeCallbacks(it) }
+        pendingSubtitleReapply = null
+        subtitleRestoreState.cancel()
+        // FOX <--
+
         // FOX --> Chromecast
         castManager.release()
         // FOX <--
@@ -468,6 +478,11 @@ class PlayerActivity : BaseActivity() {
             return
         }
 
+        // FOX --> finish a pending subtitle reload before pausing, so a pause inside the
+        // 120 ms window cannot leave subtitles off
+        applySubtitleRestore()
+        // FOX <--
+
         player.isExiting = true
         if (isFinishing) {
             viewModel.deletePendingEpisodes()
@@ -490,6 +505,10 @@ class PlayerActivity : BaseActivity() {
         if (playerPreferences.rememberPlayerVolume().get()) {
             playerPreferences.playerVolumeValue().set(viewModel.currentVolume.value.toFloat())
         }
+        // FOX <--
+
+        // FOX --> also finish a pending subtitle reload when the activity stops
+        applySubtitleRestore()
         // FOX <--
 
         if (isInPictureInPictureMode && powerManager.isInteractive) {
@@ -602,6 +621,9 @@ class PlayerActivity : BaseActivity() {
         val fontSetup = mpvConfig.ensureFontsConf()
         // FOX <--
 
+        // FOX --> flush a file load that waited for the surface attachment
+        player.onSurfaceReady = { flushPendingLoadFile() }
+        // FOX <--
         player.init(mpv)
         // FOX --> player.init applies the hwdec option without a property event; read it back so
         // the decoder chip shows the real requested mode (Auto) instead of the mpv default (SW)
@@ -693,6 +715,10 @@ class PlayerActivity : BaseActivity() {
 
         player.isExiting = false
         super.onResume()
+
+        // FOX --> re-apply a subtitle reload that could not run before the activity stopped
+        applySubtitleRestore()
+        // FOX <--
 
         viewModel.currentVolume.update {
             audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).also {
@@ -833,11 +859,13 @@ class PlayerActivity : BaseActivity() {
 
     private fun startSubtitleRestore(reason: String) {
         pendingSubtitleRestore = null
-        if (player.isExiting) return
+        if (isFinishing || isDestroyed) return
         val m = mpv.ifInitialized() ?: return
+        // a restore still waiting for its second step owns the tracks; finish it first
+        applySubtitleRestore()
         val primary = m.getPropertyString("sid")?.toIntOrNull() ?: -1
         val secondary = m.getPropertyString("secondary-sid")?.toIntOrNull() ?: -1
-        if (primary < 0 && secondary < 0) return
+        if (!subtitleRestoreState.begin(primary, secondary)) return
         val visible = m.getPropertyBoolean("sub-visibility")
         if (visible == false) m.setPropertyBoolean("sub-visibility", true)
         logcat(LogPriority.INFO) {
@@ -846,17 +874,33 @@ class PlayerActivity : BaseActivity() {
         }
         if (primary >= 0) m.setPropertyString("sid", "no")
         if (secondary >= 0) m.setPropertyString("secondary-sid", "no")
-        player.postDelayed(
-            {
-                if (player.isExiting) return@postDelayed
-                val mm = mpv.ifInitialized() ?: return@postDelayed
-                if (primary >= 0) mm.setPropertyInt("sid", primary)
-                if (secondary >= 0) mm.setPropertyInt("secondary-sid", secondary)
-                viewModel.updateSubtitle(primary, secondary)
-                logSubtitleState(primary.toString())
-            },
-            120,
-        )
+        pendingSubtitleReapply?.let { player.removeCallbacks(it) }
+        val runnable = Runnable { applySubtitleRestore() }
+        pendingSubtitleReapply = runnable
+        player.postDelayed(runnable, 120)
+    }
+
+    /**
+     * Switches the remembered subtitle tracks back on. Runs at the end of the 120 ms window, and
+     * also from onPause, onStop and onResume when the window is cut short, so a pause or a stop
+     * of the activity never leaves subtitles off.
+     */
+    private fun applySubtitleRestore() {
+        pendingSubtitleReapply?.let { player.removeCallbacks(it) }
+        pendingSubtitleReapply = null
+        val tracks = subtitleRestoreState.take() ?: return
+        if (isFinishing || isDestroyed) return
+        val m = mpv.ifInitialized()
+        if (m == null) {
+            // mpv is not ready yet; keep the tracks for the next resume
+            subtitleRestoreState.begin(tracks.first, tracks.second)
+            return
+        }
+        val (primary, secondary) = tracks
+        if (primary >= 0) m.setPropertyInt("sid", primary)
+        if (secondary >= 0) m.setPropertyInt("secondary-sid", secondary)
+        viewModel.updateSubtitle(primary, secondary)
+        logSubtitleState(primary.toString())
     }
     // FOX <--
 
@@ -1351,18 +1395,45 @@ class PlayerActivity : BaseActivity() {
                     viewModel.updateVideo(newVideo)
                 }
 
-                mpv.whenInitialized {
-                    command(
-                        "loadfile",
-                        parseVideoUrl(videoUrl) ?: videoUrl,
-                        "replace",
-                        "0",
-                        videoOptions,
-                    )
-                }
+                loadFile(parseVideoUrl(videoUrl) ?: videoUrl, videoOptions)
             }
         }
     }
+
+    // FOX --> mpv can create the video output (vo_mediacodec_embed, gpu) only after the
+    // SurfaceView has attached its surface to mpv. A loadfile sent earlier asserts
+    // "WinID != 0". Queue the latest loadfile and send it right after surfaceCreated.
+    private data class PendingLoadFile(val url: String, val videoOptions: String)
+
+    private val loadFileLock = Any()
+    private var pendingLoadFile: PendingLoadFile? = null
+
+    private fun loadFile(url: String, videoOptions: String) {
+        synchronized(loadFileLock) {
+            if (!player.isSurfaceReady) {
+                pendingLoadFile = PendingLoadFile(url, videoOptions)
+                logcat(LogPriority.INFO) { "Surface not ready, queue the file load" }
+                return
+            }
+            pendingLoadFile = null
+            mpv.whenInitialized {
+                command(arrayOf("loadfile", url, "replace", "0", videoOptions))
+            }
+        }
+    }
+
+    private fun flushPendingLoadFile() {
+        synchronized(loadFileLock) {
+            val pending = pendingLoadFile ?: return
+            if (player.isExiting || !player.isSurfaceReady) return
+            pendingLoadFile = null
+            mpv.whenInitialized {
+                command(arrayOf("loadfile", pending.url, "replace", "0", pending.videoOptions))
+            }
+            logcat(LogPriority.INFO) { "Surface ready, sent the queued file load" }
+        }
+    }
+    // FOX <--
 
     /**
      * Called from the presenter if the initial load couldn't load the videos of the episode. In
@@ -1393,17 +1464,7 @@ class PlayerActivity : BaseActivity() {
             val torrent = torrentServerApi.uploadTorrent(videoInputStream!!, title, false)
             val torrentUrl = torrentServerUtils.getTorrentPlayLink(torrent, 0)
 
-            mpv.whenInitialized {
-                command(
-                    arrayOf(
-                        "loadfile",
-                        torrentUrl,
-                        "replace",
-                        "0",
-                        videoOptions,
-                    ),
-                )
-            }
+            loadFile(torrentUrl, videoOptions)
             return
         }
 
@@ -1421,17 +1482,7 @@ class PlayerActivity : BaseActivity() {
         val currentTorrent = torrentServerApi.addTorrent(videoUrl, title, "", "", false)
         val videoTorrentUrl = torrentServerUtils.getTorrentPlayLink(currentTorrent, fileIndex)
 
-        mpv.whenInitialized {
-            command(
-                arrayOf(
-                    "loadfile",
-                    videoTorrentUrl,
-                    "replace",
-                    "0",
-                    videoOptions,
-                ),
-            )
-        }
+        loadFile(videoTorrentUrl, videoOptions)
     }
 
     fun parseVideoUrl(videoUrl: String?): String? {
