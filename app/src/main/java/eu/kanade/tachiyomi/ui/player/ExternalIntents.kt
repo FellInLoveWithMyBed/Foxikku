@@ -304,13 +304,8 @@ class ExternalIntents {
         return intent.apply {
             val headers = video.headers ?: (source as? AnimeHttpSource)?.headers
             if (headers != null) {
-                var headersArray = arrayOf<String>()
-                for (header in headers) {
-                    headersArray += arrayOf(header.first, header.second)
-                }
-                putExtra("headers", headersArray)
-                val headersString = headersArray.drop(2).joinToString(": ")
-                if (!isSupportedPlayer) putExtra("http-header-fields", headersString)
+                putExtra("headers", headers.flatMap { listOf(it.first, it.second) }.toTypedArray())
+                if (!isSupportedPlayer) putExtra("http-header-fields", buildHttpHeaderFields(headers))
             }
         }
     }
@@ -608,6 +603,20 @@ class ExternalIntents {
         }
     }
 }
+
+// FOX --> build the mpv style http-header-fields value with every header, first one included
+internal fun buildHttpHeaderFields(headers: Iterable<Pair<String, String>>): String {
+    val map = linkedMapOf<String, String>()
+    headers.forEach { (name, value) ->
+        if (name.isNotBlank() && !map.containsKey(name)) {
+            map[name] = value
+        }
+    }
+    return map.entries.joinToString(",") { (name, value) ->
+        "$name: ${value.replace(",", "\\,")}"
+    }
+}
+// FOX <--
 
 // List of supported external players and their packages
 const val MPV_PLAYER = "is.xyz.mpv"

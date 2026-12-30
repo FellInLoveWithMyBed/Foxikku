@@ -237,6 +237,23 @@ class SyncManagerTest {
             fixture.progress shouldBe listOf(0.25f)
         }
 
+    @Test
+    fun `sync waits for the previous restore before it reads or writes data`(@TempDir cacheDir: File) =
+        withServer(webDavHandler()) { server ->
+            val order = mutableListOf<String>()
+            val fixture = fixture(
+                server = server,
+                cacheDir = cacheDir,
+                localBackup = localBackup(),
+                awaitRestore = { order += "awaitRestore" },
+                onBackup = { order += "localBackup" },
+            )
+
+            fixture.manager.syncData { fixture.progress += it }
+
+            order shouldBe listOf("awaitRestore", "localBackup")
+        }
+
     private class SyncFixture(
         val manager: SyncManager,
         val preferences: SyncPreferences,
@@ -260,6 +277,8 @@ class SyncManagerTest {
         localBackup: Backup,
         lastSyncTimestamp: Long = 50L,
         settings: SyncSettings = SyncSettings(),
+        awaitRestore: suspend () -> Unit = {},
+        onBackup: () -> Unit = {},
         stubs: (MangaRepository, AnimeRepository) -> Unit = { _, _ -> },
     ): SyncFixture {
         val preferences = SyncPreferences(FakePreferenceStore()).apply {
@@ -311,10 +330,12 @@ class SyncManagerTest {
             notifier = notifier,
             protoBuf = ProtoBuf.Default,
             localBackupProvider = { options ->
+                onBackup()
                 lastBackupOptions = options
                 localBackup
             },
             restoreStarter = { file, options -> restores += file to options },
+            awaitRestore = awaitRestore,
         )
         return SyncFixture(
             manager = manager,

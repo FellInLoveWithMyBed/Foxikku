@@ -61,6 +61,8 @@ class SyncManager(
     private val protoBuf: ProtoBuf = Injekt.get(),
     private val localBackupProvider: (suspend (BackupOptions) -> Backup)? = null,
     private val restoreStarter: ((File, RestoreOptions) -> Unit)? = null,
+    // FOX --> waits for a running sync restore, so a new sync does not overwrite its data
+    private val awaitRestore: suspend () -> Unit = { BackupRestoreJob.awaitIdle(context) },
     // FOX <--
 ) {
     enum class SyncService(val value: Int) {
@@ -82,6 +84,10 @@ class SyncManager(
      * restores the entries that are new or changed on the other device.
      */
     suspend fun syncData(onProgress: (Float) -> Unit = {}) {
+        // FOX --> the restore of the previous sync must finish before this sync reads or writes data
+        awaitRestore()
+        // FOX <--
+
         // FOX --> ported from Komikku: reset isSyncing in case it was left over or failed syncing during restore
         mangaHandler.await(inTransaction = true) {
             mangasQueries.resetIsSyncing()

@@ -5,10 +5,12 @@ import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.os.Build
 import androidx.core.net.toUri
+import androidx.lifecycle.asFlow
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import eu.kanade.tachiyomi.data.BackupRestoreStatus
@@ -18,6 +20,7 @@ import eu.kanade.tachiyomi.util.system.cancelNotification
 import eu.kanade.tachiyomi.util.system.isRunning
 import eu.kanade.tachiyomi.util.system.workManager
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import logcat.LogPriority
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
@@ -110,6 +113,26 @@ class BackupRestoreJob(private val context: Context, workerParams: WorkerParamet
             BackupRestoreStatus.stop()
             // FOX <--
         }
+
+        // FOX --> suspend until no restore is enqueued, running or blocked
+        suspend fun awaitIdle(context: Context) {
+            try {
+                context.workManager.getWorkInfosForUniqueWorkLiveData(TAG)
+                    .asFlow()
+                    .first { infos ->
+                        infos.none {
+                            it.state == WorkInfo.State.ENQUEUED ||
+                                it.state == WorkInfo.State.RUNNING ||
+                                it.state == WorkInfo.State.BLOCKED
+                        }
+                    }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logcat(LogPriority.ERROR, e) { "Failed to wait for the backup restore" }
+            }
+        }
+        // FOX <--
     }
 }
 

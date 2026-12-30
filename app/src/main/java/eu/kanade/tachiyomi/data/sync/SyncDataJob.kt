@@ -82,8 +82,8 @@ class SyncDataJob(private val context: Context, workerParams: WorkerParameters) 
     }
 
     companion object {
-        private const val TAG_JOB = "SyncDataJob"
-        private const val TAG_AUTO = "$TAG_JOB:auto"
+        internal const val TAG_JOB = "SyncDataJob"
+        internal const val TAG_AUTO = "$TAG_JOB:auto"
         private const val TAG_NOW = "$TAG_JOB:now"
         const val TAG_MANUAL = "$TAG_JOB:manual"
 
@@ -91,6 +91,17 @@ class SyncDataJob(private val context: Context, workerParams: WorkerParameters) 
         internal fun autoWorkName(): String = TAG_AUTO
 
         internal fun startNowWorkName(manual: Boolean): String = if (manual) TAG_MANUAL else TAG_NOW
+
+        internal fun startNowTags(manual: Boolean): List<String> = if (manual) {
+            listOf(TAG_JOB, TAG_MANUAL)
+        } else {
+            // FOX --> TAG_NOW is also a tag, so stop() finds the one-time auto sync it must not re-enqueue
+            listOf(TAG_JOB, TAG_AUTO, TAG_NOW)
+            // FOX <--
+        }
+
+        internal fun isPeriodicAutoSync(tags: Set<String>): Boolean =
+            tags.contains(TAG_AUTO) && !tags.contains(TAG_NOW)
         // FOX <--
 
         fun isRunning(context: Context): Boolean {
@@ -124,10 +135,8 @@ class SyncDataJob(private val context: Context, workerParams: WorkerParameters) 
                 // Already running either as a scheduled or a manual job
                 return
             }
-            val tag = if (manual) TAG_MANUAL else TAG_AUTO
             val request = OneTimeWorkRequestBuilder<SyncDataJob>()
-                .addTag(TAG_JOB)
-                .addTag(tag)
+                .apply { startNowTags(manual).forEach { addTag(it) } }
                 .build()
             // FOX --> a separate name for the one-time auto sync, so the periodic work with the TAG_AUTO
             // name does not drop it under ExistingWorkPolicy.KEEP
@@ -148,7 +157,7 @@ class SyncDataJob(private val context: Context, workerParams: WorkerParameters) 
                     wm.cancelWorkById(it.id)
 
                     // Re-enqueue cancelled scheduled work, but not a cancelled one-time auto sync
-                    if (syncEnabled && it.tags.contains(TAG_AUTO) && !it.tags.contains(TAG_NOW)) {
+                    if (syncEnabled && isPeriodicAutoSync(it.tags)) {
                         setupTask(context)
                     }
                 }

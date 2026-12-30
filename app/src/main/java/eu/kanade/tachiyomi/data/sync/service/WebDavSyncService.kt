@@ -152,9 +152,15 @@ class WebDavSyncService(
         val response = client.newCall(request).await()
 
         return when (response.code) {
-            HTTP_NOT_MODIFIED -> Pair(null, lastETag)
+            HTTP_NOT_MODIFIED -> {
+                response.close()
+                Pair(null, lastETag)
+            }
 
-            HTTP_NOT_FOUND -> Pair(null, "")
+            HTTP_NOT_FOUND -> {
+                response.close()
+                Pair(null, "")
+            }
 
             else -> {
                 if (response.isSuccessful) {
