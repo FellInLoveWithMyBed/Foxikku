@@ -92,6 +92,43 @@ internal fun <T> selectActiveDownloads(
         .map { (_, sourceDownloads) -> sourceDownloads.first() }
 }
 
+private const val MAX_SESSION_ERROR_CHARS = 300
+
+/**
+ * Reads the duration from ffprobe output. Returns null for empty, non-numeric or non-positive text.
+ */
+internal fun parseProbeDuration(output: String?): Float? {
+    return output?.trim()?.toFloatOrNull()?.takeIf { it.isFinite() && it > 0f }
+}
+
+/**
+ * Returns a short, never empty reason for a failed ffprobe or ffmpeg session.
+ * It uses the first line of the fail stack trace, else the last output lines, else the exit code.
+ */
+internal fun sessionFailureReason(
+    returnCode: Int?,
+    output: String?,
+    failStackTrace: String?,
+): String {
+    val stackLine = failStackTrace
+        ?.lineSequence()
+        ?.map { it.trim() }
+        ?.firstOrNull { it.isNotEmpty() && !it.startsWith("at ") }
+    if (!stackLine.isNullOrEmpty()) return stackLine.take(MAX_SESSION_ERROR_CHARS)
+
+    val outputTail = output
+        ?.lineSequence()
+        ?.map { it.trim() }
+        ?.filter { it.isNotEmpty() }
+        ?.toList()
+        .orEmpty()
+        .takeLast(3)
+        .joinToString(" ")
+    if (outputTail.isNotEmpty()) return outputTail.take(MAX_SESSION_ERROR_CHARS)
+
+    return if (returnCode != null) "exit code $returnCode" else "unknown error"
+}
+
 /**
  * Picks the message for an unfinished download: low storage space or a general download error.
  */

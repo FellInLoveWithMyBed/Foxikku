@@ -72,6 +72,34 @@ class DownloadFilesTest {
     }
 
     @Test
+    fun `a probe duration accepts a positive number only`() {
+        parseProbeDuration("1420.370000\n") shouldBe 1420.37f
+        parseProbeDuration("0") shouldBe null
+        parseProbeDuration("-5") shouldBe null
+        parseProbeDuration("N/A") shouldBe null
+        parseProbeDuration("") shouldBe null
+        parseProbeDuration(null) shouldBe null
+    }
+
+    @Test
+    fun `a failed session gives a never empty reason`() {
+        sessionFailureReason(
+            returnCode = 1,
+            output = "",
+            failStackTrace = "java.lang.IllegalStateException: FFmpegKit has been shut down\n\tat x.y.Z.z(Z.kt:1)",
+        ) shouldBe "java.lang.IllegalStateException: FFmpegKit has been shut down"
+
+        sessionFailureReason(
+            returnCode = 1,
+            output = "line 1\nhttps://host/playlist: Server returned 403 Forbidden\n",
+            failStackTrace = null,
+        ) shouldBe "line 1 https://host/playlist: Server returned 403 Forbidden"
+
+        sessionFailureReason(returnCode = 1, output = "", failStackTrace = null) shouldBe "exit code 1"
+        sessionFailureReason(returnCode = null, output = null, failStackTrace = null) shouldBe "unknown error"
+    }
+
+    @Test
     fun `an unfinished download throws instead of staying silent`() {
         val error = shouldThrow<IOException> {
             requireDownloadComplete(false, "Could not download chapter due to unexpected error")

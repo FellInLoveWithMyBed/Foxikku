@@ -10,6 +10,7 @@ import aniyomi.core.common.torrent.TorrentServerUtils
 import com.arthenica.ffmpegkit.FFmpegKit
 import com.arthenica.ffmpegkit.FFmpegKitConfig
 import com.arthenica.ffmpegkit.FFprobeKit
+import com.arthenica.ffmpegkit.FFprobeSession
 import com.arthenica.ffmpegkit.Level
 import com.arthenica.ffmpegkit.LogCallback
 import com.arthenica.ffmpegkit.LogRedirectionStrategy
@@ -24,10 +25,12 @@ import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
 import eu.kanade.tachiyomi.data.download.downloadIncompleteMessage
 import eu.kanade.tachiyomi.data.download.isAnimeDownloadComplete
 import eu.kanade.tachiyomi.data.download.isLowDiskSpace
+import eu.kanade.tachiyomi.data.download.parseProbeDuration
 import eu.kanade.tachiyomi.data.download.requireDownloadComplete
 import eu.kanade.tachiyomi.data.download.requireDownloadDirectory
 import eu.kanade.tachiyomi.data.download.requireDownloadRenamed
 import eu.kanade.tachiyomi.data.download.selectActiveDownloads
+import eu.kanade.tachiyomi.data.download.sessionFailureReason
 import eu.kanade.tachiyomi.data.library.anime.AnimeLibraryUpdateNotifier
 import eu.kanade.tachiyomi.data.notification.NotificationHandler
 import eu.kanade.tachiyomi.data.torrent.service.TorrentServerService
@@ -86,6 +89,7 @@ import tachiyomi.i18n.invalid_location
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import uy.kohesive.injekt.injectLazy
+import java.io.File
 import java.io.IOException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -157,6 +161,46 @@ class AnimeDownloader(
     private val networkService: NetworkHelper by injectLazy()
     private val client: OkHttpClient
         get() = networkService.client
+    // FOX <--
+
+    // FOX --> FFmpegKitNext uses OpenSSL, which finds no Android CA store; use the bundled CA bundle
+    private val caFile by lazy { prepareCaFile() }
+
+    // FFmpeg 9.1 HLS rejects segments whose content type does not match their extension
+    // (KickAssAnime serves MPEG-TS segments named .jpg)
+    private fun hlsInputOptions(url: String): List<String> {
+        if (!isHlsUrl(url)) return emptyList()
+        return listOf("-extension_picky", "0")
+    }
+
+    // ca_file is a TLS option; an http input (including the local HLS proxy) rejects it
+    private fun caOptionFor(caOption: String?, url: String): String? {
+        return caOption?.takeIf { url.startsWith("https", ignoreCase = true) }
+    }
+
+    private fun isHlsUrl(url: String): Boolean {
+        val path = url.substringBefore('?').lowercase()
+        return path.endsWith(".m3u8") || path.endsWith(".m3u")
+    }
+
+    private fun prepareCaFile(): String? {
+        val target = File(context.filesDir, "cacert.pem")
+        val path = if (target.length() > 0L) {
+            target.absolutePath
+        } else {
+            try {
+                val tempFile = File(context.filesDir, "cacert.pem.tmp")
+                context.assets.open("cacert.pem").use { input ->
+                    tempFile.outputStream().use { output -> input.copyTo(output) }
+                }
+                if (tempFile.renameTo(target)) target.absolutePath else tempFile.absolutePath
+            } catch (e: IOException) {
+                logcat(LogPriority.WARN, e) { "Could not prepare CA bundle for ffmpeg" }
+                return null
+            }
+        }
+        return path
+    }
     // FOX <--
 
     // FOX --> keep the restore job, so a restarted download job waits for the saved queue
@@ -478,8 +522,10 @@ class AnimeDownloader(
             // If the video threw, it will resume here
             logcat(LogPriority.ERROR, error)
             download.status = AnimeDownload.State.ERROR
+            val message = error.message?.takeIf { it.isNotBlank() }
+                ?: context.stringResource(MR.strings.download_notifier_unknown_error)
             notifier.onError(
-                error.message ?: context.stringResource(MR.strings.download_notifier_unknown_error),
+                message,
                 download.episode.name,
                 download.anime.title,
                 download.anime.id,
@@ -577,10 +623,12 @@ class AnimeDownloader(
             progressJob?.cancel()
         } catch (e: Exception) {
             httpServer?.stop()
+            progressJob?.cancel()
             if (e is CancellationException) throw e
             video.status = Video.State.ERROR
-            notifier.onError(e.message, download.episode.name, download.anime.title, download.anime.id)
-            progressJob?.cancel()
+            // FOX --> rethrow so the real cause reaches the log and the error notification
+            throw e
+            // FOX <--
         }
     }
 
@@ -681,12 +729,28 @@ class AnimeDownloader(
         }
 
         FFmpegKitConfig.setLogRedirectionStrategy(LogRedirectionStrategy.ALWAYS_PRINT_LOGS)
+        // FOX --> TLS inputs (HLS over https) need the CA bundle, or OpenSSL fails verification
+        val caOption = caFile?.let { "-ca_file \"$it\"" }
+        // FOX <--
+        // FOX --> FFmpeg 9.1 verifies TLS for HLS segments, but they do not get -ca_file.
+        // OkHttp trusts the Android CA store, so HLS inputs go through a local HTTP proxy.
+        val trackUrls = listOf(video.videoUrl) +
+            video.audioTracks.map { it.url } +
+            video.subtitleTracks.map { it.url }
+        val hlsProxy = if (trackUrls.any(::isHlsUrl)) LocalHlsProxy(client, headers) else null
+        val inputUrl = { url: String -> if (hlsProxy != null && isHlsUrl(url)) hlsProxy.localUrl(url) else url }
+        // FOX <--
         // FOX --> skip broken tracks
-        val ffmpegOptions = getFFmpegOptions(video, headers, headerOptions, ffmpegFilename())
+        val ffmpegOptions = getFFmpegOptions(video, headers, headerOptions, caOption, inputUrl, ffmpegFilename())
         // FOX <--
         val ffprobeCommand = { file: String, ffprobeHeaders: String? ->
+            val inputOptions = buildList {
+                caOptionFor(caOption, file)?.let { add(it) }
+                addAll(hlsInputOptions(file))
+                ffprobeHeaders?.let { add(it) }
+            }.joinToString(" ")
             FFmpegKitConfig.parseArguments(
-                "${ffprobeHeaders?.plus(" ") ?: ""}-v quiet -show_entries " +
+                "${inputOptions.plus(" ")}-v error -show_entries " +
                     "format=duration -of default=noprint_wrappers=1:nokey=1 \"$file\"",
             )
         }
@@ -709,30 +773,41 @@ class AnimeDownloader(
             }
         }
 
-        duration = getDuration(ffprobeCommand(video.videoUrl, headerOptions))?.toLong() ?: 0L
+        try {
+            duration = getDuration(ffprobeCommand(inputUrl(video.videoUrl), headerOptions), video.videoUrl)?.toLong() ?: 0L
 
-        suspendCancellableCoroutine { continuation ->
-            val session = FFmpegKit.executeWithArgumentsAsync(
-                ffmpegOptions,
-                {
-                    // FOX --> FFmpegKitNext Kotlin API: use getReturnCode() and isValueSuccess()
-                    if (it.getReturnCode()?.isValueSuccess() == true) {
-                        val tmpFile = tmpDir.findFile("$filename.tmp")
-                        if (tmpFile != null && tmpFile.renameTo("$filename.mkv")) {
-                            continuation.resume(it)
+            suspendCancellableCoroutine { continuation ->
+                val session = FFmpegKit.executeWithArgumentsAsync(
+                    ffmpegOptions,
+                    {
+                        // FOX --> FFmpegKitNext Kotlin API: use getReturnCode() and isValueSuccess()
+                        if (it.getReturnCode()?.isValueSuccess() == true) {
+                            val tmpFile = tmpDir.findFile("$filename.tmp")
+                            if (tmpFile != null && tmpFile.renameTo("$filename.mkv")) {
+                                continuation.resume(it)
+                            } else {
+                                continuation.resumeWithException(Exception("Failed to finalize ffmpeg output"))
+                            }
                         } else {
-                            continuation.resumeWithException(Exception("Failed to finalize ffmpeg output"))
+                            // FOX --> include the real ffmpeg cause in the log and the notification
+                            val reason = sessionFailureReason(
+                                it.getReturnCode()?.value,
+                                it.getOutput(),
+                                it.getFailStackTrace(),
+                            )
+                            continuation.resumeWithException(Exception("Error in ffmpeg: $reason"))
+                            // FOX <--
                         }
-                    } else {
-                        continuation.resumeWithException(Exception("Error in ffmpeg!"))
-                    }
-                },
-                logCallback,
-                statCallback,
-            )
-            continuation.invokeOnCancellation {
-                session.cancel()
+                    },
+                    logCallback,
+                    statCallback,
+                )
+                continuation.invokeOnCancellation {
+                    session.cancel()
+                }
             }
+        } finally {
+            hlsProxy?.close()
         }
     }
 
@@ -741,16 +816,21 @@ class AnimeDownloader(
         video: Video,
         headers: Headers,
         headerOptions: String,
+        caOption: String?,
+        inputUrl: (String) -> String,
         ffmpegFilename: String,
     ): Array<String> {
         // FOX <--
         fun formatInputs(tracks: List<Track>) = tracks.joinToString(" ", postfix = " ") {
+            val url = inputUrl(it.url)
             buildList {
-                if (it.url.startsWith("http")) {
+                if (url.startsWith("http")) {
+                    caOptionFor(caOption, url)?.let { add(it) }
+                    addAll(hlsInputOptions(url))
                     add(headerOptions)
                 }
                 add("-i")
-                add("\"${it.url}\"")
+                add("\"$url\"")
             }.joinToString(" ")
         }
 
@@ -783,13 +863,16 @@ class AnimeDownloader(
             "-$key \"$value\""
         }
 
+        val videoUrl = inputUrl(video.videoUrl)
         val videoInput = buildList {
-            if (video.videoUrl.startsWith("http")) {
+            if (videoUrl.startsWith("http")) {
+                caOptionFor(caOption, videoUrl)?.let { add(it) }
+                addAll(hlsInputOptions(videoUrl))
                 add(headerOptions)
             }
             add(sourceStreamOptions)
             add("-i")
-            add("\"${video.videoUrl}\"")
+            add("\"$videoUrl\"")
         }.joinToString(" ")
 
         val command = listOf(
@@ -830,19 +913,36 @@ class AnimeDownloader(
     }
     // FOX <--
 
-    private suspend fun getDuration(ffprobeCommand: Array<String>): Float? {
-        return suspendCancellableCoroutine { continuation ->
-            val session = FFprobeKit.executeWithArgumentsAsync(ffprobeCommand) {
-                // FOX --> FFmpegKitNext Kotlin API: use getReturnCode() and isValueSuccess()
-                if (it.getReturnCode()?.isValueSuccess() == true) {
+    // FOX --> probing is optional: on failure log the real reason and continue without a duration
+    private suspend fun getDuration(ffprobeCommand: Array<String>, videoUrl: String): Float? {
+        val session = try {
+            suspendCancellableCoroutine<FFprobeSession> { continuation ->
+                val session = FFprobeKit.executeWithArgumentsAsync(ffprobeCommand) {
                     continuation.resume(it)
-                } else {
-                    continuation.resumeWithException(Exception(it.getOutput()))
                 }
+                continuation.invokeOnCancellation { session.cancel() }
             }
-            continuation.invokeOnCancellation { session.cancel() }
-        }.getOutput().toFloatOrNull()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val message = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
+            logcat(LogPriority.WARN) { "Duration probe failed for $videoUrl: $message" }
+            return null
+        }
+
+        val output = session.getOutput()
+        val duration = parseProbeDuration(output)
+        if (duration == null) {
+            val reason = sessionFailureReason(
+                session.getReturnCode()?.value,
+                output,
+                session.getFailStackTrace(),
+            )
+            logcat(LogPriority.WARN) { "Duration probe failed for $videoUrl: $reason" }
+        }
+        return duration
     }
+    // FOX <--
 
     /**
      * Returns the observable which downloads the video with an external downloader.
