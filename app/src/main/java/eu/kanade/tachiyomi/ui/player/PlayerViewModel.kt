@@ -200,6 +200,11 @@ class PlayerViewModel @JvmOverloads constructor(
 ) : ViewModel() {
 
     val cachePath: String = activity.cacheDir.path
+
+    // FOX --> Chromecast: while a cast session is connected, the player controls drive the TV
+    val castRouter = CastPlaybackRouter()
+    // FOX <--
+
     val mpv = MPV(activity.applicationContext) {
         it.setOptionString("config", "yes")
         it.setOptionString("config-dir", activity.filesDir.resolve(PlayerActivity.MPV_DIR).toString())
@@ -782,6 +787,27 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     fun pause() {
+        // FOX --> Chromecast: pause the TV while a cast session is active
+        if (castRouter.pause()) {
+            _paused.update { true }
+            return
+        }
+        // FOX <--
+        pauseLocal()
+    }
+
+    fun unpause() {
+        // FOX --> Chromecast: play on the TV while a cast session is active
+        if (castRouter.play()) {
+            _paused.update { false }
+            return
+        }
+        // FOX <--
+        unpauseLocal()
+    }
+
+    /** Pauses the phone player only, also while a cast session is active. */
+    fun pauseLocal() {
         activity.player.paused = true
         _paused.update { true }
         runCatching {
@@ -789,7 +815,8 @@ class PlayerViewModel @JvmOverloads constructor(
         }
     }
 
-    fun unpause() {
+    /** Plays the phone player only, also while a cast session is active. */
+    fun unpauseLocal() {
         activity.player.paused = false
         _paused.update { false }
     }
@@ -875,12 +902,19 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     fun seekBy(offset: Int, precise: Boolean = false) {
+        // FOX --> Chromecast: seek the TV while a cast session is active
+        if (castRouter.seekBy(offset)) return
+        // FOX <--
         mpv.whenInitialized {
             command(arrayOf("seek", offset.toString(), if (precise) "relative+exact" else "relative"))
         }
     }
 
     fun seekTo(position: Int, precise: Boolean = true) {
+        // FOX --> Chromecast: seek the TV while a cast session is active (the phone player's
+        // duration is not used, the TV seeks in its own stream)
+        if (castRouter.seekTo(position)) return
+        // FOX <--
         if (position !in 0..(activity.player.duration ?: 0)) return
         mpv.whenInitialized {
             command(arrayOf("seek", position.toString(), if (precise) "absolute" else "absolute+keyframes"))
@@ -1663,7 +1697,7 @@ class PlayerViewModel @JvmOverloads constructor(
 
         // Pause until everything has loaded
         updatePausedState()
-        pause()
+        pauseLocal()
 
         val resolvedVideo = if (selectedHosterState.videoState[videoIndex] != Video.State.READY) {
             HosterLoader.getResolvedVideo(source, video)
@@ -1832,18 +1866,25 @@ class PlayerViewModel @JvmOverloads constructor(
         val source: AnimeSource,
     )
 
-    suspend fun loadEpisode(episodeId: Long?): EpisodeLoadResult? {
+    /** Outcome of an episode switch: loaded, no such episode in the playlist, or the real error. */
+    sealed interface EpisodeLoadOutcome {
+        data class Loaded(val result: EpisodeLoadResult) : EpisodeLoadOutcome
+        data object NotFound : EpisodeLoadOutcome
+        data class Failed(val error: Throwable) : EpisodeLoadOutcome
+    }
+
+    suspend fun loadEpisode(episodeId: Long?): EpisodeLoadOutcome {
         val anime = currentAnime.value
         if (anime == null) {
             updateIsLoadingEpisode(false)
-            return null
+            return EpisodeLoadOutcome.NotFound
         }
         val source = sourceManager.getOrStub(anime.source)
 
         val chosenEpisode = currentPlaylist.value.firstOrNull { ep -> ep.id == episodeId }
         if (chosenEpisode == null) {
             updateIsLoadingEpisode(false)
-            return null
+            return EpisodeLoadOutcome.NotFound
         }
 
         // FOX --> keep the old episode so a failed switch can go back to it
@@ -1865,14 +1906,16 @@ class PlayerViewModel @JvmOverloads constructor(
 
                 this@PlayerViewModel.episodeId = currentEpisode.id!!
 
-                EpisodeLoadResult(
-                    hosterList = currentHosterList,
-                    episodeTitle = anime.title + " - " + chosenEpisode.name,
-                    source = source,
+                EpisodeLoadOutcome.Loaded(
+                    EpisodeLoadResult(
+                        hosterList = currentHosterList,
+                        episodeTitle = anime.title + " - " + chosenEpisode.name,
+                        source = source,
+                    ),
                 )
             } catch (e: Exception) {
-                // FOX --> fail the switch: keep the old episode and its hoster list, and clear the
-                // loading flag so playback does not stay stuck in the loading state
+                // FOX --> fail the switch: keep the old episode and its hoster list, clear the
+                // loading flag, and give the real error back so the player shows it
                 if (e is CancellationException) {
                     updateIsLoadingEpisode(false)
                     throw e
@@ -1883,7 +1926,7 @@ class PlayerViewModel @JvmOverloads constructor(
                     updateEpisode(episode)
                 }
                 updateIsLoadingEpisode(false)
-                null
+                EpisodeLoadOutcome.Failed(e)
                 // FOX <--
             }
         }

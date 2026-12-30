@@ -10,8 +10,11 @@ import com.google.android.gms.cast.framework.media.RemoteMediaClient
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import eu.kanade.tachiyomi.animesource.model.Video
+import eu.kanade.tachiyomi.ui.player.cast.CastLocalServer
 import eu.kanade.tachiyomi.ui.player.cast.CastMediaBuilder
+import eu.kanade.tachiyomi.ui.player.cast.CastNetwork
 import eu.kanade.tachiyomi.ui.player.cast.CastSessionListener
+import eu.kanade.tachiyomi.ui.player.cast.CastUrlResolver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -22,20 +25,31 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import logcat.LogPriority
 import logcat.logcat
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * Chromecast support for the player, ported from Anikku and reduced to one stream:
  * pick a device, send the episode, play and pause it, seek, and stop.
  *
+ * Local files and phone links (the torrent server on 127.0.0.1) are served by a small HTTP server
+ * on the phone while a session is connected, so the TV can load them over the local network.
+ *
  * A queue, subtitle settings, a volume panel and the in-app device sheet are not ported yet.
  */
-class CastManager(private val context: Context) {
+class CastManager(context: Context) {
 
     enum class CastState {
         DISCONNECTED,
         CONNECTING,
         CONNECTED,
+    }
+
+    /** How a cast load ended, so the player can show a clear message when it did not start. */
+    enum class LoadResult {
+        LOADED,
+        NO_SESSION,
+        NOTHING_TO_CAST,
+        NOT_SUPPORTED,
+        NO_LOCAL_NETWORK,
     }
 
     data class CastRequest(
@@ -50,6 +64,8 @@ class CastManager(private val context: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val mediaBuilder = CastMediaBuilder()
     private val listener = CastSessionListener(this)
+    private val localServer = CastLocalServer.forContext(context.applicationContext)
+    private val urlResolver = CastUrlResolver(localServer) { CastNetwork.localIpv4() }
 
     private val _castState = MutableStateFlow(CastState.DISCONNECTED)
     val castState: StateFlow<CastState> = _castState.asStateFlow()
@@ -58,6 +74,9 @@ class CastManager(private val context: Context) {
 
     /** Builds what to send to the device. The player sets it. */
     var mediaProvider: (suspend () -> CastRequest?)? = null
+
+    /** Called on the main thread when a cast load did not start, with the reason. */
+    var onLoadFailed: ((LoadResult) -> Unit)? = null
 
     val isAvailable: Boolean
         get() = castContext != null
@@ -87,6 +106,7 @@ class CastManager(private val context: Context) {
 
     fun release() {
         castContext?.sessionManager?.removeSessionManagerListener(listener, CastSession::class.java)
+        localServer.stop()
         scope.cancel()
     }
 
@@ -97,24 +117,37 @@ class CastManager(private val context: Context) {
         if (client.mediaStatus?.playerState == MediaStatus.PLAYER_STATE_PLAYING) return
 
         scope.launch {
-            val request = mediaProvider?.invoke() ?: return@launch
-            load(request)
+            val request = mediaProvider?.invoke()
+            if (request == null) {
+                onLoadFailed?.invoke(LoadResult.NOTHING_TO_CAST)
+                return@launch
+            }
+            val result = load(request)
+            if (result != LoadResult.LOADED) {
+                onLoadFailed?.invoke(result)
+            }
         }
     }
 
     fun onSessionEnded() {
         _castState.value = CastState.DISCONNECTED
+        localServer.stop()
     }
 
-    suspend fun load(request: CastRequest) {
-        val client = currentSession?.remoteMediaClient ?: return
+    suspend fun load(request: CastRequest): LoadResult {
+        val client = currentSession?.remoteMediaClient ?: return LoadResult.NO_SESSION
+        val video = when (val prepared = urlResolver.prepare(request.video)) {
+            is CastUrlResolver.Result.Ready -> prepared.video
+            CastUrlResolver.Result.NotSupported -> return LoadResult.NOT_SUPPORTED
+            CastUrlResolver.Result.NoLocalNetwork -> return LoadResult.NO_LOCAL_NETWORK
+        }
         val mediaInfo = mediaBuilder.buildMediaInfo(
-            video = request.video,
+            video = video,
             title = request.title,
             subtitle = request.subtitle,
             thumbnailUrl = request.thumbnailUrl,
             durationMs = request.durationMs,
-        ) ?: return
+        ) ?: return LoadResult.NOT_SUPPORTED
 
         client.load(
             mediaInfo,
@@ -123,6 +156,7 @@ class CastManager(private val context: Context) {
                 .setPlayPosition(request.positionMs)
                 .build(),
         )
+        return LoadResult.LOADED
     }
 
     fun pause() {
@@ -146,13 +180,13 @@ class CastManager(private val context: Context) {
         client.seek((client.approximateStreamPosition + positionMs).coerceAtLeast(0))
     }
 
+    fun seekTo(positionMs: Long) {
+        val client = currentSession?.remoteMediaClient ?: return
+        client.seek(positionMs.coerceAtLeast(0))
+    }
+
     fun stopCasting() {
         castContext?.sessionManager?.endCurrentSession(true)
     }
-
-    private fun RemoteMediaClient.isBusy(): Boolean = mediaStatus?.playerState == MediaStatus.PLAYER_STATE_BUFFERING
-
-    @Suppress("unused")
-    private val seekStep = 30.seconds
 }
 // FOX <--

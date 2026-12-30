@@ -75,6 +75,7 @@ import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.data.connections.discord.DiscordRPCService
 import eu.kanade.tachiyomi.data.connections.discord.PlayerData
+import eu.kanade.tachiyomi.data.connections.discord.PlayerPresence
 import eu.kanade.tachiyomi.data.notification.NotificationReceiver
 import eu.kanade.tachiyomi.data.notification.Notifications
 import eu.kanade.tachiyomi.data.torrent.service.TorrentServerService
@@ -124,6 +125,8 @@ import tachiyomi.i18n.aniyomi.share_screenshot_info
 import tachiyomi.i18n.aniyomi.thumbnail_updated
 import tachiyomi.i18n.cover_updated
 import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.cast_no_local_network
+import tachiyomi.i18n.fox.cast_not_supported
 import tachiyomi.i18n.fox.player_audio_open_failed
 import tachiyomi.i18n.fox.player_subtitle_open_failed
 import tachiyomi.i18n.notification_cover_update_failed
@@ -188,6 +191,25 @@ class PlayerActivity : BaseActivity() {
     // FOX --> Chromecast
     private val castManager by lazy { CastManager(this) }
     private var castRouteButton: MediaRouteButton? = null
+    private var resumeLocalAfterCast = false
+
+    // Play, pause, seek and stop of the phone controls go to the TV while this is set
+    private val castControl = object : CastSessionControl {
+        override fun play() = castManager.resume()
+
+        override fun pause() = castManager.pause()
+
+        override fun seekBy(positionMs: Long) = castManager.seekBy(positionMs)
+
+        override fun seekTo(positionMs: Long) = castManager.seekTo(positionMs)
+
+        override fun stop() = castManager.stopCasting()
+    }
+    // FOX <--
+
+    // FOX --> keep the app's uncaught exception handler (crash screen and crash file) for the player's
+    // lifetime and give it back when the player closes
+    private val crashHandlerGuard = DefaultExceptionHandlerGuard()
     // FOX <--
 
     private val noisyReceiver = object : BroadcastReceiver() {
@@ -300,13 +322,19 @@ class PlayerActivity : BaseActivity() {
         setupMediaSession()
         setupPlayerOrientation()
 
-        Thread.setDefaultUncaughtExceptionHandler { _, throwable ->
-            runOnUiThread {
-                toast(throwable.message)
-            }
+        // FOX --> add a player message on top of the app's crash handler, then chain to it so the
+        // crash screen and crash file still work while the player is open (the handler is restored
+        // in onDestroy)
+        crashHandlerGuard.install { _, throwable ->
             logcat(LogPriority.ERROR, throwable)
-            finish()
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) {
+                    val text = throwable.message
+                    if (text != null) toast(text) else toast(MR.strings.unknown_error)
+                }
+            }
         }
+        // FOX <--
 
         viewModel.eventFlow
             .onEach { event ->
@@ -371,20 +399,21 @@ class PlayerActivity : BaseActivity() {
                     return@collect
                 }
                 val anime = viewModel.currentAnime.value
-                val position = viewModel.pos.value.toLong()
-                val durationMs = (viewModel.duration.value * 1000).toLong()
+                // FOX --> the player position is in seconds, Discord timestamps are in milliseconds
+                val (startTimestamp, endTimestamp) = PlayerPresence.timestamps(
+                    positionSeconds = viewModel.pos.value,
+                    durationSeconds = viewModel.duration.value,
+                    nowMs = System.currentTimeMillis(),
+                )
+                // FOX <--
                 val playerData = PlayerData(
                     incognitoMode = viewModel.isNsfwForDiscord(anime?.id ?: -1L) || viewModel.incognitoMode,
                     animeId = anime?.id,
                     animeTitle = anime?.title,
                     episodeNumber = episode.name,
                     thumbnailUrl = anime?.thumbnailUrl,
-                    startTimestamp = System.currentTimeMillis() - position,
-                    endTimestamp = if (durationMs > 0) {
-                        System.currentTimeMillis() - position + durationMs
-                    } else {
-                        null
-                    },
+                    startTimestamp = startTimestamp,
+                    endTimestamp = endTimestamp,
                 )
                 DiscordRPCService.setPlayerActivity(
                     applicationContext,
@@ -421,11 +450,42 @@ class PlayerActivity : BaseActivity() {
                     subtitle = viewModel.currentEpisode.value?.name.orEmpty(),
                     thumbnailUrl = viewModel.currentAnime.value?.thumbnailUrl,
                     durationMs = (viewModel.duration.value * 1000).toLong(),
-                    positionMs = viewModel.pos.value.toLong(),
+                    // FOX --> the player position is in seconds, the cast API wants milliseconds
+                    positionMs = (viewModel.pos.value * 1000).toLong(),
+                    // FOX <--
                 )
             }
         }
+        castManager.onLoadFailed = { result ->
+            val message = if (result == CastManager.LoadResult.NO_LOCAL_NETWORK) {
+                FXMR.strings.cast_no_local_network
+            } else {
+                FXMR.strings.cast_not_supported
+            }
+            toast(message)
+        }
         castManager.registerListener()
+
+        // FOX --> while a cast session is active the phone pauses and its controls drive the TV;
+        // when the session ends the phone plays again if it was playing before
+        lifecycleScope.launch {
+            castManager.castState.collect { state ->
+                if (state == CastManager.CastState.CONNECTED) {
+                    if (!viewModel.castRouter.isCasting) {
+                        resumeLocalAfterCast = !viewModel.paused.value
+                        viewModel.castRouter.cast = castControl
+                        viewModel.pauseLocal()
+                    }
+                } else if (viewModel.castRouter.isCasting) {
+                    viewModel.castRouter.cast = null
+                    if (resumeLocalAfterCast && !player.isExiting) {
+                        viewModel.unpauseLocal()
+                    }
+                    resumeLocalAfterCast = false
+                }
+            }
+        }
+        // FOX <--
     }
     // FOX <--
 
@@ -440,8 +500,20 @@ class PlayerActivity : BaseActivity() {
         subtitleRestoreState.cancel()
         // FOX <--
 
-        // FOX --> Chromecast
+        // FOX --> Chromecast: leaving the player stops the TV session and gives the phone back its
+        // controls; the app's crash handler comes back too
+        viewModel.castRouter.cast = null
+        if (castManager.castState.value == CastManager.CastState.CONNECTED) {
+            castManager.stopCasting()
+        }
         castManager.release()
+        crashHandlerGuard.restore()
+        // FOX <--
+
+        // FOX --> Discord Rich Presence: clear the episode so Discord does not stay on it
+        DiscordRPCService.playerInPip = false
+        DiscordRPCService.newPlayerUpdate(null)
+        DiscordRPCService.requestScreen(applicationContext)
         // FOX <--
 
         httpServer?.stop()
@@ -488,7 +560,9 @@ class PlayerActivity : BaseActivity() {
             viewModel.deletePendingEpisodes()
             mpv.whenInitialized { command(arrayOf("stop")) }
         } else {
-            viewModel.pause()
+            // FOX --> pause the phone player only, a cast session keeps playing on the TV
+            viewModel.pauseLocal()
+            // FOX <--
         }
 
         super.onPause()
@@ -779,13 +853,15 @@ class PlayerActivity : BaseActivity() {
         if (player.isExiting) return
         when (property) {
             "pause" -> {
+                // FOX --> mpv reports the phone player state; never send it on to a cast session
                 if (value && player.paused == true) {
-                    viewModel.pause()
+                    viewModel.pauseLocal()
                     window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 } else if (!value && player.paused == false) {
-                    viewModel.unpause()
+                    viewModel.unpauseLocal()
                     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 }
+                // FOX <--
 
                 runCatching {
                     setPictureInPictureParams(createPipParams())
@@ -1043,6 +1119,9 @@ class PlayerActivity : BaseActivity() {
 
     @SuppressLint("UnspecifiedRegisterReceiverFlag")
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        // FOX --> Discord Rich Presence: keep the episode while the picture-in-picture window plays
+        DiscordRPCService.playerInPip = isInPictureInPictureMode
+        // FOX <--
         if (!isInPictureInPictureMode) {
             pipReceiver?.let {
                 unregisterReceiver(pipReceiver)
@@ -1263,9 +1342,11 @@ class PlayerActivity : BaseActivity() {
     internal fun changeEpisode(episodeId: Long?, autoPlay: Boolean = false) {
         viewModel.sheetShown.update { _ -> Sheets.None }
         viewModel.panelShown.update { _ -> Panels.None }
-        viewModel.pause()
+        // FOX --> pause the phone player only; the hoster and quality lists stay until the new
+        // episode loaded, so a failed switch keeps the old episode's servers and qualities
+        viewModel.pauseLocal()
+        // FOX <--
         viewModel.isLoading.update { _ -> true }
-        viewModel.resetState()
 
         lifecycleScope.launch {
             viewModel.updateIsLoadingEpisode(true)
@@ -1273,19 +1354,40 @@ class PlayerActivity : BaseActivity() {
             viewModel.cancelHosterVideoLinksJob()
 
             val pipEpisodeToasts = playerPreferences.pipEpisodeToasts().get()
-            val switchMethod = viewModel.loadEpisode(episodeId)
+            val outcome = viewModel.loadEpisode(episodeId)
 
             viewModel.updateIsLoadingHosters(false)
 
-            when (switchMethod) {
-                null -> {
+            when (outcome) {
+                is PlayerViewModel.EpisodeLoadOutcome.NotFound -> {
                     if (viewModel.currentAnime.value != null && !autoPlay) {
                         launchUI { toast(AYMR.strings.no_next_episode) }
                     }
                     viewModel.isLoading.update { _ -> false }
                 }
 
-                else -> {
+                is PlayerViewModel.EpisodeLoadOutcome.Failed -> {
+                    // FOX --> a failed switch keeps the old episode, its hoster list and its quality
+                    // list, and shows the real error (also with auto play)
+                    val error = outcome.error
+                    logcat(LogPriority.ERROR, error) { "Episode switch failed" }
+                    viewModel.isLoading.update { _ -> false }
+                    if (error is PlayerViewModel.ExceptionWithStringResource) {
+                        launchUI { toast(error.stringResource) }
+                    } else {
+                        val text = error.message
+                        launchUI {
+                            if (text != null) toast(text) else toast(MR.strings.unknown_error)
+                        }
+                    }
+                    // FOX <--
+                }
+
+                is PlayerViewModel.EpisodeLoadOutcome.Loaded -> {
+                    val switchMethod = outcome.result
+                    // FOX --> clear the old lists only now, after the new episode loaded
+                    viewModel.resetState()
+                    // FOX <--
                     if (switchMethod.hosterList != null) {
                         when {
                             switchMethod.hosterList.isEmpty() -> setInitialEpisodeError(

@@ -225,6 +225,9 @@
     <string name="player_subtitle_open_failed">Could not open the subtitle file</string>
     <string name="player_audio_open_failed">Could not open the audio file</string>
     <string name="cannot_open_episode">Cannot open the episode in the external player</string>
+    <!-- Chromecast messages. -->
+    <string name="cast_not_supported">This video cannot be cast to a TV</string>
+    <string name="cast_no_local_network">Connect to Wi-Fi to cast this video</string>
     <!-- Extension install and update failure messages (from Fixer, private extension installer). -->
     <string name="extension_install_failed">Could not install the extension</string>
     <string name="extension_update_downgrade">Update rejected: the new version is older than the installed version</string>
