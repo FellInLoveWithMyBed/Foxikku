@@ -349,7 +349,9 @@ class AniyomiMPVView(context: Context, attributes: AttributeSet?) : BaseMPVView(
         mpv?.setOptionString("sub-border-size", subtitlePreferences.subtitleBorderSize().get().toString())
         mpv?.setOptionString("sub-border-style", subtitlePreferences.borderStyleSubtitles().get().value)
         mpv?.setOptionString("sub-shadow-offset", subtitlePreferences.shadowOffsetSubtitles().get().toString())
-        mpv?.setOptionString("sub-pos", subtitlePreferences.subtitlePos().get().toString())
+        // FOX --> mpv/libass cuts plain text off below 100 (in % of screen height); clamp old saved values
+        mpv?.setOptionString("sub-pos", subtitlePreferences.subtitlePos().get().coerceIn(0, 100).toString())
+        // FOX <--
         mpv?.setOptionString("sub-scale", subtitlePreferences.subtitleFontScale().get().toString())
     }
 }

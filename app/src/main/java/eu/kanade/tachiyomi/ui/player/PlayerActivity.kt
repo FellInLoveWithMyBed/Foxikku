@@ -707,8 +707,14 @@ class PlayerActivity : BaseActivity() {
         val fontsDirectory = mpvDir.createDirectory(MPV_FONTS_DIR)!!
         mpv.setPropertyString("sub-fonts-dir", fontsDirectory.filePath!!)
         mpv.setPropertyString("osd-fonts-dir", fontsDirectory.filePath!!)
-        mpv.setOptionString("sub-ass-force-margins", "yes")
-        mpv.setOptionString("sub-use-margins", "yes")
+        // FOX --> keep subtitles inside the video picture: "yes" put them in the black bar at the
+        // bottom/top of the screen (under the controls, or cut off) when the video is letterboxed
+        mpv.setOptionString("sub-ass-force-margins", "no")
+        mpv.setOptionString("sub-use-margins", "no")
+        // plain text size follows the video height, not the window height: in portrait the
+        // letterboxed video is much shorter than the window, so the default size 55 was ~4x too big
+        mpv.setOptionString("sub-scale-with-window", "no")
+        // FOX <--
         // FOX --> no readable font file at all: drop ASS styling so plain text has the best chance
         if (fontSetup.fontCount == 0 && !subtitlePreferences.overrideSubsASS().get()) {
             fontFallbackApplied = true

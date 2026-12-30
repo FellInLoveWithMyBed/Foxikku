@@ -93,8 +93,9 @@ fun SubtitlesMiscellaneousCard(mpv: MPV, modifier: Modifier = Modifier) {
             var subScale by remember {
                 mutableStateOf((mpv.getPropertyDouble("sub-scale") ?: 1.0).toFloat())
             }
+            // FOX --> mpv/libass cuts the text off above 100, so the slider stops at 100
             var subPos by remember {
-                mutableStateOf((mpv.getPropertyInt("sub-pos") ?: 100))
+                mutableStateOf((mpv.getPropertyInt("sub-pos") ?: 100).coerceIn(0, 100))
             }
             SliderItem(
                 label = stringResource(AYMR.strings.player_sheets_sub_scale),
@@ -118,11 +119,14 @@ fun SubtitlesMiscellaneousCard(mpv: MPV, modifier: Modifier = Modifier) {
                 value = subPos,
                 valueText = subPos.toString(),
                 onChange = {
-                    subPos = it
-                    preferences.subtitlePos().set(it)
-                    mpv.setPropertyInt("sub-pos", it)
+                    // FOX --> keep the saved position inside the 0..100 range
+                    val pos = it.coerceIn(0, 100)
+                    subPos = pos
+                    preferences.subtitlePos().set(pos)
+                    mpv.setPropertyInt("sub-pos", pos)
                 },
-                max = 150,
+                max = 100,
+                // FOX <--
                 icon = {
                     Icon(
                         Icons.Default.AlignVerticalCenter,
@@ -139,8 +143,11 @@ fun SubtitlesMiscellaneousCard(mpv: MPV, modifier: Modifier = Modifier) {
                 TextButton(
                     onClick = {
                         preferences.subtitlePos().deleteAndGet().let {
-                            subPos = it
-                            mpv.setPropertyInt("sub-pos", it)
+                            // FOX --> default 100, clamped like the slider
+                            val pos = it.coerceIn(0, 100)
+                            subPos = pos
+                            mpv.setPropertyInt("sub-pos", pos)
+                            // FOX <--
                         }
                         preferences.subtitleFontScale().deleteAndGet().let {
                             subScale = it
