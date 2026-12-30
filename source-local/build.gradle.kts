@@ -33,8 +33,9 @@ kotlin {
 
                 implementation(kotlinx.bundles.serialization)
 
-                // FFmpeg-kit
-                implementation(aniyomilibs.ffmpeg.kit)
+                // FOX --> FFmpeg-kitNext 9.1.0 built locally against FFmpeg n9.1
+                implementation(files(rootProject.file("app/libs/ffmpeg-kit-next-9.1.0.aar")))
+                // FOX <--
             }
         }
     }

@@ -12,7 +12,7 @@ case "$abi" in
 	*) fast=0 ;;
 esac
 printf '#define AV_HAVE_BIGENDIAN 0\n#define AV_HAVE_FAST_UNALIGNED %s\n' "$fast" > "$prefix_dir/include/libavutil/avconfig.h"
-printf '#define FFMPEG_VERSION "n7.1"\n' > "$prefix_dir/include/libavutil/ffversion.h"
+printf '#define FFMPEG_VERSION "n9.1"\n' > "$prefix_dir/include/libavutil/ffversion.h"
 for l in avcodec avdevice avfilter avformat avutil swresample swscale; do
 	cp -f "$fk/lib$l.so" "$prefix_dir/lib/lib$l.so"
 done
@@ -25,17 +25,17 @@ libdir=\${prefix}/lib
 includedir=\${prefix}/include
 
 Name: $name
-Description: FFmpeg $name from ffmpeg-kit 1.18
+Description: FFmpeg $name from ffmpeg-kit-next 9.1.0 (FFmpeg n9.1)
 Version: $ver
 Libs: -L\${libdir} -l$name
 Libs.private: -lm -lz
 Cflags: -I\${includedir}
 PC
 }
-write_pc libavcodec 61.19.100
-write_pc libavdevice 61.3.100
-write_pc libavfilter 10.4.100
-write_pc libavformat 61.7.100
-write_pc libavutil 59.39.100
-write_pc libswresample 5.3.100
-write_pc libswscale 8.3.100
+write_pc libavcodec 63.24.100
+write_pc libavdevice 63.5.100
+write_pc libavfilter 12.8.100
+write_pc libavformat 63.16.100
+write_pc libavutil 61.19.100
+write_pc libswresample 7.6.100
+write_pc libswscale 10.5.100

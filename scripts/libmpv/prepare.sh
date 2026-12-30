@@ -12,7 +12,7 @@ fi
 if [ ! -d /work/ffmpeg-src/libavcodec ]; then
   echo "downloading ffmpeg headers..."
   mkdir -p /work/ffmpeg-src
-  wget -q https://github.com/FFmpeg/FFmpeg/archive/refs/tags/n7.1.tar.gz -O - | tar -xz -C /work/ffmpeg-src --strip-components=1
+  wget -q https://github.com/FFmpeg/FFmpeg/archive/refs/tags/n9.1.tar.gz -O - | tar -xz -C /work/ffmpeg-src --strip-components=1
   echo "ffmpeg src ready"
 fi
 echo "downloading deps..."

@@ -715,7 +715,8 @@ class AnimeDownloader(
             val session = FFmpegKit.executeWithArgumentsAsync(
                 ffmpegOptions,
                 {
-                    if (it.returnCode.isValueSuccess) {
+                    // FOX --> FFmpegKitNext Kotlin API: use getReturnCode() and isValueSuccess()
+                    if (it.getReturnCode()?.isValueSuccess() == true) {
                         val tmpFile = tmpDir.findFile("$filename.tmp")
                         if (tmpFile != null && tmpFile.renameTo("$filename.mkv")) {
                             continuation.resume(it)
@@ -832,14 +833,15 @@ class AnimeDownloader(
     private suspend fun getDuration(ffprobeCommand: Array<String>): Float? {
         return suspendCancellableCoroutine { continuation ->
             val session = FFprobeKit.executeWithArgumentsAsync(ffprobeCommand) {
-                if (it.returnCode.isValueSuccess) {
+                // FOX --> FFmpegKitNext Kotlin API: use getReturnCode() and isValueSuccess()
+                if (it.getReturnCode()?.isValueSuccess() == true) {
                     continuation.resume(it)
                 } else {
-                    continuation.resumeWithException(Exception(it.output))
+                    continuation.resumeWithException(Exception(it.getOutput()))
                 }
             }
             continuation.invokeOnCancellation { session.cancel() }
-        }.output.toFloatOrNull()
+        }.getOutput().toFloatOrNull()
     }
 
     /**

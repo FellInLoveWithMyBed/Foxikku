@@ -831,3 +831,37 @@ Hardware decode note: courier saw `hwdec-current=mediacodec-copy` on the AVD. If
 Checks with build lock (log `Quill Home/build-check80.log`): `./gradlew :app:compileDebugKotlin :app:testDebugUnitTest :app:spotlessCheck` GREEN (BUILD SUCCESSFUL in 1m 13s, GRADLE_EXIT=0), 282 tests (3 new in `TrackSelectTest`: code in title with empty tag, `de` vs `ger`, fallback skips forced/blacklisted), 0 failed, spotless green. Lock removed. No APK, no push, no release.
 
 For Courier: see `.agents/courier.md`. Test on emulator and phone: set Preferred languages to `it`, play an episode with English and Italian subtitles; check the Italian track is chosen and the log has `Subtitle state: chosen sid=.. lang=.. title=.. by=preferred` and `current-tracks/sub/lang` not empty; play an episode with only another language and check the fallback skips Signs/Forced tracks and logs `by=fallback`; in More, select Auto and check Auto stays selected while the line under it shows the real decoder (`mediacodec-copy`, `no`, ...); logcat `Subtitle state` now has `hwdec=auto hwdec-current=...`; tapping Off still turns subtitles off.
+
+## 48. FFmpeg 9.1 (FFmpegKitNext 9.1.0) and mpv 0.42.0 rebuilt against it (Buffy, 30 Dec 2026)
+
+Andrea asked to move Foxikku from FFmpeg 7.1 to FFmpeg 9.1 with our own build, keep libmpv 0.42.0 on the same FFmpeg, and keep the app stack working. Not tested on a device in this step.
+
+### 1. Fork check (no maintained fork builds FFmpeg 9.1)
+
+- `jmir1/ffmpeg-kit` (source of `com.github.jmir1:ffmpeg-kit:1.18`): FFmpeg n7.1, release 1.18 (2 Oct 2025), last push 2 Oct 2025. Built from `aniyomi-mpv-lib` v1.18.n `buildscripts` (FFmpeg n7.1, mbedtls, dav1d, libxml2).
+- `arthenica/ffmpeg-kit-next` (FFmpegKitNext, official continuation, active): v9.0.2 (24 Oct 2026) and main build against FFmpeg n9.0.2 (`scripts/source.sh`), source only, no prebuilt AAR; Android build with `android.sh` (non-Nix) or Nix profile `android-r27d`. Same `com.arthenica.ffmpegkit` Kotlin API. No 9.1 yet.
+- Other AARs seen: `lunardoesdev/ffmpegkitnext-for-wednesday` (FFmpegKitNext 9.0.0 AAR), `harley654321/ffmpeg-aar-builder` (FFmpegKitNext 9.0.2, arm64-v8a only), `akashskypatel/ffmpeg-kit-builders` (FFmpegKit 9.0.1), `ipsilondev/ffmpeg-kit-lgpl-android` (FFmpeg n6.0). None on 9.1.
+- Decision: base on FFmpegKitNext v9.0.2 (maintained, already on FFmpeg 9.x wrapper code) and bump its FFmpeg tag from n9.0.2 to n9.1. jmir1's 7.1 wrapper would need a full fftools port.
+
+### 2. FFmpegKitNext 9.1.0 AAR (4 ABIs)
+
+- `app/libs/ffmpeg-kit-next-9.1.0.aar`, 48,655,750 B (old `ffmpeg-kit-1.18.aar` 47,153,031 B). Same `com.arthenica.ffmpegkit` classes; includes `jni/<abi>/libavcodec.so` 63.24.100, `libavdevice.so` 63.5.100, `libavfilter.so` 12.8.100, `libavformat.so` 63.16.100, `libavutil.so` 61.19.100, `libswresample.so` 7.6.100, `libswscale.so` 10.5.100, `libffmpegkit.so`, `libffmpegkit_abidetect.so`, and `libc++_shared.so` (from NDK r27d; FFmpegKitNext builds C only but libmpv/libplayer need it, same as the old ffmpeg-kit AAR did).
+- Build: Ubuntu 26.04 container, Android SDK, NDK r27d (27.3.13750724), JDK 17. `./android.sh --enable-gpl --enable-lib-dav1d --enable-lib-libxml2 --enable-lib-openssl --enable-lib-android-media-codec --enable-lib-android-zlib --disable-arch-arm-v7a-neon --jobs=10` (old set: GPL, dav1d, libxml2, TLS (mbedtls), MediaCodec; FFmpegKitNext has no mbedtls, openssl used). Groff needed for libiconv man pages.
+- Patches for n9.1: `scripts/source.sh` tag `n9.0.2` -> `n9.1`; `FFMPEG_KIT_VERSION` `9.0.2` -> `9.1.0` in `ffmpegkit.h`; `versionName` `9.1.0`; remove `#include "compat/va_copy.h"` from `fftools/cmdutils.c` and `#include "libavutil/libm.h"` from `fftools/cmdutils.c` and `fftools/ffprobe.c` (both headers gone in n9.1). FFmpeg n9.1 itself built for all 4 ABIs without further patches. Reproduce: `scripts/ffmpeg-kit/README.md` + `patch-9.1.sh`.
+- Gradle change: `com.github.jmir1:ffmpeg-kit` removed from `gradle/aniyomi.versions.toml`; the local AAR is used by `app`, `core:common` and `source-local`.
+- App API adaptation (FFmpegKitNext is Kotlin): `AnimeDownloader` uses `it.getReturnCode()?.isValueSuccess() == true`, `it.getOutput()`; `LocalAnimeSource` uses `ffProbe.getOutput()`. No other call sites changed.
+
+### 3. libmpv 0.42.0 and libplayer rebuilt against FFmpeg 9.1
+
+- `app/libs/mpv-android-lib-0.1.14-foxikku.aar`: same 21 entries (manifest, R.txt, classes.jar, metadata, `assets/cacert.pem`, `libxml2.so`/`libpostproc.so`/`libmpv.so`/`libplayer.so` per ABI), size 13,821,306 B (was 13,814,937 B). `libmpv.so` rebuilt from mpv v0.42.0 with FFmpeg n9.1 headers and linked to the new ffmpeg-kit-next `.so` files: arm64-v8a 7,937,192; armeabi-v7a 7,247,780; x86 7,768,000; x86_64 8,026,120 bytes. `libplayer.so` rebuilt from unchanged Secozzi v0.1.14 JNI sources: same sizes as before (34,480; 24,204; 29,436; 33,552 B). Scripts in `scripts/libmpv/` updated (depinfo n9.1, ffmpegkit.sh versions, libplayer.sh `unzip 'jni/*'` fix, README).
+- All 4 ABIs: `libmpv.so` NEEDED = same 16 entries as before; `libplayer.so` NEEDED = same 10 entries; LOAD aligned 0x4000. Every strong undefined symbol of both is defined by the ffmpeg-kit-next 9.1.0 libs, the AAR `libxml2.so`/`libpostproc.so` or API 24 system libs (only weak symbols remain).
+
+### 4. Checks and APK size
+
+- Build lock check (`Quill Home/build-check85.log`, `:app:compileDebugKotlin :app:testDebugUnitTest :app:spotlessCheck :app:assembleDebug`): BUILD SUCCESSFUL in 8m 14s, exit 0, 282 tests, 0 failed, spotless green. The earlier check 84 was green too.
+- Debug APK size change (same date, before -> after): universal 329,218,845 -> 326,174,099 (-3,044,746 B, -0.92%); arm64-v8a 121,461,923 -> 121,612,057 (+150,134); armeabi-v7a 113,744,069 -> 113,713,979 (-30,090); x86 124,733,421 -> 124,359,267 (-374,154); x86_64 131,491,638 -> 128,954,796 (-2,536,842).
+- No push, no release. `out_0.bin`/`out_1.bin` left alone.
+
+### 5. Not tested yet (Courier)
+
+No emulator or phone run in this step. Needs the full AVD + phone check: play stream (video + sound), HLS seek and quality switch, Torrentio play, download merging video and audio with subtitles (FFmpegKitNext `ffmpeg`/`ffprobe`), subtitle tracks and external `.srt`, bad subtitle toast, local anime episode thumbnail/duration (uses `FFprobeKit`). Check logcat for `UnsatisfiedLinkError`, `libav*` version lines and the FFmpeg kit session logs.
