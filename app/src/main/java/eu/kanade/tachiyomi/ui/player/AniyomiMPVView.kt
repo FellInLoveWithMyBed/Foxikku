@@ -59,6 +59,13 @@ class AniyomiMPVView(context: Context, attributes: AttributeSet?) : BaseMPVView(
 
     var isExiting = false
 
+    // FOX --> true only between surfaceCreated (surface attached to mpv) and surfaceDestroyed
+    @Volatile
+    var isSurfaceReady: Boolean = false
+        private set
+    var onSurfaceReady: (() -> Unit)? = null
+    // FOX <--
+
     // FOX --> never call mpv after it is closed; it logs "libmpv is not initialized"
     private val readyMpv: MPV? get() = mpv?.ifInitialized()
 
@@ -129,6 +136,11 @@ class AniyomiMPVView(context: Context, attributes: AttributeSet?) : BaseMPVView(
     fun init(mpvInst: MPV) {
         this.mpv = mpvInst
         setVo(if (decoderPreferences.gpuNext().get()) "gpu-next" else "gpu")
+        // FOX --> a surface that already exists must be attached before any file loads
+        if (!isSurfaceReady && holder.surface?.isValid == true) {
+            surfaceCreated(holder)
+        }
+        // FOX <--
         mpv?.setPropertyBoolean("pause", true)
         mpv?.setOptionString("profile", "fast")
         mpv?.setOptionString("hwdec", if (decoderPreferences.tryHWDecoding().get()) "auto" else "no")
@@ -196,6 +208,19 @@ class AniyomiMPVView(context: Context, attributes: AttributeSet?) : BaseMPVView(
     // FOX --> BaseMPVView sets a property here without an isInitialized check
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
         if (readyMpv != null) super.surfaceChanged(holder, format, width, height)
+    }
+
+    // BaseMPVView attaches the surface and sets vo=voInUse in surfaceCreated. Mark the
+    // surface ready only after that, then let the activity flush a queued file load.
+    override fun surfaceCreated(holder: SurfaceHolder) {
+        super.surfaceCreated(holder)
+        isSurfaceReady = readyMpv != null
+        if (isSurfaceReady) onSurfaceReady?.invoke()
+    }
+
+    override fun surfaceDestroyed(holder: SurfaceHolder) {
+        isSurfaceReady = false
+        super.surfaceDestroyed(holder)
     }
     // FOX <--
 
