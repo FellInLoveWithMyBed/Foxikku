@@ -50,5 +50,7 @@ val migrations: List<Migration>
         PrefLangMigration(),
         // FOX --> keep Discord login tokens private
         DiscordAccountsPrivateKeyMigration(),
+        // FOX --> add the default anime and manga extension repos on a fresh setup
+        DefaultExtensionReposMigration(),
         // FOX <--
     )

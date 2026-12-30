@@ -9,6 +9,10 @@ interface AnimeExtensionStoreRepository {
 
     suspend fun insertFromPreference(indexUrl: String, name: String)
 
+    // FOX --> add a default store with its full details
+    suspend fun upsert(store: AnimeExtensionStore)
+    // FOX <--
+
     suspend fun refreshAll()
 
     suspend fun fetchExtensions(): List<AnimeExtension.Available>

@@ -51,7 +51,9 @@ class AnimeExtensionStoreRepositoryImpl(
         }
     }
 
-    private suspend fun upsert(store: AnimeExtensionStore) {
+    // FOX --> add a default store with its full details
+    override suspend fun upsert(store: AnimeExtensionStore) {
+        // FOX <--
         handler.await {
             extension_storeQueries.upsert(
                 indexUrl = store.indexUrl,
