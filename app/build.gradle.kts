@@ -360,7 +360,8 @@ dependencies {
     implementation(files("libs/mpv-android-lib-0.1.14-foxikku.aar"))
     // FOX <--
     // FOX --> FFmpeg-kitNext 9.1.0 built locally against FFmpeg n9.1 (same com.arthenica.ffmpegkit API)
-    implementation(files("libs/ffmpeg-kit-next-9.1.0.aar"))
+    // flatDir module dependency, same as core:common, so the AAR is not packaged twice
+    implementation(mapOf("name" to "ffmpeg-kit-next-9.1.0", "ext" to "aar"))
     // FOX <--
     implementation(aniyomilibs.arthenica.smartexceptions)
     // TorrServer

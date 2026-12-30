@@ -35,6 +35,11 @@ dependencyResolutionManagement {
         mavenCentral()
         google()
         maven(url = "https://www.jitpack.io")
+        // FOX --> local AARs as module dependencies (AGP rejects files(...) .aar in an AAR module)
+        flatDir {
+            dirs(file("app/libs"))
+        }
+        // FOX <--
     }
 }
 
