@@ -14,3 +14,52 @@
 - Fixer owns the data and domain code for custom manga info: table and migration, SQLDelight queries, domain model `CustomMangaInfo`, repository, use cases (`GetCustomMangaInfo`, `SetCustomMangaInfo`, reset), the read path where custom values override source values, and backup/restore.
 - Quill owns the UI and strings: `EditMangaDialog` edit screen, the edited-value display on the manga detail screen, the library "Clean titles" action in the manga library selection menu, and all `i18n-fox` strings.
 - Order (done 28 Dec 2026): Fixer built the data and domain base first, then Quill built the edit UI and the clean titles action. Nothing is waiting; each agent continues in its own lane.
+
+## Bug-testing workflow (decided 30 Dec 2026 by Andrea)
+The emulator scripts live in `Courier Home/tools/`. They do not change app code.
+
+### Commands (Courier runs them every build)
+- `bash "C:/Users/AndreaSpaltro/Desktop/Courier Home/tools/emulator-reset.sh"` - boot the `foxikku-test` AVD from the `baseline` snapshot (about 25 s), start the local server on port 8099, then run the health check.
+- `bash "C:/Users/AndreaSpaltro/Desktop/Courier Home/tools/emulator-health.sh"` - check the AVD and the baseline state: app version, test extensions (foxsub, foxtorrent) installed and trusted, library favourites (Mashle, Test Anime, Test Manga), yuzono repo, KickAssAnime and AnimeUnity, device PIN 1234, WebDAV prefs, local media file, server on 8099. It prints PASS/FAIL/WARN and exits nonzero on a failure. If a check fails, run `emulator-baseline.sh` to make a new baseline snapshot (this also changes the snapshot).
+- `bash "C:/Users/AndreaSpaltro/Desktop/Courier Home/tools/player-test.sh"` - full player test in one command. Options: `--local-only` (Fox Sub Test stream only), `--skip-download`, `--skip-real` (skip KickAssAnime and Torrentio).
+
+### What `player-test.sh` checks
+1. Local stream (Fox Sub Test, media from `10.0.2.2:8099`): player opens, mpv `file-loaded`, automatic subtitle chosen, subtitle text drawn (`SubtitleFonts: fontselect:`), no unrecognized format, pause/resume, seek, subtitles off, language switch to Italian (`#3`), fontselect again, subtitles off and on again.
+2. Decoder switches in the More sheet: SW, HW, HW+, Auto. For each one the test checks `Set property: hwdec`, `Subtitle restore: reload tracks after hwdec=...`, a new `fontselect:` line (subtitle text is drawn again), `hwdec-current`, and the sheet line `Hardware decoding mode: ...`.
+3. KickAssAnime: play Mashle Ep. 12 with built-in English subtitles, then switch to Ep. 11 (check `episode-title="Ep. 11` and a new `file-loaded`).
+4. Torrentio (Fox Torrent test extension): play Fox Torrent S01E03 (fileIdx 2) through TorrServer.
+5. Download: download Mashle Ep. 12 (KickAssAnime), wait for the `.mkv` (no `_tmp` file left), check the ffmpeg log lines for video and audio (merged file), then remove the test download.
+6. Crash/ANR: check the logcat crash buffer and `lastanr` for `app.foxikku`.
+
+Each check prints `PASS`, `FAIL`, `SKIP` or `NOTE`. The test exits nonzero on a `FAIL`. The script needs `verbose_logging=true` for the app logs; it sets this at the start and turns it off again at the end.
+
+### Where the evidence is
+Every run writes to `C:/Users/AndreaSpaltro/Desktop/Courier Home/player-test-runs/<timestamp>/`:
+- `summary.txt` - the PASS/FAIL list.
+- `NN-*.png` - screenshots of each step (stream, pause, seek, subtitles, each decoder chip, KickAssAnime, Torrentio, download).
+- `logcat-full.txt` - full logcat of the run; `key-log.txt` and `decoder-step.log` - the filtered player lines for the failing area.
+- `crash.txt`, `lastanr.txt` - crash and ANR buffers at the end of the run.
+
+### How to log a failure
+1. Run the test on a clean emulator: `emulator-reset.sh`, then `player-test.sh`.
+2. Read `summary.txt`. For each `FAIL`, keep the run folder path and note the check name, for example `decoder.HW+.fontselect`.
+3. Open the screenshot for that step and the matching lines in `key-log.txt` / `logcat-full.txt`. Add a short note in the owner's outbox: `[HH:MM] courier -> quill: player-test FAIL <check> in run <timestamp>; evidence <file>; repro: emulator-reset.sh then player-test.sh --local-only`. One line per failure.
+4. Do not delete the run folder until the fix is checked.
+
+### Who fixes what
+- Quill: player, UI, subtitles, decoder switching, episode switch (checks 1, 2, 3). Failure in these is in app code.
+- Courier: emulator, snapshot, scripts, screenshots, reproduction steps, server and test media on 8099. Failure in `stream.open`, `emulator-health.sh` or a sheet that does not open belongs here first: check the run, fix the script or baseline, and note it in the owner's outbox if the app is at fault.
+- Fixer: downloads, file merge, data and backup (check 5). A missing or wrong `.mkv`, a `_tmp` file left behind, or a missing audio track belongs here.
+
+### When a fix counts as done
+- The same `player-test.sh` run (or `--local-only` if the change only touches the local player flow) must pass on a fresh `emulator-reset.sh` boot. Attach the new run timestamp in the outbox note.
+- If the change touches real network sources or download, run the full `player-test.sh` (not `--local-only`).
+- If the change also affects normal phone playback, check it on a phone before you call it done.
+
+## Shared working tree rules (decided 30 Dec 2026 by Andrea)
+Several agents can edit the same working tree at the same time. On 30 Dec a `git add` swept another agent's unfinished edits into commit `4755ce6ec`. These rules prevent that:
+1. Commit with explicit file paths: `git commit -- <path> [<path> ...]` after `git add -- <path>`. Never use `git add -A`, `git add .` or `git add -u`.
+2. Before every commit, run `git status`. Stage only the files you changed yourself. When another agent is working in the tree, write your own file list in the commit body.
+3. If you must edit a file another agent is working on, write a note in their outbox first and wait. Prefer your own file or a new file.
+4. For big shared files (`PlayerActivity.kt`, `PlayerViewModel.kt`, `AniyomiMPVView.kt`, `BrowseTab.kt`), write the owner of the file in the outbox entry: `[HH:MM] <from> -> <to>: <change>; file owner: <agent>`.
+5. After each agent finishes, check its files for conflicts: review `git show --stat` of its commits and `git diff` for files with other agents' edits.
