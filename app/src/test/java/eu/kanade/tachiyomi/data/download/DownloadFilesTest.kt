@@ -93,10 +93,60 @@ class DownloadFilesTest {
             returnCode = 1,
             output = "line 1\nhttps://host/playlist: Server returned 403 Forbidden\n",
             failStackTrace = null,
-        ) shouldBe "line 1 https://host/playlist: Server returned 403 Forbidden"
+        ) shouldBe "https://host/playlist: Server returned 403 Forbidden"
 
         sessionFailureReason(returnCode = 1, output = "", failStackTrace = null) shouldBe "exit code 1"
         sessionFailureReason(returnCode = null, output = null, failStackTrace = null) shouldBe "unknown error"
+    }
+
+    @Test
+    fun `generic open errors are kept when there is no cause line`() {
+        val output = "[in#0 @ 0x1] Error opening input: I/O error\n" +
+            "Error opening input file https://host/clip.mp4.\n" +
+            "Error opening input files: I/O error\n"
+
+        sessionFailureReason(returnCode = 1, output = output, failStackTrace = null) shouldBe
+            "[in#0 @ 0x1] Error opening input: I/O error Error opening input file https://host/clip.mp4. " +
+            "Error opening input files: I/O error"
+    }
+
+    @Test
+    fun `a TLS cause line wins over the generic open errors`() {
+        val output = "[tls @ 0x1] error:0A000086:SSL routines::certificate verify failed\n" +
+            "[in#0 @ 0x2] Error opening input: I/O error\n" +
+            "Error opening input file https://10.0.2.2:8444/clip.mp4.\n" +
+            "Error opening input files: I/O error\n"
+
+        val reason = sessionFailureReason(returnCode = 1, output = output, failStackTrace = null)
+
+        reason shouldBe "[tls @ 0x1] error:0A000086:SSL routines::certificate verify failed"
+    }
+
+    @Test
+    fun `a cause line in long output is kept and the reason is capped`() {
+        val noise = (1..40).joinToString("\n") { "frame=$it pts=$it useless progress line" }
+        val cause = "[tls @ 0x1] error:0A000086:SSL routines::certificate verify failed " + "x".repeat(400)
+        val output = "$noise\n$cause\nError opening input files: I/O error\n"
+
+        val reason = sessionFailureReason(returnCode = 1, output = output, failStackTrace = null)
+
+        reason.length shouldBe 300
+        reason.startsWith("[tls @ 0x1] error:0A000086:SSL routines::certificate verify failed") shouldBe true
+        reason.contains("I/O error") shouldBe false
+    }
+
+    @Test
+    fun `DNS and HTTP status lines count as causes`() {
+        sessionFailureReason(
+            returnCode = 1,
+            output = "Could not resolve host: example.com\nError opening input: I/O error\n",
+            failStackTrace = null,
+        ) shouldBe "Could not resolve host: example.com"
+        sessionFailureReason(
+            returnCode = 1,
+            output = "https://host/ep: Server returned 404 Not Found\nError opening input files: I/O error\n",
+            failStackTrace = null,
+        ) shouldBe "https://host/ep: Server returned 404 Not Found"
     }
 
     @Test

@@ -1,5 +1,8 @@
 package eu.kanade.tachiyomi.data.download.anime
 
+import okhttp3.Headers
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.io.BufferedInputStream
 import java.io.Closeable
 import java.io.IOException
@@ -12,9 +15,6 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
-import okhttp3.Headers
-import okhttp3.OkHttpClient
-import okhttp3.Request
 
 /**
  * Local HTTP proxy for HLS inputs.
@@ -141,9 +141,11 @@ class LocalHlsProxy(
             val line = raw.trim()
             when {
                 line.isEmpty() -> raw
+
                 line.startsWith("#") -> URI_ATTRIBUTE.replace(raw) { match ->
                     "URI=\"${localUrl(resolve(playlistUrl, match.groupValues[1]))}\""
                 }
+
                 else -> localUrl(resolve(playlistUrl, line))
             }
         }

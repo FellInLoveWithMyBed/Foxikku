@@ -1,5 +1,6 @@
 package eu.kanade.tachiyomi.ui.player
 
+import eu.kanade.tachiyomi.data.download.sessionFailureReason
 import `is`.xyz.mpv.MPV
 import `is`.xyz.mpv.MPVNode
 import logcat.LogPriority
@@ -39,7 +40,32 @@ class PlayerObserver(val activity: PlayerActivity) :
 
     var httpError: String? = null
 
+    // FOX --> keep the last error lines of mpv, so a failed load can show the real cause
+    // (for example a TLS certificate error) instead of only "loading failed"
+    private val errorLines = ArrayDeque<String>()
+
+    fun failureReason(): String? {
+        if (errorLines.isEmpty()) return null
+        val reason = sessionFailureReason(null, errorLines.joinToString("\n"), null)
+        return reason.takeIf { it.isNotBlank() && it != "unknown error" }
+    }
+
+    fun clearFailureDetails() {
+        errorLines.clear()
+        httpError = null
+    }
+    // FOX <--
+
     override fun logMessage(prefix: String, level: Int, text: String) {
+        // FOX --> collect the error lines before the END_FILE event names the failure
+        if (
+            (level == MPV.mpvLogLevel.MPV_LOG_LEVEL_ERROR || level == MPV.mpvLogLevel.MPV_LOG_LEVEL_FATAL) &&
+            text.isNotBlank()
+        ) {
+            errorLines.addLast(text)
+            while (errorLines.size > MAX_ERROR_LINES) errorLines.removeFirst()
+        }
+        // FOX <--
         if (level == MPV.mpvLogLevel.MPV_LOG_LEVEL_ERROR && text.startsWith(TRACK_LOAD_FAILURE)) {
             val url = text.removePrefix(TRACK_LOAD_FAILURE).substringBeforeLast(".")
             activity.onTrackLoadedFailure(url)
@@ -64,5 +90,6 @@ class PlayerObserver(val activity: PlayerActivity) :
 
     companion object {
         const val TRACK_LOAD_FAILURE = "Can not open external file "
+        private const val MAX_ERROR_LINES = 20
     }
 }

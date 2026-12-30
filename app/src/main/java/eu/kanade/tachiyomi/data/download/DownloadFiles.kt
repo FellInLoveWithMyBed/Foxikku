@@ -93,6 +93,14 @@ internal fun <T> selectActiveDownloads(
 }
 
 private const val MAX_SESSION_ERROR_CHARS = 300
+private const val MAX_CAUSE_LINES = 2
+
+// Lines that name a real cause (TLS, DNS, HTTP status) are kept before the generic ffmpeg
+// "Error opening input ... I/O error" lines that only repeat the failure.
+private val CAUSE_LINE_REGEX = Regex(
+    "(?i)certificate|\\btls\\b|\\bssl\\b|verify|\\bdns\\b|resolve|refused|handshake|forbidden|" +
+        "unauthorized|not found|server returned|timed out|timeout|unreachable|no route|\\b[45]\\d\\d\\b",
+)
 
 /**
  * Reads the duration from ffprobe output. Returns null for empty, non-numeric or non-positive text.
@@ -116,15 +124,16 @@ internal fun sessionFailureReason(
         ?.firstOrNull { it.isNotEmpty() && !it.startsWith("at ") }
     if (!stackLine.isNullOrEmpty()) return stackLine.take(MAX_SESSION_ERROR_CHARS)
 
-    val outputTail = output
+    val lines = output
         ?.lineSequence()
         ?.map { it.trim() }
         ?.filter { it.isNotEmpty() }
         ?.toList()
         .orEmpty()
-        .takeLast(3)
-        .joinToString(" ")
-    if (outputTail.isNotEmpty()) return outputTail.take(MAX_SESSION_ERROR_CHARS)
+    val causes = lines.filter { CAUSE_LINE_REGEX.containsMatchIn(it) }
+    val picked = if (causes.isNotEmpty()) causes.takeLast(MAX_CAUSE_LINES) else lines.takeLast(3)
+    val outputText = picked.joinToString(" ")
+    if (outputText.isNotEmpty()) return outputText.take(MAX_SESSION_ERROR_CHARS)
 
     return if (returnCode != null) "exit code $returnCode" else "unknown error"
 }

@@ -1051,14 +1051,32 @@ class PlayerActivity : BaseActivity() {
 
             // FOX --> name the failure when the file ends with an error, like Anikku v0.2.1
             MPV.mpvEvent.MPV_EVENT_END_FILE -> {
-                val errorNode = data.asMap()?.get("file_error") ?: return
+                val errorNode = data.asMap()?.get("file_error")
+                if (errorNode == null) {
+                    playerObserver.clearFailureDetails()
+                    return
+                }
                 var errorMessage = errorNode.asString() ?: "Error: File ended"
 
-                val httpError = playerObserver.httpError
-                if (!httpError.isNullOrEmpty()) {
-                    errorMessage += ": $httpError"
-                    playerObserver.httpError = null
+                // FOX --> add the real mpv/ffmpeg cause (for example a TLS certificate error)
+                // with the same line selection as the download notification
+                val reason = playerObserver.failureReason()
+                if (!reason.isNullOrEmpty() && !errorMessage.contains(reason, ignoreCase = true)) {
+                    errorMessage += ": $reason"
                 }
+                // FOX <--
+
+                val httpError = playerObserver.httpError
+                if (!httpError.isNullOrEmpty() && !errorMessage.contains(httpError, ignoreCase = true)) {
+                    errorMessage += ": $httpError"
+                }
+                playerObserver.clearFailureDetails()
+
+                // FOX --> a failed load must stop the loading spinner, or it spins forever
+                viewModel.isLoading.update { false }
+                viewModel.updateIsLoadingEpisode(false)
+                viewModel.isLoadingTracks.update { false }
+                // FOX <--
 
                 logcat(LogPriority.ERROR) { errorMessage }
                 showToast(errorMessage)
@@ -1518,6 +1536,7 @@ class PlayerActivity : BaseActivity() {
                 return
             }
             pendingLoadFile = null
+            playerObserver.clearFailureDetails()
             mpv.whenInitialized {
                 command(arrayOf("loadfile", url, "replace", "0", videoOptions))
             }

@@ -774,7 +774,8 @@ class AnimeDownloader(
         }
 
         try {
-            duration = getDuration(ffprobeCommand(inputUrl(video.videoUrl), headerOptions), video.videoUrl)?.toLong() ?: 0L
+            duration =
+                getDuration(ffprobeCommand(inputUrl(video.videoUrl), headerOptions), video.videoUrl)?.toLong() ?: 0L
 
             suspendCancellableCoroutine { continuation ->
                 val session = FFmpegKit.executeWithArgumentsAsync(
