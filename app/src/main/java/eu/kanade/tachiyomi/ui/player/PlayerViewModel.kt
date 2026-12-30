@@ -1833,11 +1833,22 @@ class PlayerViewModel @JvmOverloads constructor(
     )
 
     suspend fun loadEpisode(episodeId: Long?): EpisodeLoadResult? {
-        val anime = currentAnime.value ?: return null
+        val anime = currentAnime.value
+        if (anime == null) {
+            updateIsLoadingEpisode(false)
+            return null
+        }
         val source = sourceManager.getOrStub(anime.source)
 
-        val chosenEpisode = currentPlaylist.value.firstOrNull { ep -> ep.id == episodeId } ?: return null
+        val chosenEpisode = currentPlaylist.value.firstOrNull { ep -> ep.id == episodeId }
+        if (chosenEpisode == null) {
+            updateIsLoadingEpisode(false)
+            return null
+        }
 
+        // FOX --> keep the old episode so a failed switch can go back to it
+        val previousEpisode = currentEpisode.value
+        // FOX <--
         _currentEpisode.update { _ -> chosenEpisode }
         updateEpisode(chosenEpisode)
 
@@ -1853,17 +1864,28 @@ class PlayerViewModel @JvmOverloads constructor(
                 )
 
                 this@PlayerViewModel.episodeId = currentEpisode.id!!
-            } catch (e: Exception) {
-                // A cancelled load must not return the hoster list of the previous episode.
-                if (e is CancellationException) throw e
-                logcat(LogPriority.ERROR, e) { e.message ?: "Error getting links" }
-            }
 
-            EpisodeLoadResult(
-                hosterList = currentHosterList,
-                episodeTitle = anime.title + " - " + chosenEpisode.name,
-                source = source,
-            )
+                EpisodeLoadResult(
+                    hosterList = currentHosterList,
+                    episodeTitle = anime.title + " - " + chosenEpisode.name,
+                    source = source,
+                )
+            } catch (e: Exception) {
+                // FOX --> fail the switch: keep the old episode and its hoster list, and clear the
+                // loading flag so playback does not stay stuck in the loading state
+                if (e is CancellationException) {
+                    updateIsLoadingEpisode(false)
+                    throw e
+                }
+                logcat(LogPriority.ERROR, e) { e.message ?: "Error getting links" }
+                previousEpisode?.let { episode ->
+                    _currentEpisode.update { _ -> episode }
+                    updateEpisode(episode)
+                }
+                updateIsLoadingEpisode(false)
+                null
+                // FOX <--
+            }
         }
     }
 

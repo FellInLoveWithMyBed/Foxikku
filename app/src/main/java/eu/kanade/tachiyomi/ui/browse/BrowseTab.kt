@@ -37,6 +37,29 @@ import tachiyomi.i18n.MR
 import tachiyomi.i18n.browse
 import tachiyomi.presentation.core.i18n.stringResource
 
+// FOX --> page numbers of the tabs below; showExtension and the search wiring use these
+internal object BrowsePages {
+    const val FEED = 0
+    const val ANIME_SOURCES = 1
+    const val MANGA_SOURCES = 2
+    const val ANIME_EXTENSIONS = 3
+    const val MANGA_EXTENSIONS = 4
+    const val MIGRATE_ANIME_SOURCES = 5
+    const val MIGRATE_MANGA_SOURCES = 6
+}
+
+internal enum class BrowseSearchTarget {
+    AnimeExtensions,
+    MangaExtensions,
+}
+
+internal fun browseSearchTarget(page: Int): BrowseSearchTarget? = when (page) {
+    BrowsePages.ANIME_EXTENSIONS -> BrowseSearchTarget.AnimeExtensions
+    BrowsePages.MANGA_EXTENSIONS -> BrowseSearchTarget.MangaExtensions
+    else -> null
+}
+// FOX <--
+
 data object BrowseTab : Tab {
 
     override val options: TabOptions
@@ -59,11 +82,11 @@ data object BrowseTab : Tab {
     private val switchToTabNumberChannel = Channel<Int>(1, BufferOverflow.DROP_OLDEST)
 
     fun showExtension() {
-        switchToTabNumberChannel.trySend(3) // Manga extensions: tab no. 3
+        switchToTabNumberChannel.trySend(BrowsePages.MANGA_EXTENSIONS)
     }
 
     fun showAnimeExtension() {
-        switchToTabNumberChannel.trySend(2) // Anime extensions: tab no. 2
+        switchToTabNumberChannel.trySend(BrowsePages.ANIME_EXTENSIONS)
     }
 
     @Composable
@@ -79,6 +102,7 @@ data object BrowseTab : Tab {
 
         val feedScreenModel = rememberScreenModel { FeedScreenModel() }
 
+        // FOX --> the tab positions must match BrowsePages
         val tabs = persistentListOf(
             feedTab(feedScreenModel),
             animeSourcesTab(),
@@ -88,20 +112,30 @@ data object BrowseTab : Tab {
             migrateAnimeSourceTab(),
             migrateMangaSourceTab(),
         )
+        // FOX <--
 
         val state = rememberPagerState { tabs.size }
 
-        // FOX --> TabbedScreen maps odd pages to manga and even pages to anime. With the Feed tab
-        // first, the anime pages (sources, extensions, migration) are odd and the manga pages
-        // are even, so the two extension search models must be passed in the swapped slots.
+        // FOX --> the Feed tab at page 0 breaks TabbedScreen's odd/even model rule, so each
+        // extension page is wired to its own search model by page number.
         TabbedScreen(
             titleRes = MR.strings.browse,
             tabs = tabs,
             state = state,
-            mangaSearchQuery = animeExtensionsState.searchQuery,
-            onChangeMangaSearchQuery = animeExtensionsScreenModel::search,
-            animeSearchQuery = mangaExtensionsState.searchQuery,
-            onChangeAnimeSearchQuery = mangaExtensionsScreenModel::search,
+            searchQueryForPage = { page ->
+                when (browseSearchTarget(page)) {
+                    BrowseSearchTarget.AnimeExtensions -> animeExtensionsState.searchQuery
+                    BrowseSearchTarget.MangaExtensions -> mangaExtensionsState.searchQuery
+                    null -> null
+                }
+            },
+            onChangeSearchQueryForPage = { page ->
+                when (browseSearchTarget(page)) {
+                    BrowseSearchTarget.AnimeExtensions -> { query -> animeExtensionsScreenModel.search(query) }
+                    BrowseSearchTarget.MangaExtensions -> { query -> mangaExtensionsScreenModel.search(query) }
+                    null -> { _ -> }
+                }
+            },
             scrollable = true,
         )
         // FOX <--

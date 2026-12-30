@@ -42,6 +42,10 @@ fun TabbedScreen(
     scrollable: Boolean = false,
     animeSearchQuery: String? = null,
     onChangeAnimeSearchQuery: (String?) -> Unit = {},
+    // FOX --> optional explicit wiring for tabs whose order does not match the odd/even rule
+    searchQueryForPage: ((Int) -> String?)? = null,
+    onChangeSearchQueryForPage: ((Int) -> (String?) -> Unit)? = null,
+    // FOX <--
 
 ) {
     val scope = rememberCoroutineScope()
@@ -53,19 +57,23 @@ fun TabbedScreen(
                 val tab = tabs[state.currentPage]
                 val searchEnabled = tab.searchEnabled
 
-                val actualQuery = when (state.currentPage % 2) {
-                    1 -> mangaSearchQuery
+                // FOX --> use the explicit page wiring when it is given
+                val actualQuery = searchQueryForPage?.invoke(state.currentPage)
+                    ?: when (state.currentPage % 2) {
+                        1 -> mangaSearchQuery
 
-                    // History and Browse
-                    else -> animeSearchQuery
-                }
+                        // History and Browse
+                        else -> animeSearchQuery
+                    }
 
-                val actualOnChange = when (state.currentPage % 2) {
-                    1 -> onChangeMangaSearchQuery
+                val actualOnChange = onChangeSearchQueryForPage?.invoke(state.currentPage)
+                    ?: when (state.currentPage % 2) {
+                        1 -> onChangeMangaSearchQuery
 
-                    // History and Browse
-                    else -> onChangeAnimeSearchQuery
-                }
+                        // History and Browse
+                        else -> onChangeAnimeSearchQuery
+                    }
+                // FOX <--
 
                 SearchToolbar(
                     titleContent = {

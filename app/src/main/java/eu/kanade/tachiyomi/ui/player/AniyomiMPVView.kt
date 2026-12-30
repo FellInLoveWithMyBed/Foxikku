@@ -39,8 +39,17 @@ import logcat.logcat
 import uy.kohesive.injekt.injectLazy
 import kotlin.reflect.KProperty
 
-class AniyomiMPVView(context: Context, attributes: AttributeSet?) : BaseMPVView(context, attributes) {
+// FOX --> build the vf chain once so one filter does not replace the other
+internal fun videoFilterChain(debanding: Debanding, useYuv420p: Boolean): String? {
+    val filters = buildList {
+        if (debanding == Debanding.CPU) add("gradfun=radius=12")
+        if (useYuv420p) add("format=yuv420p")
+    }
+    return filters.takeIf { it.isNotEmpty() }?.joinToString(",")
+}
+// FOX <--
 
+class AniyomiMPVView(context: Context, attributes: AttributeSet?) : BaseMPVView(context, attributes) {
     private val playerPreferences: PlayerPreferences by injectLazy()
     private val decoderPreferences: DecoderPreferences by injectLazy()
     private val subtitlePreferences: SubtitlePreferences by injectLazy()
@@ -124,14 +133,16 @@ class AniyomiMPVView(context: Context, attributes: AttributeSet?) : BaseMPVView(
         mpv?.setOptionString("profile", "fast")
         mpv?.setOptionString("hwdec", if (decoderPreferences.tryHWDecoding().get()) "auto" else "no")
         when (decoderPreferences.videoDebanding().get()) {
-            Debanding.None -> {}
-            Debanding.CPU -> mpv?.setOptionString("vf", "gradfun=radius=12")
             Debanding.GPU -> mpv?.setOptionString("deband", "yes")
+            Debanding.None, Debanding.CPU -> {}
         }
 
-        if (decoderPreferences.useYUV420P().get()) {
-            mpv?.setOptionString("vf", "format=yuv420p")
-        }
+        // FOX --> keep CPU debanding and yuv420p in the same filter chain
+        videoFilterChain(
+            debanding = decoderPreferences.videoDebanding().get(),
+            useYuv420p = decoderPreferences.useYUV420P().get(),
+        )?.let { mpv?.setOptionString("vf", it) }
+        // FOX <--
         // FOX --> keep libass info lines (font provider, font picked for each track) in logcat also
         // without verbose logging, so the subtitle font path is visible on a real phone
         val msgLevel = if (networkPreferences.verboseLogging().get()) "all=v" else "all=warn,sub/ass=info"
