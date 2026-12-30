@@ -386,7 +386,10 @@ class PlayerViewModel @JvmOverloads constructor(
                         setPrimaryCustomButtonTitle(it)
                     }
                 }
-                activity.setupCustomButtons(buttons)
+                // FOX --> run on the main thread: the activity reads its view model (by viewModels)
+                // and mpv there, and neither is safe from an IO thread
+                withUIContext { activity.setupCustomButtons(buttons) }
+                // FOX <--
                 _customButtons.update { _ -> CustomButtonFetchState.Success(buttons.toImmutableList()) }
             } catch (e: Exception) {
                 logcat(LogPriority.ERROR, e)
@@ -1752,7 +1755,9 @@ class PlayerViewModel @JvmOverloads constructor(
             loadThumbnails(resolvedVideo, source)
         }
 
-        activity.setVideo(resolvedVideo)
+        // FOX --> setVideo uses the activity's mpv (and the view model lazy); call it on the main thread
+        withUIContext { activity.setVideo(resolvedVideo) }
+        // FOX <--
         return true
     }
 

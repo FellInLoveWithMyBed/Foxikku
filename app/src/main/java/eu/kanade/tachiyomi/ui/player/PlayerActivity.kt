@@ -95,8 +95,6 @@ import eu.kanade.tachiyomi.util.system.toShareIntent
 import eu.kanade.tachiyomi.util.system.toast
 import `is`.xyz.mpv.MPV
 import `is`.xyz.mpv.MPVNode
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
@@ -727,14 +725,23 @@ class PlayerActivity : BaseActivity() {
     }
 
     fun setupCustomButtons(buttons: List<CustomButton>) {
-        CoroutineScope(Dispatchers.IO).launchIO {
+        // FOX --> write the script on IO, but use mpv and the view model only on the main thread.
+        // The view model lazy (by viewModels) is not thread-safe and mpv.close() runs on the main
+        // thread: an IO call could create a second mpv instance or run a command on a closed one.
+        lifecycleScope.launchIO {
             mpvConfig.setupCustomButtons(buttons)
             val file = UniFile.fromFile(applicationContext.filesDir)
                 ?.createDirectory(MPV_DIR)
                 ?.createDirectory(MpvConfig.MPV_SCRIPTS_DIR)
                 ?.createFile("custombuttons.lua")
-            file?.let { mpv.whenInitialized { command("load-script", it.filePath!!) } }
+            val path = file?.filePath ?: return@launchIO
+            withUIContext {
+                if (!player.isExiting && !isFinishing && !isDestroyed) {
+                    mpv.ifInitialized()?.command("load-script", path)
+                }
+            }
         }
+        // FOX <--
     }
 
     private fun setupPlayerAudio() {
@@ -1487,7 +1494,8 @@ class PlayerActivity : BaseActivity() {
             video.videoUrl.startsWith("magnet") ||
             video.videoUrl.endsWith("torrent")
         if (isTorrentVideo) {
-            launchIO {
+            // FOX --> tie the load work to the activity, so it stops when the player closes
+            lifecycleScope.launchIO {
                 TorrentServerService.start()
                 try {
                     torrentLinkHandler(video.videoUrl, video.videoTitle, videoOptions)
@@ -1499,7 +1507,7 @@ class PlayerActivity : BaseActivity() {
             }
         } else {
             // FOX <--
-            launchIO {
+            lifecycleScope.launchIO {
                 if (mpv.ifInitialized() == null) return@launchIO
                 val httpSource = viewModel.currentSource.value as? AnimeHttpSource
                 var videoUrl: String = video.videoUrl
@@ -1535,16 +1543,19 @@ class PlayerActivity : BaseActivity() {
     private var pendingLoadFile: PendingLoadFile? = null
 
     private fun loadFile(url: String, videoOptions: String) {
-        synchronized(loadFileLock) {
-            if (!player.isSurfaceReady) {
-                pendingLoadFile = PendingLoadFile(url, videoOptions)
-                logcat(LogPriority.INFO) { "Surface not ready, queue the file load" }
-                return
-            }
-            pendingLoadFile = null
-            playerObserver.clearFailureDetails()
-            mpv.whenInitialized {
-                command(arrayOf("loadfile", url, "replace", "0", videoOptions))
+        // FOX --> send loadfile on the main thread only, like mpv.close(), so an IO coroutine
+        // (initial load, torrent link) can never run a command on a closed mpv instance
+        runOnUiThread {
+            synchronized(loadFileLock) {
+                if (player.isExiting) return@runOnUiThread
+                if (!player.isSurfaceReady) {
+                    pendingLoadFile = PendingLoadFile(url, videoOptions)
+                    logcat(LogPriority.INFO) { "Surface not ready, queue the file load" }
+                    return@runOnUiThread
+                }
+                pendingLoadFile = null
+                playerObserver.clearFailureDetails()
+                mpv.ifInitialized()?.command(arrayOf("loadfile", url, "replace", "0", videoOptions))
             }
         }
     }
@@ -1554,9 +1565,7 @@ class PlayerActivity : BaseActivity() {
             val pending = pendingLoadFile ?: return
             if (player.isExiting || !player.isSurfaceReady) return
             pendingLoadFile = null
-            mpv.whenInitialized {
-                command(arrayOf("loadfile", pending.url, "replace", "0", pending.videoOptions))
-            }
+            mpv.ifInitialized()?.command(arrayOf("loadfile", pending.url, "replace", "0", pending.videoOptions))
             logcat(LogPriority.INFO) { "Surface ready, sent the queued file load" }
         }
     }
@@ -1699,11 +1708,16 @@ class PlayerActivity : BaseActivity() {
     // at void is.xyz.mpv.mpv.event(int) (mpv.java:86)
     private fun fileLoaded() {
         if (player.isExiting || mpv.ifInitialized() == null) return
-        setMpvOptions()
-        setMpvMediaTitle()
-        setupPlayerOrientation()
-        setupChapters()
-        setupTracks()
+        // FOX --> mpv is used on the main thread only (the aniSkip request below stays on IO)
+        runOnUiThread {
+            if (player.isExiting || mpv.ifInitialized() == null) return@runOnUiThread
+            setMpvOptions()
+            setMpvMediaTitle()
+            setupPlayerOrientation()
+            setupChapters()
+            setupTracks()
+        }
+        // FOX <--
 
         // aniSkip stuff
         viewModel.waitingSkipIntro = playerPreferences.waitingTimeIntroSkip().get()
