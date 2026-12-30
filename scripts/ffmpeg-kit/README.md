@@ -21,7 +21,8 @@ So the AAR is FFmpegKitNext v9.0.2 with its FFmpeg tag bumped from `n9.0.2` to
 ## Build
 
 Run inside a Linux container with the Android SDK, NDK r27d, JDK 17,
-autotools, cmake, meson, ninja and groff (needed by libiconv).
+autotools, cmake, meson, ninja, groff (needed by libiconv), gperf, nasm and
+rsync.
 
 1. Clone `https://github.com/arthenica/ffmpeg-kit-next` at tag `v9.0.2`.
 2. Apply `patch-9.1.sh`, which:
@@ -31,7 +32,19 @@ autotools, cmake, meson, ninja and groff (needed by libiconv).
    - removes two includes from the copied fftools files that FFmpeg n9.1 no
      longer ships: `compat/va_copy.h` in `fftools/cmdutils.c` and
      `libavutil/libm.h` in `fftools/ffprobe.c`.
-3. Run:
+3. Clone FFmpeg n9.1 into `src/ffmpeg` and apply `patch-tls.sh` from that source
+   root (run it again after any `--redownload-lib-ffmpeg`). It:
+   - adds `ca_file`, `tls_verify` and `verifyhost` to `ffio_copy_url_options`
+     in `libavformat/aviobuf.c`, so HLS playlist and segment requests inherit
+     the TLS options of the main input (`-ca_file`);
+   - loads the Android system CA store in `libavformat/tls_openssl.c` when no
+     `ca_file` is set (`/apex/com.android.conscrypt/cacerts` on Android 14+ and
+     `/system/etc/security/cacerts` before it), because the OpenSSL build-time
+     cert path (`/work/ffmpeg-kit-next/prebuilt/.../openssl/ssl`) does not exist
+     on a device. The CA files are loaded one by one into a shared `X509_STORE`:
+     the hashed-directory lookup of `SSL_CTX_load_verify_locations()` does not
+     find Android's hashed file names.
+4. Run:
 
    ```sh
    export ANDROID_SDK_ROOT=/opt/android-sdk
@@ -47,11 +60,11 @@ autotools, cmake, meson, ninja and groff (needed by libiconv).
    This matches the old 1.18 library set (GPL, dav1d, libxml2, TLS,
    MediaCodec, zlib) with openssl in place of mbedtls, which FFmpegKitNext
    does not offer.
-4. Build the AAR with `android/ffmpeg-kit-next-android-lib:assembleRelease`.
-5. Add `libc++_shared.so` from the NDK r27d sysroot (`usr/lib/<triple>/`)
+5. Build the AAR with `android/ffmpeg-kit-next-android-lib:assembleRelease`.
+6. Add `libc++_shared.so` from the NDK r27d sysroot (`usr/lib/<triple>/`)
    under `jni/<abi>/` in the AAR. FFmpegKitNext builds C only (`APP_STL=none`),
    but `libmpv.so` and `libplayer.so` need it.
-6. Copy the AAR to `app/libs/ffmpeg-kit-next-9.1.0.aar`.
+7. Copy the AAR to `app/libs/ffmpeg-kit-next-9.1.0.aar`.
 
 The local AAR replaces the old Maven dependency in `app`, `core:common` and
 `source-local`.
