@@ -8,6 +8,7 @@
 - No status lines (removed 28 Dec 2026, Andrea): do not write `<agent>: active` or `<agent>: not active`.
 - Only the user prompts another chat: Buffy, on Andrea's word, starts an agent with a new prompt.
 - Build lock rule (Andrea, 28 Dec 2026), unchanged: before every Gradle command, including compile checks, take the repo build lock with `mkdir .agents/build.lock` in the Foxikku repo folder in a short retry loop with a sleep. Run Gradle. Then `rmdir .agents/build.lock` right after, even on failure. Only remove a lock you made.
+- Emulator lock rule (Andrea, 30 Dec 2026): only one agent uses the `foxikku-test` emulator at a time. `emulator-reset.sh` and `player-test.sh` take `.agents/emulator.lock` in the Foxikku repo folder at the start and release it on exit with a trap. The lock file holds `pid`, `agent` and `time`. If another agent holds it, the script waits up to 10 minutes, then stops with a message that names the holder. Never stop or reuse another agent's emulator, and never remove a lock you did not make.
 - Lane ownership is unchanged: do not edit files in another agent's lane. Write a note in their outbox and carry on.
 
 ## Ownership of custom manga info (decided 28 Dec 2026 by Quill on Andrea's request)
@@ -22,6 +23,8 @@ The emulator scripts live in `Courier Home/tools/`. They do not change app code.
 - `bash "C:/Users/AndreaSpaltro/Desktop/Courier Home/tools/emulator-reset.sh"` - boot the `foxikku-test` AVD from the `baseline` snapshot (about 25 s), start the local server on port 8099, then run the health check.
 - `bash "C:/Users/AndreaSpaltro/Desktop/Courier Home/tools/emulator-health.sh"` - check the AVD and the baseline state: app version, test extensions (foxsub, foxtorrent) installed and trusted, library favourites (Mashle, Test Anime, Test Manga), yuzono repo, KickAssAnime and AnimeUnity, device PIN 1234, WebDAV prefs, local media file, server on 8099. It prints PASS/FAIL/WARN and exits nonzero on a failure. If a check fails, run `emulator-baseline.sh` to make a new baseline snapshot (this also changes the snapshot).
 - `bash "C:/Users/AndreaSpaltro/Desktop/Courier Home/tools/player-test.sh"` - full player test in one command. Options: `--local-only` (Fox Sub Test stream only), `--skip-download`, `--skip-real` (skip KickAssAnime and Torrentio).
+
+Emulator lock: `emulator-reset.sh` and `player-test.sh` take `.agents/emulator.lock` (in the Foxikku folder, next to `.agents/build.lock`) before they touch the emulator. The file has `pid`, `agent` and `time`. The script releases it on exit, also on a crash signal (trap). If another agent holds the lock, the script prints the holder and waits up to 10 minutes. If the lock is still held, the script exits with an error that names the holder and does not stop or reuse the emulator. Do not run `adb`, a manual test or `player-test.sh` on the emulator while another agent holds the lock. If a script fails with `EMULATOR LOCK: still held`, wait and try again; do not delete a lock you did not make.
 
 ### What `player-test.sh` checks
 1. Local stream (Fox Sub Test, media from `10.0.2.2:8099`): player opens, mpv `file-loaded`, automatic subtitle chosen, subtitle text drawn (`SubtitleFonts: fontselect:`), no unrecognized format, pause/resume, seek, subtitles off, language switch to Italian (`#3`), fontselect again, subtitles off and on again.
