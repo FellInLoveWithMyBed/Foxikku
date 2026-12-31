@@ -101,8 +101,9 @@ class MyAnimeListApi(
         return withIOContext {
             val url = "$BASE_API_URL/anime".toUri().buildUpon()
                 // MAL API throws a 400 when the query is over 64 characters...
+                // FOX --> one q parameter only, it was sent twice (Ranger round 7 L1)
                 .appendQueryParameter("q", query.take(64))
-                .appendQueryParameter("q", query)
+                // FOX <--
                 .appendQueryParameter("nsfw", "true")
                 .build()
             with(json) {
@@ -304,7 +305,9 @@ class MyAnimeListApi(
 
     suspend fun findListItemsAnime(query: String, offset: Int = 0): List<AnimeTrackSearch> {
         return withIOContext {
-            val myListSearchResult = getListPage(offset)
+            // FOX --> anime list uses the animelist endpoint (Ranger round 7 L1)
+            val myListSearchResult = getListPage(offset, isAnime = true)
+            // FOX <--
 
             val matches = myListSearchResult.data
                 .filter { it.node.title.contains(query, ignoreCase = true) }
@@ -320,11 +323,14 @@ class MyAnimeListApi(
         }
     }
 
-    private suspend fun getListPage(offset: Int): MALUserSearchResult {
+    private suspend fun getListPage(offset: Int, isAnime: Boolean = false): MALUserSearchResult {
         return withIOContext {
-            val urlBuilder = "$BASE_API_URL/users/@me/mangalist".toUri().buildUpon()
+            // FOX --> anime my: search reads the anime list, not the manga list (Ranger round 7 L1)
+            val listPath = if (isAnime) "animelist" else "mangalist"
+            val urlBuilder = "$BASE_API_URL/users/@me/$listPath".toUri().buildUpon()
                 .appendQueryParameter("fields", "list_status{start_date,finish_date}")
                 .appendQueryParameter("limit", LIST_PAGINATION_AMOUNT.toString())
+            // FOX <--
             if (offset > 0) {
                 urlBuilder.appendQueryParameter("offset", offset.toString())
             }

@@ -51,7 +51,11 @@ class JellyfinInterceptor : Interceptor {
     private fun getApiKey(userId: String): String? {
         for (i in 1..MAX_JELLYFIN_SOURCES) {
             val sourceId = getId(i)
-            val preferences = (sourceManager.get(sourceId) as ConfigurableAnimeSource).sourcePreferences()
+            // FOX --> a missing extension must not crash the interceptor (Ranger round 6 L5)
+            val preferences = (sourceManager.get(sourceId) as? ConfigurableAnimeSource)
+                ?.sourcePreferences()
+                ?: continue
+            // FOX <--
             val sourceUserId = preferences.getString("user_id", "")
 
             if (sourceUserId.isNullOrEmpty()) {

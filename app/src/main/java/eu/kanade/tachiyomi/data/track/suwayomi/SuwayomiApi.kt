@@ -84,18 +84,24 @@ class SuwayomiApi(private val trackId: Long) {
                 .awaitSuccess()
                 .parseAs<List<ChapterDataClass>>()
         }
-        val lastChapterIndex = chapters.first { it.chapterNumber == track.last_chapter_read }.index
+        // FOX --> a missing chapter number must not crash the progress update (Ranger round 7 L6)
+        val lastChapter = chapters.firstOrNull { it.chapterNumber == track.last_chapter_read }
+            ?: chapters.filter { it.chapterNumber <= track.last_chapter_read }
+                .maxByOrNull { it.chapterNumber }
+        // FOX <--
 
-        client.newCall(
-            PUT(
-                "$url/chapter/$lastChapterIndex",
-                headers,
-                FormBody.Builder(Charset.forName("utf8"))
-                    .add("markPrevRead", "true")
-                    .add("read", "true")
-                    .build(),
-            ),
-        ).awaitSuccess()
+        if (lastChapter != null) {
+            client.newCall(
+                PUT(
+                    "$url/chapter/${lastChapter.index}",
+                    headers,
+                    FormBody.Builder(Charset.forName("utf8"))
+                        .add("markPrevRead", "true")
+                        .add("read", "true")
+                        .build(),
+                ),
+            ).awaitSuccess()
+        }
 
         return getTrackSearch(track.tracking_url)
     }

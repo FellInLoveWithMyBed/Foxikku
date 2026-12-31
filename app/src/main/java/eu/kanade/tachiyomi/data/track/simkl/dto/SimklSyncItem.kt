@@ -33,15 +33,17 @@ data class SimklSyncItem(
     @SerialName("user_rating")
     val userRating: Int?,
 ) {
-    fun toAnimeTrack(typeName: String, type: String, statusString: String): AnimeTrack {
-        val resultData = getFromType(typeName)
+    fun toAnimeTrack(typeName: String, type: String, statusString: String): AnimeTrack? {
+        // FOX --> missing show/movie or counts must not crash a library sync (Ranger round 7 L3)
+        val resultData = getFromType(typeName) ?: return null
+        // FOX <--
 
         return AnimeTrack.create(TrackerManager.SIMKL).apply {
             title = resultData.title
             remote_id = resultData.ids.simkl
             if (typeName != "movie") {
-                total_episodes = totalEpisodesCount!!
-                last_episode_seen = watchedEpisodesCount!!
+                total_episodes = totalEpisodesCount ?: 0L
+                last_episode_seen = watchedEpisodesCount ?: 0.0
             } else {
                 total_episodes = 1
                 last_episode_seen = if (statusString == "completed") 1.0 else 0.0
@@ -52,11 +54,12 @@ data class SimklSyncItem(
         }
     }
 
-    fun getFromType(typeName: String): SimklSyncResultItem {
+    fun getFromType(typeName: String): SimklSyncResultItem? {
         return when (typeName) {
-            "show" -> show!!
-            "movie" -> movie!!
-            else -> throw Exception("Unknown type: $typeName")
+            "show" -> show
+            "movie" -> movie
+            "anime" -> show
+            else -> null
         }
     }
 }

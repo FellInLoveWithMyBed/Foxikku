@@ -27,7 +27,9 @@ data class ALSearchItem(
         startDateFuzzy = startDate.toEpochMilli(),
         totalChapters = chapters ?: 0,
         averageScore = averageScore ?: -1,
-        staff = staff!!,
+        // FOX --> missing staff/studios must not crash a search result (Ranger round 7 L3)
+        staff = staff ?: ALStaff(emptyList()),
+        // FOX <--
     )
 
     fun toALAnime(): ALAnime = ALAnime(
@@ -40,7 +42,9 @@ data class ALSearchItem(
         startDateFuzzy = startDate.toEpochMilli(),
         totalEpisodes = episodes ?: 0,
         averageScore = averageScore ?: -1,
-        studios = studios!!,
+        // FOX --> missing staff/studios must not crash a search result (Ranger round 7 L3)
+        studios = studios ?: ALStudios(emptyList()),
+        // FOX <--
     )
 }
 

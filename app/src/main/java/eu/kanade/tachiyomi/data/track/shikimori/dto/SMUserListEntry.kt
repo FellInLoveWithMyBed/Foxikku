@@ -9,8 +9,9 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class SMUserListEntry(
     val id: Long,
-    val chapters: Double,
-    val episodes: Double,
+    // FOX --> ongoing titles have null chapters/episodes (Ranger round 7 M2)
+    val chapters: Double? = 0.0,
+    val episodes: Double? = 0.0,
     val score: Int,
     val status: String,
 ) {
@@ -18,9 +19,9 @@ data class SMUserListEntry(
         return MangaTrack.create(trackId).apply {
             title = manga.name
             remote_id = this@SMUserListEntry.id
-            total_chapters = manga.chapters!!
+            total_chapters = manga.chapters ?: 0L
             library_id = this@SMUserListEntry.id
-            last_chapter_read = this@SMUserListEntry.chapters
+            last_chapter_read = this@SMUserListEntry.chapters ?: 0.0
             score = this@SMUserListEntry.score.toDouble()
             status = toTrackStatus(this@SMUserListEntry.status)
             tracking_url = ShikimoriApi.BASE_URL + manga.url
@@ -31,9 +32,9 @@ data class SMUserListEntry(
         return AnimeTrack.create(trackId).apply {
             title = anime.name
             remote_id = this@SMUserListEntry.id
-            total_episodes = anime.episodes!!
+            total_episodes = anime.episodes ?: 0L
             library_id = this@SMUserListEntry.id
-            last_episode_seen = this@SMUserListEntry.episodes
+            last_episode_seen = this@SMUserListEntry.episodes ?: 0.0
             score = this@SMUserListEntry.score.toDouble()
             status = toTrackStatus(this@SMUserListEntry.status)
             tracking_url = ShikimoriApi.BASE_URL + anime.url

@@ -32,7 +32,9 @@ fun MURecord.toTrackSearch(id: Long): MangaTrackSearch {
         summary = this@toTrackSearch.description?.htmlDecode() ?: ""
         tracking_url = this@toTrackSearch.url ?: ""
         publishing_status = ""
-        publishing_type = this@toTrackSearch.type.toString()
-        start_date = this@toTrackSearch.year.toString()
+        // FOX --> missing type or year shows nothing instead of the text "null" (Ranger round 8 L4)
+        publishing_type = this@toTrackSearch.type ?: ""
+        start_date = this@toTrackSearch.year ?: ""
+        // FOX <--
     }
 }

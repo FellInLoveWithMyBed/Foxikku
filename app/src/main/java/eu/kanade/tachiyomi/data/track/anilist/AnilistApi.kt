@@ -72,7 +72,10 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
                     .awaitSuccess()
                     .parseAs<ALAddEntryResult>()
                     .let {
+                        // FOX --> keep the returned list entry id (Ranger round 7 L7)
+                        track.library_id = it.data.entry.id
                         track
+                        // FOX <--
                     }
             }
         }
@@ -165,7 +168,10 @@ class AnilistApi(val client: OkHttpClient, interceptor: AnilistInterceptor) {
                     .awaitSuccess()
                     .parseAs<ALAddEntryResult>()
                     .let {
+                        // FOX --> keep the returned list entry id (Ranger round 7 L7)
+                        track.library_id = it.data.entry.id
                         track
+                        // FOX <--
                     }
             }
         }

@@ -5,6 +5,7 @@ import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.data.track.anilist.Anilist
 import eu.kanade.tachiyomi.data.track.anilist.AnilistApi
 import eu.kanade.tachiyomi.data.track.model.AnimeTrackSearch
+import eu.kanade.tachiyomi.data.track.unknownTrackerStatus
 import eu.kanade.tachiyomi.util.lang.htmlDecode
 import java.text.SimpleDateFormat
 import java.util.Locale
@@ -71,6 +72,7 @@ data class ALUserAnime(
         private = this@ALUserAnime.private
     }
 
+    // FOX --> unknown list status falls back to plan to watch instead of throwing (Ranger round 8 L2)
     private fun toTrackStatus() = when (listStatus) {
         "CURRENT" -> Anilist.WATCHING
         "COMPLETED" -> Anilist.COMPLETED
@@ -78,6 +80,6 @@ data class ALUserAnime(
         "DROPPED" -> Anilist.DROPPED
         "PLANNING" -> Anilist.PLAN_TO_WATCH
         "REPEATING" -> Anilist.REWATCHING
-        else -> throw NotImplementedError("Unknown status: $listStatus")
+        else -> unknownTrackerStatus(listStatus, Anilist.PLAN_TO_WATCH)
     }
 }

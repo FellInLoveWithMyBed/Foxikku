@@ -31,7 +31,9 @@ class JellyfinApi(
         withIOContext {
             try {
                 val httpUrl = url.toHttpUrl()
-                val fragment = httpUrl.fragment!!
+                // FOX --> a URL without a fragment is a single item, not a crash (Ranger round 7 L2)
+                val fragment = httpUrl.fragment.orEmpty()
+                // FOX <--
 
                 val track = with(json) {
                     client.newCall(GET(url))
@@ -67,8 +69,10 @@ class JellyfinApi(
         }
     }
 
-    private fun getEpisodesUrl(url: HttpUrl): HttpUrl {
-        val fragment = url.fragment!!
+    private fun getEpisodesUrl(url: HttpUrl): HttpUrl? {
+        // FOX --> no fragment means no series id to build the episode URL (Ranger round 7 L2)
+        val fragment = url.fragment ?: return null
+        // FOX <--
 
         return url.newBuilder().apply {
             encodedPath("/")
@@ -85,15 +89,27 @@ class JellyfinApi(
     }
 
     private suspend fun getTrackFromSeries(track: AnimeTrackSearch, url: HttpUrl): AnimeTrackSearch {
-        val episodesUrl = getEpisodesUrl(url)
-
+        // FOX --> missing fragment or empty episode list must not crash (Ranger round 7 L2)
+        val episodesUrl = getEpisodesUrl(url) ?: return track
+        // FOX <--
         val episodes = with(json) {
             client.newCall(GET(episodesUrl))
                 .awaitSuccess()
                 .parseAs<JFItemList>()
         }.items
 
-        val totalEpisodes = episodes.last().indexNumber!!
+        // FOX --> empty episode list or null index numbers must not crash (Ranger round 7 L2)
+        if (episodes.isEmpty()) {
+            return track.apply {
+                this.total_episodes = 0
+                this.last_episode_seen = 0.0
+                this.status = Jellyfin.UNSEEN
+            }
+        }
+        // FOX <--
+
+        val totalEpisodes = episodes.mapNotNull { it.indexNumber }.maxOrNull()?.toLong()
+            ?: episodes.size.toLong()
         val firstUnwatched = episodes.indexOfFirst { !it.userData.played }
 
         if (firstUnwatched == 0) {
@@ -112,7 +128,9 @@ class JellyfinApi(
             }
         }
 
-        val lastContinuousSeen = episodes[firstUnwatched - 1].indexNumber!!
+        // FOX --> null index number falls back to the episode position (Ranger round 7 L2)
+        val lastContinuousSeen = episodes[firstUnwatched - 1].indexNumber ?: firstUnwatched
+        // FOX <--
 
         return track.apply {
             this.total_episodes = totalEpisodes
@@ -123,22 +141,25 @@ class JellyfinApi(
 
     suspend fun updateProgress(track: AnimeTrack): AnimeTrack {
         val httpUrl = track.tracking_url.toHttpUrl()
-        val fragment = httpUrl.fragment!!
+        // FOX --> missing fragment, missing episode URL and null index numbers are safe (Ranger round 7 L2)
+        val fragment = httpUrl.fragment ?: return getTrackSearch(track.tracking_url)
 
         val itemId = if (fragment.startsWith("movie")) {
             httpUrl.pathSegments.last()
         } else {
-            val episodesUrl = getEpisodesUrl(httpUrl)
-            val episodes = with(json) {
-                client.newCall(GET(episodesUrl))
-                    .awaitSuccess()
-                    .parseAs<JFItemList>()
-            }.items
+            getEpisodesUrl(httpUrl)?.let { episodesUrl ->
+                val episodes = with(json) {
+                    client.newCall(GET(episodesUrl))
+                        .awaitSuccess()
+                        .parseAs<JFItemList>()
+                }.items
 
-            episodes.firstOrNull {
-                it.indexNumber!!.equalsTo(track.last_episode_seen)
-            }?.id
+                episodes.firstOrNull {
+                    it.indexNumber?.toLong()?.equalsTo(track.last_episode_seen) == true
+                }?.id
+            }
         }
+        // FOX <--
 
         if (itemId != null) {
             val time = DATE_FORMATTER.format(Date())

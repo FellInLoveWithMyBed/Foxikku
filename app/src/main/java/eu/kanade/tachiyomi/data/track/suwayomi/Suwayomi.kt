@@ -69,9 +69,9 @@ class Suwayomi(id: Long) : BaseTracker(id, "Suwayomi"), EnhancedMangaTracker, Ma
         return track
     }
 
-    override suspend fun searchManga(query: String): List<MangaTrackSearch> {
-        TODO("Not yet implemented")
-    }
+    // FOX --> Suwayomi has no title search endpoint; return no results instead of throwing (Ranger round 6 L9)
+    override suspend fun searchManga(query: String): List<MangaTrackSearch> = emptyList()
+    // FOX <--
 
     override suspend fun refresh(track: MangaTrack): MangaTrack {
         val remoteTrack = api.getTrackSearch(track.tracking_url)

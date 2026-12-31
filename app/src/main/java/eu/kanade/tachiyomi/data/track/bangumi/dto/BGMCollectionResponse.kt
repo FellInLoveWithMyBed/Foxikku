@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.data.track.bangumi.dto
 
 import eu.kanade.tachiyomi.data.track.bangumi.Bangumi
+import eu.kanade.tachiyomi.data.track.unknownTrackerStatus
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -15,13 +16,14 @@ data class BGMCollectionResponse(
     val private: Boolean = false,
     val subject: BGMSlimSubject? = null,
 ) {
+    // FOX --> unknown or null type falls back to plan to read instead of throwing (Ranger round 7 L4)
     fun getStatus(): Long = when (type) {
         1 -> Bangumi.PLAN_TO_READ
         2 -> Bangumi.COMPLETED
         3 -> Bangumi.READING
         4 -> Bangumi.ON_HOLD
         5 -> Bangumi.DROPPED
-        else -> throw NotImplementedError("Unknown status: $type")
+        else -> unknownTrackerStatus(type, Bangumi.PLAN_TO_READ)
     }
 }
 

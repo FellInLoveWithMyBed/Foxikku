@@ -104,20 +104,27 @@ class KavitaApi(private val client: OkHttpClient, interceptor: KavitaInterceptor
     private fun getTotalChapters(url: String): Long {
         val requestUrl = getApiVolumesUrl(url)
         try {
-            val listVolumeDto = with(json) {
-                authClient.newCall(GET(requestUrl))
-                    .execute()
-                    .parseAs<List<VolumeDto>>()
-            }
+            // FOX --> close the response and handle empty volumes or null chapter numbers (Ranger round 7 L5)
+            val listVolumeDto = authClient.newCall(GET(requestUrl))
+                .execute()
+                .use { response ->
+                    with(json) {
+                        response.parseAs<List<VolumeDto>>()
+                    }
+                }
             var volumeNumber = 0L
             var maxChapterNumber = 0L
             for (volume in listVolumeDto) {
-                if (volume.chapters.maxOf { it.number!!.toFloat() } == 0f) {
+                val maxInVolume = volume.chapters
+                    .mapNotNull { it.number?.toFloatOrNull() }
+                    .maxOrNull() ?: 0f
+                if (maxInVolume == 0f) {
                     volumeNumber++
-                } else if (maxChapterNumber < volume.chapters.maxOf { it.number!!.toFloat() }) {
-                    maxChapterNumber = volume.chapters.maxOf { it.number!!.toFloat().toLong() }
+                } else if (maxChapterNumber < maxInVolume) {
+                    maxChapterNumber = maxInVolume.toLong()
                 }
             }
+            // FOX <--
 
             return if (maxChapterNumber > volumeNumber) maxChapterNumber else volumeNumber
         } catch (e: Exception) {
@@ -133,7 +140,9 @@ class KavitaApi(private val client: OkHttpClient, interceptor: KavitaInterceptor
             with(json) {
                 authClient.newCall(GET(requestUrl)).execute().use {
                     if (it.code == 200) {
-                        return it.parseAs<ChapterDto>().number!!.replace(",", ".").toDouble()
+                        // FOX --> null or non-numeric chapter number means unknown progress (Ranger round 7 L5)
+                        return it.parseAs<ChapterDto>().number?.replace(",", ".")?.toDoubleOrNull() ?: 0.0
+                        // FOX <--
                     }
                     if (it.code == 204) {
                         return 0.0

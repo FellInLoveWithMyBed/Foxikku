@@ -24,7 +24,9 @@ data class SMEntry(
         return MangaTrackSearch.create(trackId).apply {
             remote_id = this@SMEntry.id
             title = name
-            total_chapters = chapters!!
+            // FOX --> ongoing titles have null chapters/episodes, treat as unknown count (Ranger round 7 M2)
+            total_chapters = chapters ?: 0L
+            // FOX <--
             cover_url = ShikimoriApi.BASE_URL + image.preview
             summary = ""
             score = this@SMEntry.score
@@ -39,7 +41,9 @@ data class SMEntry(
         return AnimeTrackSearch.create(trackId).apply {
             remote_id = this@SMEntry.id
             title = name
-            total_episodes = episodes!!
+            // FOX --> ongoing titles have null chapters/episodes, treat as unknown count (Ranger round 7 M2)
+            total_episodes = episodes ?: 0L
+            // FOX <--
             cover_url = ShikimoriApi.BASE_URL + image.preview
             summary = ""
             score = this@SMEntry.score

@@ -25,7 +25,9 @@ data class SimklSearchResult(
     fun toTrackSearch(fallbackType: String): AnimeTrackSearch {
         return AnimeTrackSearch.create(TrackerManager.SIMKL).apply {
             remote_id = ids.simklId
-            title = titleRomaji ?: this@SimklSearchResult.title!!
+            // FOX --> missing titles must not crash a search result (Ranger round 7 L3)
+            title = titleRomaji ?: this@SimklSearchResult.title ?: ""
+            // FOX <--
             total_episodes = epCount ?: 1
             cover_url = poster?.let { "$POSTERS_URL${it}_m.webp" } ?: ""
             summary = allTitles?.joinToString("\n", prefix = "All titles:\n") ?: ""

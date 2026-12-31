@@ -6,6 +6,7 @@ import eu.kanade.tachiyomi.data.track.kitsu.KitsuApi
 import eu.kanade.tachiyomi.data.track.kitsu.KitsuDateHelper
 import eu.kanade.tachiyomi.data.track.model.AnimeTrackSearch
 import eu.kanade.tachiyomi.data.track.model.MangaTrackSearch
+import eu.kanade.tachiyomi.data.track.unknownTrackerStatus
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -19,27 +20,30 @@ data class KitsuListSearchResult(
 
         val userData = data[0]
         val userDataAttrs = userData.attributes
-        val manga = included[0].attributes
+        val manga = included[0]
 
         return MangaTrackSearch.create(TrackerManager.KITSU).apply {
             remote_id = userData.id
-            title = manga.canonicalTitle
-            total_chapters = manga.chapterCount ?: 0
-            cover_url = manga.posterImage?.original ?: ""
-            summary = manga.synopsis ?: ""
-            tracking_url = KitsuApi.mangaUrl(remote_id)
-            publishing_status = manga.status
-            publishing_type = manga.mangaType ?: ""
+            title = manga.attributes.canonicalTitle
+            total_chapters = manga.attributes.chapterCount ?: 0
+            cover_url = manga.attributes.posterImage?.original ?: ""
+            summary = manga.attributes.synopsis ?: ""
+            // FOX --> the Kitsu link uses the media id, not the library entry id (Ranger round 8 L3)
+            tracking_url = KitsuApi.mangaUrl(manga.id)
+            // FOX <--
+            publishing_status = manga.attributes.status
+            publishing_type = manga.attributes.mangaType ?: ""
             start_date = userDataAttrs.startedAt ?: ""
             started_reading_date = KitsuDateHelper.parse(userDataAttrs.startedAt)
             finished_reading_date = KitsuDateHelper.parse(userDataAttrs.finishedAt)
+            // FOX --> unknown status falls back to planned instead of throwing (Ranger round 8 L2)
             status = when (userDataAttrs.status) {
                 "current" -> Kitsu.READING
                 "completed" -> Kitsu.COMPLETED
                 "on_hold" -> Kitsu.ON_HOLD
                 "dropped" -> Kitsu.DROPPED
                 "planned" -> Kitsu.PLAN_TO_READ
-                else -> throw Exception("Unknown status")
+                else -> unknownTrackerStatus(userDataAttrs.status, Kitsu.PLAN_TO_READ)
             }
             score = userDataAttrs.ratingTwenty?.let { it / 2.0 } ?: 0.0
             last_chapter_read = userDataAttrs.progress.toDouble()
@@ -53,27 +57,30 @@ data class KitsuListSearchResult(
 
         val userData = data[0]
         val userDataAttrs = userData.attributes
-        val anime = included[0].attributes
+        val anime = included[0]
 
         return AnimeTrackSearch.create(TrackerManager.KITSU).apply {
             remote_id = userData.id
-            title = anime.canonicalTitle
-            total_episodes = anime.episodeCount ?: 0
-            cover_url = anime.posterImage?.original ?: ""
-            summary = anime.synopsis ?: ""
-            tracking_url = KitsuApi.animeUrl(remote_id)
-            publishing_status = anime.status
-            publishing_type = anime.showType ?: ""
+            title = anime.attributes.canonicalTitle
+            total_episodes = anime.attributes.episodeCount ?: 0
+            cover_url = anime.attributes.posterImage?.original ?: ""
+            summary = anime.attributes.synopsis ?: ""
+            // FOX --> the Kitsu link uses the media id, not the library entry id (Ranger round 8 L3)
+            tracking_url = KitsuApi.animeUrl(anime.id)
+            // FOX <--
+            publishing_status = anime.attributes.status
+            publishing_type = anime.attributes.showType ?: ""
             start_date = userDataAttrs.startedAt ?: ""
             started_watching_date = KitsuDateHelper.parse(userDataAttrs.startedAt)
             finished_watching_date = KitsuDateHelper.parse(userDataAttrs.finishedAt)
+            // FOX --> unknown status falls back to planned instead of throwing (Ranger round 8 L2)
             status = when (userDataAttrs.status) {
                 "current" -> Kitsu.WATCHING
                 "completed" -> Kitsu.COMPLETED
                 "on_hold" -> Kitsu.ON_HOLD
                 "dropped" -> Kitsu.DROPPED
                 "planned" -> Kitsu.PLAN_TO_WATCH
-                else -> throw Exception("Unknown status")
+                else -> unknownTrackerStatus(userDataAttrs.status, Kitsu.PLAN_TO_WATCH)
             }
             score = userDataAttrs.ratingTwenty?.let { it / 2.0 } ?: 0.0
             last_episode_seen = userDataAttrs.progress.toDouble()

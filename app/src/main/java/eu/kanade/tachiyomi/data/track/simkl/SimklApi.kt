@@ -196,11 +196,15 @@ class SimklApi(private val client: OkHttpClient, interceptor: SimklInterceptor) 
                     .parseAs<SimklSyncResult?>()
                     ?.getFromType(queryType)
                     ?.firstOrNull { item ->
-                        item.getFromType(typeName).ids.simkl == track.remote_id
+                        // FOX --> null-safe DTO lookup (Ranger round 7 L3)
+                        item.getFromType(typeName)?.ids?.simkl == track.remote_id
+                        // FOX <--
                     } ?: return@withIOContext null
             }
 
-            listAnime.toAnimeTrack(typeName, type, status)
+            // FOX --> an item without media data is skipped (Ranger round 7 L3)
+            listAnime.toAnimeTrack(typeName, type, status) ?: return@withIOContext null
+            // FOX <--
         }
     }
 

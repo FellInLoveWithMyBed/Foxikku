@@ -2,7 +2,9 @@ package eu.kanade.tachiyomi.data.track.shikimori
 
 import eu.kanade.tachiyomi.data.database.models.anime.AnimeTrack
 import eu.kanade.tachiyomi.data.database.models.manga.MangaTrack
+import eu.kanade.tachiyomi.data.track.unknownTrackerStatus
 
+// FOX --> unknown status falls back to planned instead of throwing (Ranger round 7 L4)
 fun MangaTrack.toShikimoriStatus() = when (status) {
     Shikimori.READING -> "watching"
     Shikimori.COMPLETED -> "completed"
@@ -10,7 +12,7 @@ fun MangaTrack.toShikimoriStatus() = when (status) {
     Shikimori.DROPPED -> "dropped"
     Shikimori.PLAN_TO_READ -> "planned"
     Shikimori.REREADING -> "rewatching"
-    else -> throw NotImplementedError("Unknown status: $status")
+    else -> "planned"
 }
 
 fun AnimeTrack.toShikimoriStatus() = when (status) {
@@ -20,7 +22,7 @@ fun AnimeTrack.toShikimoriStatus() = when (status) {
     Shikimori.DROPPED -> "dropped"
     Shikimori.PLAN_TO_READ -> "planned"
     Shikimori.REREADING -> "rewatching"
-    else -> throw NotImplementedError("Unknown status: $status")
+    else -> "planned"
 }
 
 fun toTrackStatus(status: String) = when (status) {
@@ -30,5 +32,5 @@ fun toTrackStatus(status: String) = when (status) {
     "dropped" -> Shikimori.DROPPED
     "planned" -> Shikimori.PLAN_TO_READ
     "rewatching" -> Shikimori.REREADING
-    else -> throw NotImplementedError("Unknown status: $status")
+    else -> unknownTrackerStatus(status, Shikimori.PLAN_TO_READ)
 }

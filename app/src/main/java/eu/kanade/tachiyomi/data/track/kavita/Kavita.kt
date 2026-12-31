@@ -78,9 +78,9 @@ class Kavita(id: Long) : BaseTracker(id, "Kavita"), EnhancedMangaTracker, MangaT
         return track
     }
 
-    override suspend fun searchManga(query: String): List<MangaTrackSearch> {
-        TODO("Not yet implemented: search")
-    }
+    // FOX --> Kavita has no title search endpoint; return no results instead of throwing (Ranger round 6 L9)
+    override suspend fun searchManga(query: String): List<MangaTrackSearch> = emptyList()
+    // FOX <--
 
     override suspend fun refresh(track: MangaTrack): MangaTrack {
         val remoteTrack = api.getTrackSearch(track.tracking_url)
@@ -128,7 +128,11 @@ class Kavita(id: Long) : BaseTracker(id, "Kavita"), EnhancedMangaTracker, MangaT
                 (0..7).map { bytes[it].toLong() and 0xff shl 8 * (7 - it) }
                     .reduce(Long::or) and Long.MAX_VALUE
             }
-            val preferences = (sourceManager.get(sourceId) as ConfigurableSource).sourcePreferences()
+            // FOX --> a missing extension must not crash login/token load (Ranger round 6 L5)
+            val preferences = (sourceManager.get(sourceId) as? ConfigurableSource)
+                ?.sourcePreferences()
+                ?: continue
+            // FOX <--
 
             val prefApiUrl = preferences.getString("APIURL", "")
             val prefApiKey = preferences.getString("APIKEY", "")
