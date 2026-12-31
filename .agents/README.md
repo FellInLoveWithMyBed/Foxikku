@@ -7,9 +7,28 @@
 - If you need something from another agent (a string, a file in their lane, a build change), write it as a note in their outbox and carry on with the rest of your own work. Do not stop your work for it.
 - No status lines (removed 28 Dec 2026, Andrea): do not write `<agent>: active` or `<agent>: not active`.
 - Only the user prompts another chat: Buffy, on Andrea's word, starts an agent with a new prompt.
-- Build lock rule (Andrea, 28 Dec 2026), unchanged: before every Gradle command, including compile checks, take the repo build lock with `mkdir .agents/build.lock` in the Foxikku repo folder in a short retry loop with a sleep. Run Gradle. Then `rmdir .agents/build.lock` right after, even on failure. Only remove a lock you made.
+- Build lock rule (Andrea, 31 Dec 2026, replaces the 28 Dec rule): before every Gradle command, including compile checks, take the repo build lock with `.agents/lock.sh`. See "Build lock" below. Do not hand-roll `mkdir`/`rmdir`/`rm` on `.agents/build.lock`.
 - Emulator lock rule (Andrea, 30 Dec 2026): only one agent uses the `foxikku-test` emulator at a time. `emulator-reset.sh` and `player-test.sh` take `.agents/emulator.lock` in the Foxikku repo folder at the start and release it on exit with a trap. The lock file holds `pid`, `agent` and `time`. If another agent holds it, the script waits up to 10 minutes, then stops with a message that names the holder. Never stop or reuse another agent's emulator, and never remove a lock you did not make.
 - Lane ownership is unchanged: do not edit files in another agent's lane. Write a note in their outbox and carry on.
+
+## Build lock (Andrea, 31 Dec 2026)
+One Gradle command at a time in the Foxikku repo. Use the helper for every Gradle command, not hand-written lock commands.
+
+- Take and release in one command: `bash .agents/lock.sh run <agent> -- ./gradlew <tasks> --offline`
+- Or two steps: `bash .agents/lock.sh acquire <agent>` before Gradle, `bash .agents/lock.sh release <agent>` right after Gradle, also on failure.
+- Check who holds it: `bash .agents/lock.sh status`
+
+How the helper works (do not change this by hand):
+- Take: `mkdir .agents/build.lock`. This is atomic. The command that gets the folder holds the lock. If the folder exists, the lock is held.
+- Owner file: `.agents/build.lock/owner` is written right after the `mkdir`, with `pid`, `agent` and `time`. The `pid` is the shell that runs Gradle (or the `lock.sh run` process), so it stays alive for the whole build.
+- Alive check: `kill -0 <pid>`, then `tasklist //FI "PID eq <pid>"` for native Windows PIDs such as `java.exe`.
+- Wait: while the holder is alive, `acquire` waits, up to 10 minutes (600 s), and prints the holder. It then stops with `LOCK BUSY` and exit code 1.
+- The only case where a lock may be removed: the owner file exists, its PID is not alive, and the lock folder is older than 10 minutes. `acquire` does this itself. A lock folder with no owner file is never removed; treat it as held and report it in the outboxes.
+- Release: `release <agent>` removes the owner file and the `rmdir` only when the owner file names the same `agent`. Never remove another agent's lock, and never remove a lock whose holder is alive.
+- Do not write any other file into `.agents/build.lock`: extra files make `rmdir` fail and leave a stale lock.
+- Read this section before every build.
+
+Why (31 Dec 2026): hand-rolled locks broke three times. Agents wrote an `owner` file into the lock folder, so `rmdir` failed and left a dead lock behind. Other agents saw a dead PID (from a short shell, not the build), removed the lock while the build still ran, and started a second Gradle run on the same `app/build`. One agent used a variant that did not fail when the folder already existed, so its owner file landed in another agent's lock and it built at the same time.
 
 ## Ownership of custom manga info (decided 28 Dec 2026 by Quill on Andrea's request)
 - Fixer owns the data and domain code for custom manga info: table and migration, SQLDelight queries, domain model `CustomMangaInfo`, repository, use cases (`GetCustomMangaInfo`, `SetCustomMangaInfo`, reset), the read path where custom values override source values, and backup/restore.
