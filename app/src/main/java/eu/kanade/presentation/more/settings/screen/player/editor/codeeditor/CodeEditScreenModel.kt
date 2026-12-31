@@ -8,13 +8,15 @@ import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.util.system.toast
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import logcat.LogPriority
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
-import tachiyomi.core.common.util.lang.launchNonCancellable
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.storage.service.StorageManager
@@ -121,8 +123,8 @@ class CodeEditScreenModel(
             return
         }
 
-        // FOX --> the file write runs on IO and is not cancelled when the screen closes; the toast shows on main
-        screenModelScope.launchNonCancellable {
+        // FOX --> write on IO with a NonCancellable job; starts and finishes even if the screen closes at once
+        screenModelScope.launch(NonCancellable + Dispatchers.IO) {
             try {
                 file.openOutputStream()
                     .also { (it as? FileOutputStream)?.channel?.truncate(0) }
