@@ -1,7 +1,9 @@
 package eu.kanade.tachiyomi.data.backup.restore.restorers
 
 import eu.kanade.tachiyomi.data.backup.models.BackupExtensionRepos
+import mihon.core.migration.migrations.DefaultExtensionReposMigration
 import mihon.domain.extensionrepo.manga.interactor.GetMangaExtensionRepo
+import mihon.domain.extensionrepo.manga.repository.MangaExtensionRepoRepository
 import tachiyomi.data.handlers.manga.MangaDatabaseHandler
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -9,6 +11,7 @@ import uy.kohesive.injekt.api.get
 class MangaExtensionRepoRestorer(
     private val mangaHandler: MangaDatabaseHandler = Injekt.get(),
     private val getExtensionRepos: GetMangaExtensionRepo = Injekt.get(),
+    private val mangaExtensionRepoRepository: MangaExtensionRepoRepository = Injekt.get(),
 ) {
 
     suspend operator fun invoke(
@@ -19,20 +22,35 @@ class MangaExtensionRepoRestorer(
         val existingReposByUrl = dbRepos.associateBy { it.baseUrl }
         val urlExists = existingReposByUrl[backupRepo.baseUrl]
         val shaExists = existingReposBySHA[backupRepo.signingKeyFingerprint]
-        if (urlExists != null && urlExists.signingKeyFingerprint != backupRepo.signingKeyFingerprint) {
-            error("Already Exists with different signing key fingerprint")
-        } else if (shaExists != null) {
-            error("${shaExists.name} has the same signing key fingerprint")
-        } else {
-            mangaHandler.await {
-                extension_reposQueries.insert(
-                    backupRepo.baseUrl,
-                    backupRepo.name,
-                    backupRepo.shortName,
-                    backupRepo.website,
-                    backupRepo.signingKeyFingerprint,
-                )
+        if (urlExists != null) {
+            if (urlExists.signingKeyFingerprint != backupRepo.signingKeyFingerprint) {
+                error("Already Exists with different signing key fingerprint")
             }
+            // FOX --> same URL and same key: the repo is already there, nothing to restore
+            return
+            // FOX <--
+        }
+        if (shaExists != null) {
+            error("${shaExists.name} has the same signing key fingerprint")
+        }
+        mangaHandler.await {
+            extension_reposQueries.insert(
+                backupRepo.baseUrl,
+                backupRepo.name,
+                backupRepo.shortName,
+                backupRepo.website,
+                backupRepo.signingKeyFingerprint,
+            )
         }
     }
+
+    // FOX --> after a restore, drop a seeded default repo that the restored backup does not have.
+    // A backup with any form of the default repo keeps it, so a differing URL form cannot lose it.
+    suspend fun removeDefaultReposMissingFrom(backupBaseUrls: Collection<String>) {
+        if (backupBaseUrls.any(DefaultExtensionReposMigration::isDefaultMangaRepo)) return
+        mangaExtensionRepoRepository.getAll()
+            .filter { DefaultExtensionReposMigration.isDefaultMangaRepo(it.baseUrl) }
+            .forEach { mangaExtensionRepoRepository.deleteRepo(it.baseUrl) }
+    }
+    // FOX <--
 }

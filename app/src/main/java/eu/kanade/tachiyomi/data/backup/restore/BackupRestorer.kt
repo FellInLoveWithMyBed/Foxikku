@@ -314,6 +314,16 @@ class BackupRestorer(
                 )
             }
 
+        // FOX --> drop a seeded default store that the restored backup does not have
+        try {
+            animeExtensionStoreRestorer.removeDefaultStoresMissingFrom(
+                backupAnimeExtensionStores.map { it.indexUrl },
+            )
+        } catch (e: Exception) {
+            recordError("Error Removing Default Anime Repo: ${e.message}")
+        }
+        // FOX <--
+
         backupMangaExtensionRepo
             .forEach {
                 ensureActive()
@@ -332,6 +342,16 @@ class BackupRestorer(
                     isSync,
                 )
             }
+
+        // FOX --> drop a seeded default repo that the restored backup does not have
+        try {
+            mangaExtensionRepoRestorer.removeDefaultReposMissingFrom(
+                backupMangaExtensionRepo.map { it.baseUrl },
+            )
+        } catch (e: Exception) {
+            recordError("Error Removing Default Manga Repo: ${e.message}")
+        }
+        // FOX <--
     }
 
     private fun CoroutineScope.restoreCustomButtons(customButtons: List<BackupCustomButtons>) =

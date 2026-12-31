@@ -1,6 +1,8 @@
 // FOX --> default extension repos for a fresh setup
 package mihon.core.migration.migrations
 
+import kotlinx.coroutines.CancellationException
+import logcat.LogPriority
 import mihon.core.migration.Migration
 import mihon.core.migration.MigrationContext
 import mihon.domain.extension.anime.model.AnimeExtensionStore
@@ -8,11 +10,16 @@ import mihon.domain.extension.anime.repository.AnimeExtensionStoreRepository
 import mihon.domain.extensionrepo.manga.repository.MangaExtensionRepoRepository
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
+import tachiyomi.core.common.util.system.logcat
+import java.net.URI
 
 /**
  * Adds the default anime and manga extension repos once. It is an ALWAYS migration, because a
  * fresh install (old version code 0) runs only ALWAYS migrations. The saved flag stops it from
  * adding the repos again after the user removes them.
+ *
+ * A failing insert is logged and skipped, and the flag is still set, so the migration never
+ * stops the migration chain or the app start.
  */
 class DefaultExtensionReposMigration : Migration {
     override val version = Migration.ALWAYS
@@ -23,26 +30,66 @@ class DefaultExtensionReposMigration : Migration {
         val mangaRepository = migrationContext.get<MangaExtensionRepoRepository>() ?: return false
 
         val seeded = preferenceStore.getBoolean(Preference.appStateKey(SEEDED_KEY), false)
-        if (seeded.get()) return false
+        return addDefaults(animeRepository, mangaRepository, seeded.get()) { seeded.set(true) }
+    }
 
-        val animeUrls = animeRepository.getAll().map { it.indexUrl }
-        if (animeUrls.none(::isDefaultAnimeRepo)) {
-            animeRepository.upsert(DEFAULT_ANIME_STORE)
+    /**
+     * Adds each default repo that is not there yet. Each insert has its own try/catch, so one
+     * failure does not stop the other repo or the app start. The flag is set even when an insert
+     * fails, so a broken insert cannot loop on every start.
+     */
+    internal suspend fun addDefaults(
+        animeRepository: AnimeExtensionStoreRepository,
+        mangaRepository: MangaExtensionRepoRepository,
+        alreadySeeded: Boolean,
+        markSeeded: () -> Unit,
+    ): Boolean {
+        if (alreadySeeded) return false
+
+        try {
+            val animeUrls = animeRepository.getAll().map { it.indexUrl }
+            if (animeUrls.none(::isDefaultAnimeRepo)) {
+                animeRepository.upsert(DEFAULT_ANIME_STORE)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logFailure("Failed to add the default anime extension repo", e)
         }
 
-        val mangaUrls = mangaRepository.getAll().map { it.baseUrl }
-        if (mangaUrls.none(::isDefaultMangaRepo)) {
-            mangaRepository.insertRepo(
-                baseUrl = DEFAULT_MANGA_REPO_BASE_URL,
-                name = DEFAULT_MANGA_REPO_NAME,
-                shortName = DEFAULT_MANGA_REPO_SHORT_NAME,
-                website = DEFAULT_MANGA_REPO_WEBSITE,
-                signingKeyFingerprint = DEFAULT_MANGA_REPO_SIGNING_KEY,
-            )
+        try {
+            val mangaUrls = mangaRepository.getAll().map { it.baseUrl }
+            if (mangaUrls.none(::isDefaultMangaRepo)) {
+                mangaRepository.insertRepo(
+                    baseUrl = DEFAULT_MANGA_REPO_BASE_URL,
+                    name = DEFAULT_MANGA_REPO_NAME,
+                    shortName = DEFAULT_MANGA_REPO_SHORT_NAME,
+                    website = DEFAULT_MANGA_REPO_WEBSITE,
+                    signingKeyFingerprint = DEFAULT_MANGA_REPO_SIGNING_KEY,
+                )
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logFailure("Failed to add the default manga extension repo", e)
         }
 
-        seeded.set(true)
+        try {
+            markSeeded()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logFailure("Failed to save the default extension repos flag", e)
+        }
         return true
+    }
+
+    private fun logFailure(message: String, error: Exception) {
+        try {
+            logcat(LogPriority.ERROR, error) { message }
+        } catch (_: Throwable) {
+            // Logging must never make the migration fail (and it is not mocked in unit tests).
+        }
     }
 
     companion object {
@@ -79,11 +126,29 @@ class DefaultExtensionReposMigration : Migration {
             extensionListUrl = null,
         )
 
-        /** True for any URL of the Yūzōnō anime repo: index.min.json, repo.json or index.pb, on any host. */
-        fun isDefaultAnimeRepo(url: String): Boolean = url.contains("yuzono/anime-repo", ignoreCase = true)
+        /** True for any URL of the Yūzōnō anime repo on github.com or raw.githubusercontent.com. */
+        fun isDefaultAnimeRepo(url: String): Boolean = isDefaultRepoUrl(url, "yuzono", "anime-repo")
 
-        /** True for any URL of the Keiyoushi manga repo, on github.com or raw.githubusercontent.com. */
-        fun isDefaultMangaRepo(url: String): Boolean = url.contains("keiyoushi/extensions", ignoreCase = true)
+        /** True for any URL of the Keiyoushi manga repo on github.com or raw.githubusercontent.com. */
+        fun isDefaultMangaRepo(url: String): Boolean = isDefaultRepoUrl(url, "keiyoushi", "extensions")
+
+        /**
+         * Matches the host plus the first two path parts (owner/repo), not a substring, so a fork
+         * or a mirror URL does not count as the default repo.
+         */
+        private fun isDefaultRepoUrl(url: String, owner: String, repo: String): Boolean {
+            val uri = try {
+                URI(url)
+            } catch (_: Exception) {
+                return false
+            }
+            val host = uri.host?.lowercase() ?: return false
+            if (host != "github.com" && host != "raw.githubusercontent.com") return false
+            val segments = uri.path.orEmpty().split('/').filter { it.isNotEmpty() }
+            return segments.size >= 2 &&
+                segments[0].equals(owner, ignoreCase = true) &&
+                segments[1].equals(repo, ignoreCase = true)
+        }
     }
 }
 // FOX <--
