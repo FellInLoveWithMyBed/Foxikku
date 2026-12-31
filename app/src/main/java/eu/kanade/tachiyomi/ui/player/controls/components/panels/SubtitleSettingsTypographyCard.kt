@@ -159,36 +159,44 @@ fun SubtitleSettingsTypographyCard(
         colors = panelCardsColors(),
     ) {
         Column {
-            var isBold by remember { mutableStateOf((mpv.getPropertyBoolean("sub-bold") ?: false)) }
-            var isItalic by remember { mutableStateOf((mpv.getPropertyBoolean("sub-italic") ?: false)) }
+            // FOX --> a main-thread mpv read can time out and return null: keep the saved value
+            var isBold by remember {
+                mutableStateOf(mpv.getPropertyBoolean("sub-bold") ?: preferences.boldSubtitles().get())
+            }
+            var isItalic by remember {
+                mutableStateOf(mpv.getPropertyBoolean("sub-italic") ?: preferences.italicSubtitles().get())
+            }
             var justify by remember {
                 mutableStateOf(
-                    SubtitleJustification.entries.first {
+                    SubtitleJustification.entries.firstOrNull {
                         it.value == mpv.getPropertyString("sub-justify")
-                    },
+                    } ?: preferences.subtitleJustification().get(),
                 )
             }
-            var font by remember { mutableStateOf((mpv.getPropertyString("sub-font") ?: "")) }
+            var font by remember {
+                mutableStateOf(mpv.getPropertyString("sub-font") ?: preferences.subtitleFont().get())
+            }
             // FOX --> a restored backup can hold a tiny font size (10): clamp it to a readable minimum
             var fontSize by remember {
-                mutableStateOf(SubtitlePlacement.clampFontSize(mpv.getPropertyInt("sub-font-size") ?: 55))
+                mutableStateOf(
+                    SubtitlePlacement.clampFontSize(
+                        mpv.getPropertyInt("sub-font-size") ?: preferences.subtitleFontSize().get(),
+                    ),
+                )
             }
             var borderStyle by remember {
                 mutableStateOf(
                     SubtitlesBorderStyle.entries.firstOrNull { it.value == mpv.getPropertyString("sub-border-style") }
-                        ?: SubtitlesBorderStyle.entries.first(),
+                        ?: preferences.borderStyleSubtitles().get(),
                 )
             }
             var borderSize by remember {
-                mutableStateOf(
-                    (mpv.getPropertyInt("sub-border-size") ?: 0),
-                )
+                mutableStateOf(mpv.getPropertyInt("sub-border-size") ?: preferences.subtitleBorderSize().get())
             }
             var shadowOffset by remember {
-                mutableStateOf(
-                    (mpv.getPropertyInt("sub-shadow-offset") ?: 0),
-                )
+                mutableStateOf(mpv.getPropertyInt("sub-shadow-offset") ?: preferences.shadowOffsetSubtitles().get())
             }
+            // FOX <--
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -245,20 +253,16 @@ fun SubtitleSettingsTypographyCard(
                 Spacer(Modifier.weight(1f))
                 TextButton(onClick = {
                     resetTypography(preferences, mpv)
-                    isBold = (mpv.getPropertyBoolean("sub-bold") ?: false)
-                    isItalic = (mpv.getPropertyBoolean("sub-italic") ?: false)
-                    justify =
-                        SubtitleJustification.entries.firstOrNull { it.value == mpv.getPropertyString("sub-justify") }
-                            ?: SubtitleJustification.Auto
-                    font = (mpv.getPropertyString("sub-font") ?: "")
-                    fontSize = SubtitlePlacement.clampFontSize(mpv.getPropertyInt("sub-font-size") ?: 55)
-                    borderStyle =
-                        SubtitlesBorderStyle.entries.firstOrNull {
-                            it.value == mpv.getPropertyString("sub-border-style")
-                        }
-                            ?: SubtitlesBorderStyle.entries.first()
-                    borderSize = (mpv.getPropertyInt("sub-border-size") ?: 0)
-                    shadowOffset = (mpv.getPropertyInt("sub-shadow-offset") ?: 0)
+                    // FOX --> reset writes the default preferences to mpv: show those, no extra mpv reads
+                    isBold = preferences.boldSubtitles().get()
+                    isItalic = preferences.italicSubtitles().get()
+                    justify = preferences.subtitleJustification().get()
+                    font = preferences.subtitleFont().get()
+                    fontSize = SubtitlePlacement.clampFontSize(preferences.subtitleFontSize().get())
+                    borderStyle = preferences.borderStyleSubtitles().get()
+                    borderSize = preferences.subtitleBorderSize().get()
+                    shadowOffset = preferences.shadowOffsetSubtitles().get()
+                    // FOX <--
                 }) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),

@@ -99,10 +99,17 @@ fun SubtitleSettingsColorsCard(
     ) {
         Column {
             var currentColorType by remember { mutableStateOf(SubColorType.Text) }
-            var currentColor by remember { mutableIntStateOf(getCurrentMPVColor(currentColorType, mpv)) }
-            LaunchedEffect(currentColorType) {
-                currentColor = getCurrentMPVColor(currentColorType, mpv)
+            // FOX --> a timed-out mpv read is null: show the saved colour, not a crash
+            var currentColor by remember {
+                mutableIntStateOf(
+                    readCurrentMPVColor(currentColorType, mpv)
+                        ?: currentColorType.preference(preferences).get(),
+                )
             }
+            LaunchedEffect(currentColorType) {
+                readCurrentMPVColor(currentColorType, mpv)?.let { currentColor = it }
+            }
+            // FOX <--
             Row(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
@@ -131,7 +138,10 @@ fun SubtitleSettingsColorsCard(
                 TextButton(
                     onClick = {
                         resetColors(preferences, currentColorType, mpv)
-                        currentColor = getCurrentMPVColor(currentColorType, mpv)
+                        // FOX --> fall back to the reset preference value when the read is not known yet
+                        currentColor = readCurrentMPVColor(currentColorType, mpv)
+                            ?: currentColorType.preference(preferences).get()
+                        // FOX <--
                     },
                 ) {
                     Row(
@@ -209,11 +219,12 @@ fun resetColors(preferences: SubtitlePreferences, type: SubColorType, mpv: MpvHa
     }
 }
 
-val getCurrentMPVColor: (SubColorType, MpvHandle) -> Int = { colorType, mpv ->
+// FOX --> a timed-out mpv read is null: return null instead of crashing with !!
+fun readCurrentMPVColor(colorType: SubColorType, mpv: MpvHandle): Int? =
     mpv.getPropertyString(colorType.property)?.let {
-        android.graphics.Color.parseColor(it.uppercase())
-    }!!
-}
+        runCatching { android.graphics.Color.parseColor(it.uppercase()) }.getOrNull()
+    }
+// FOX <--
 
 @Composable
 fun SubtitlesColorPicker(

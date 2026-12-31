@@ -30,7 +30,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -63,15 +62,26 @@ fun AudioDelayPanel(
     ) {
         val delayControlCard = createRef()
 
-        var delay by remember { mutableIntStateOf(((mpv.getPropertyDouble("audio-delay") ?: 0.0) * 1000).toInt()) }
-        LaunchedEffect(delay) {
-            mpv.setPropertyDouble("audio-delay", delay / 1000.0)
+        // FOX --> a timed-out mpv read is null: show the saved delay, and write mpv only on a
+        // real change (never write the shown value back on open)
+        var delay by remember {
+            mutableIntStateOf(
+                mpv.getPropertyDouble("audio-delay")?.let { (it * 1000).toInt() }
+                    ?: preferences.audioDelay().get(),
+            )
         }
         DelayCard(
             delay = delay,
-            onDelayChange = { delay = it },
+            onDelayChange = {
+                delay = it
+                mpv.setPropertyDouble("audio-delay", it / 1000.0)
+            },
             onApply = { preferences.audioDelay().set(delay) },
-            onReset = { delay = 0 },
+            onReset = {
+                delay = 0
+                mpv.setPropertyDouble("audio-delay", 0.0)
+            },
+            // FOX <--
             title = { AudioDelayCardTitle(onClose = onDismissRequest) },
             delayType = DelayType.Audio,
             modifier = Modifier.constrainAs(delayControlCard) {

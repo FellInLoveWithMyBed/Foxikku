@@ -99,16 +99,27 @@ fun SubtitleDelayPanel(
         val delayControlCard = createRef()
 
         var affectedSubtitle by remember { mutableStateOf(SubtitleDelayType.Primary) }
-        var delay by remember { mutableIntStateOf(((mpv.getPropertyDouble("sub-delay") ?: 0.0) * 1000).roundToInt()) }
+        // FOX --> a timed-out mpv read is null: show the saved values, and write mpv only on a
+        // real change (never write the shown values back on open)
+        var delay by remember {
+            mutableIntStateOf(
+                mpv.getPropertyDouble("sub-delay")?.let { (it * 1000).roundToInt() }
+                    ?: preferences.subtitlesDelay().get(),
+            )
+        }
         var secondaryDelay by remember {
-            mutableIntStateOf(((mpv.getPropertyDouble("secondary-sub-delay") ?: 0.0) * 1000).roundToInt())
+            mutableIntStateOf(
+                mpv.getPropertyDouble("secondary-sub-delay")?.let { (it * 1000).roundToInt() }
+                    ?: preferences.subtitlesSecondaryDelay().get(),
+            )
         }
-        var speed by remember { mutableFloatStateOf((mpv.getPropertyDouble("sub-speed") ?: 1.0).toFloat()) }
-        LaunchedEffect(speed) {
-            if (speed in 0.1f..1f) mpv.setPropertyDouble("sub-speed", speed.toDouble())
+        var speed by remember {
+            mutableFloatStateOf(
+                mpv.getPropertyDouble("sub-speed")?.toFloat() ?: preferences.subtitlesSpeed().get(),
+            )
         }
-        LaunchedEffect(delay, secondaryDelay) {
-            val finalDelay = (if (affectedSubtitle == SubtitleDelayType.Secondary) secondaryDelay else delay) / 1000.0
+        fun writeDelay(value: Int) {
+            val finalDelay = value / 1000.0
             when (affectedSubtitle) {
                 SubtitleDelayType.Primary -> mpv.setPropertyDouble("sub-delay", finalDelay)
 
@@ -120,16 +131,22 @@ fun SubtitleDelayPanel(
                 }
             }
         }
+        fun writeSpeed(value: Float) {
+            if (value in 0.1f..1f) mpv.setPropertyDouble("sub-speed", value.toDouble())
+        }
         LaunchedEffect(affectedSubtitle) {
-            secondaryDelay = (
-                (
-                    mpv.getPropertyDouble(
-                        if (affectedSubtitle == SubtitleDelayType.Both) "sub-delay" else "secondary-sub-delay",
-                    ) ?: 0.0
-                    ) *
-                    1000
-                ).toInt()
-            delay = ((mpv.getPropertyDouble("sub-delay") ?: 0.0) * 1000).toInt()
+            // keep the value the panel already shows when a read comes back unknown
+            val secondaryProperty = if (affectedSubtitle == SubtitleDelayType.Both) {
+                "sub-delay"
+            } else {
+                "secondary-sub-delay"
+            }
+            mpv.getPropertyDouble(secondaryProperty)?.let {
+                secondaryDelay = (it * 1000).toInt()
+            }
+            mpv.getPropertyDouble("sub-delay")?.let {
+                delay = (it * 1000).toInt()
+            }
         }
         SubtitleDelayCard(
             delay = if (affectedSubtitle == SubtitleDelayType.Secondary) secondaryDelay else delay,
@@ -139,9 +156,14 @@ fun SubtitleDelayPanel(
                 } else {
                     delay = it
                 }
+                writeDelay(it)
             },
             speed = speed,
-            onSpeedChange = { speed = round(it * 1000) / 1000f },
+            onSpeedChange = {
+                val rounded = round(it * 1000) / 1000f
+                speed = rounded
+                writeSpeed(rounded)
+            },
             affectedSubtitle = affectedSubtitle,
             onTypeChange = { affectedSubtitle = it },
             onApply = {
@@ -153,7 +175,10 @@ fun SubtitleDelayPanel(
                 delay = 0
                 secondaryDelay = 0
                 speed = 1f
+                writeDelay(0)
+                writeSpeed(1f)
             },
+            // FOX <--
             onClose = onDismissRequest,
             modifier = Modifier.constrainAs(delayControlCard) {
                 linkTo(parent.top, parent.bottom, bias = 0.8f)
@@ -264,11 +289,19 @@ fun DelayCard(
             ) {
                 var timerStart by remember { mutableStateOf<Long?>(null) }
                 var finalDelay by remember { mutableIntStateOf(delay) }
+                var timerWasRunning by remember { mutableStateOf(false) }
                 LaunchedEffect(isDirectionPositive) {
                     if (isDirectionPositive == null) {
-                        onDelayChange(finalDelay)
+                        // FOX --> apply only a delay the timer changed: opening the panel must not
+                        // write the shown value back to mpv
+                        if (timerWasRunning) {
+                            timerWasRunning = false
+                            onDelayChange(finalDelay)
+                        }
+                        // FOX <--
                         return@LaunchedEffect
                     }
+                    timerWasRunning = true
                     finalDelay = delay
                     timerStart = System.currentTimeMillis()
                     val startingDelay: Int = finalDelay

@@ -77,8 +77,13 @@ fun SubtitlesMiscellaneousCard(mpv: MpvHandle, modifier: Modifier = Modifier) {
         colors = panelCardsColors(),
     ) {
         Column {
+            // FOX --> a main-thread mpv read can time out and return null: keep the saved value
             var overrideAssSubs by remember {
-                mutableStateOf(mpv.getPropertyString("sub-ass-override").also { println(it) } == "force")
+                mutableStateOf(
+                    mpv.getPropertyString("sub-ass-override")
+                        ?.let { it == "force" }
+                        ?: preferences.overrideSubsASS().get(),
+                )
             }
             SwitchPreference(
                 overrideAssSubs,
@@ -94,13 +99,18 @@ fun SubtitlesMiscellaneousCard(mpv: MpvHandle, modifier: Modifier = Modifier) {
             // FOX --> a restored backup can hold a tiny scale (0.47): clamp it to a readable minimum
             var subScale by remember {
                 mutableStateOf(
-                    SubtitlePlacement.clampFontScale((mpv.getPropertyDouble("sub-scale") ?: 1.0).toFloat()),
+                    SubtitlePlacement.clampFontScale(
+                        (mpv.getPropertyDouble("sub-scale") ?: preferences.subtitleFontScale().get()).toFloat(),
+                    ),
                 )
             }
             // FOX --> mpv/libass cuts the text off above 100, so the slider stops at 100
             var subPos by remember {
-                mutableStateOf((mpv.getPropertyInt("sub-pos") ?: 100).coerceIn(0, 100))
+                mutableStateOf(
+                    (mpv.getPropertyInt("sub-pos") ?: preferences.subtitlePos().get()).coerceIn(0, 100),
+                )
             }
+            // FOX <--
             SliderItem(
                 label = stringResource(AYMR.strings.player_sheets_sub_scale),
                 value = subScale,
