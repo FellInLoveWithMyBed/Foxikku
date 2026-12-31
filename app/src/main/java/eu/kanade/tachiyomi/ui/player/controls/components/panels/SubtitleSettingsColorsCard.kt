@@ -58,6 +58,7 @@ import eu.kanade.tachiyomi.ui.player.MpvHandle
 import eu.kanade.tachiyomi.ui.player.controls.CARDS_MAX_WIDTH
 import eu.kanade.tachiyomi.ui.player.controls.panelCardsColors
 import eu.kanade.tachiyomi.ui.player.settings.SubtitlePreferences
+import kotlinx.coroutines.delay
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.deleteAndGet
 import tachiyomi.i18n.MR
@@ -107,7 +108,21 @@ fun SubtitleSettingsColorsCard(
                 )
             }
             LaunchedEffect(currentColorType) {
-                readCurrentMPVColor(currentColorType, mpv)?.let { currentColor = it }
+                // FOX --> a refused read is null: retry when mpv is ready or after a short delay,
+                // and show the real colour when it arrives
+                var attempts = 0
+                while (attempts < READ_RETRY_ATTEMPTS) {
+                    if (mpv.isInitialized) {
+                        val read = readCurrentMPVColor(currentColorType, mpv)
+                        if (read != null) {
+                            currentColor = read
+                            return@LaunchedEffect
+                        }
+                    }
+                    delay(READ_RETRY_DELAY_MS)
+                    attempts++
+                }
+                // FOX <--
             }
             // FOX <--
             Row(
@@ -218,6 +233,10 @@ fun resetColors(preferences: SubtitlePreferences, type: SubColorType, mpv: MpvHa
         }
     }
 }
+
+// FOX --> a refused main-thread mpv read is retried when mpv is ready or after a short delay
+private const val READ_RETRY_ATTEMPTS = 30
+private const val READ_RETRY_DELAY_MS = 200L
 
 // FOX --> a timed-out mpv read is null: return null instead of crashing with !!
 fun readCurrentMPVColor(colorType: SubColorType, mpv: MpvHandle): Int? =

@@ -71,6 +71,7 @@ import eu.kanade.tachiyomi.ui.player.settings.SubtitleJustification
 import eu.kanade.tachiyomi.ui.player.settings.SubtitlePreferences
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.withContext
 import tachiyomi.core.common.preference.deleteAndGet
@@ -159,42 +160,84 @@ fun SubtitleSettingsTypographyCard(
         colors = panelCardsColors(),
     ) {
         Column {
-            // FOX --> a main-thread mpv read can time out and return null: keep the saved value
-            var isBold by remember {
-                mutableStateOf(mpv.getPropertyBoolean("sub-bold") ?: preferences.boldSubtitles().get())
-            }
-            var isItalic by remember {
-                mutableStateOf(mpv.getPropertyBoolean("sub-italic") ?: preferences.italicSubtitles().get())
-            }
+            // FOX --> a main-thread mpv read can time out and return null: keep the saved value,
+            // and retry in the effect below when mpv is ready
+            val initialBold = remember { mpv.getPropertyBoolean("sub-bold") }
+            val initialItalic = remember { mpv.getPropertyBoolean("sub-italic") }
+            val initialJustify = remember { mpv.getPropertyString("sub-justify") }
+            val initialFont = remember { mpv.getPropertyString("sub-font") }
+            val initialFontSize = remember { mpv.getPropertyInt("sub-font-size") }
+            val initialBorderStyle = remember { mpv.getPropertyString("sub-border-style") }
+            val initialBorderSize = remember { mpv.getPropertyInt("sub-border-size") }
+            val initialShadowOffset = remember { mpv.getPropertyInt("sub-shadow-offset") }
+            var isBold by remember { mutableStateOf(initialBold ?: preferences.boldSubtitles().get()) }
+            var isItalic by remember { mutableStateOf(initialItalic ?: preferences.italicSubtitles().get()) }
             var justify by remember {
                 mutableStateOf(
-                    SubtitleJustification.entries.firstOrNull {
-                        it.value == mpv.getPropertyString("sub-justify")
-                    } ?: preferences.subtitleJustification().get(),
+                    SubtitleJustification.entries.firstOrNull { it.value == initialJustify }
+                        ?: preferences.subtitleJustification().get(),
                 )
             }
-            var font by remember {
-                mutableStateOf(mpv.getPropertyString("sub-font") ?: preferences.subtitleFont().get())
-            }
+            var font by remember { mutableStateOf(initialFont ?: preferences.subtitleFont().get()) }
             // FOX --> a restored backup can hold a tiny font size (10): clamp it to a readable minimum
             var fontSize by remember {
                 mutableStateOf(
-                    SubtitlePlacement.clampFontSize(
-                        mpv.getPropertyInt("sub-font-size") ?: preferences.subtitleFontSize().get(),
-                    ),
+                    SubtitlePlacement.clampFontSize(initialFontSize ?: preferences.subtitleFontSize().get()),
                 )
             }
             var borderStyle by remember {
                 mutableStateOf(
-                    SubtitlesBorderStyle.entries.firstOrNull { it.value == mpv.getPropertyString("sub-border-style") }
+                    SubtitlesBorderStyle.entries.firstOrNull { it.value == initialBorderStyle }
                         ?: preferences.borderStyleSubtitles().get(),
                 )
             }
             var borderSize by remember {
-                mutableStateOf(mpv.getPropertyInt("sub-border-size") ?: preferences.subtitleBorderSize().get())
+                mutableStateOf(initialBorderSize ?: preferences.subtitleBorderSize().get())
             }
             var shadowOffset by remember {
-                mutableStateOf(mpv.getPropertyInt("sub-shadow-offset") ?: preferences.shadowOffsetSubtitles().get())
+                mutableStateOf(initialShadowOffset ?: preferences.shadowOffsetSubtitles().get())
+            }
+            LaunchedEffect(Unit) {
+                // FOX --> a refused read is null: retry when mpv is ready or after a short delay,
+                // and show the real values when they arrive
+                val allReadsKnown = initialBold != null && initialItalic != null && initialJustify != null &&
+                    initialFont != null && initialFontSize != null && initialBorderStyle != null &&
+                    initialBorderSize != null && initialShadowOffset != null
+                if (allReadsKnown) return@LaunchedEffect
+                var attempts = 0
+                while (attempts < READ_RETRY_ATTEMPTS) {
+                    if (mpv.isInitialized) {
+                        val bold = mpv.getPropertyBoolean("sub-bold")
+                        val italic = mpv.getPropertyBoolean("sub-italic")
+                        val justifyRead = mpv.getPropertyString("sub-justify")
+                        val fontRead = mpv.getPropertyString("sub-font")
+                        val fontSizeRead = mpv.getPropertyInt("sub-font-size")
+                        val borderStyleRead = mpv.getPropertyString("sub-border-style")
+                        val borderSizeRead = mpv.getPropertyInt("sub-border-size")
+                        val shadowRead = mpv.getPropertyInt("sub-shadow-offset")
+                        bold?.let { isBold = it }
+                        italic?.let { isItalic = it }
+                        justifyRead?.let { value ->
+                            SubtitleJustification.entries.firstOrNull { it.value == value }?.let { justify = it }
+                        }
+                        fontRead?.let { font = it }
+                        fontSizeRead?.let { fontSize = SubtitlePlacement.clampFontSize(it) }
+                        borderStyleRead?.let { value ->
+                            SubtitlesBorderStyle.entries.firstOrNull { it.value == value }?.let { borderStyle = it }
+                        }
+                        borderSizeRead?.let { borderSize = it }
+                        shadowRead?.let { shadowOffset = it }
+                        if (bold != null && italic != null && justifyRead != null && fontRead != null &&
+                            fontSizeRead != null && borderStyleRead != null && borderSizeRead != null &&
+                            shadowRead != null
+                        ) {
+                            return@LaunchedEffect
+                        }
+                    }
+                    delay(READ_RETRY_DELAY_MS)
+                    attempts++
+                }
+                // FOX <--
             }
             // FOX <--
             Row(
@@ -391,6 +434,10 @@ fun SubtitleSettingsTypographyCard(
         }
     }
 }
+
+// FOX --> a refused main-thread mpv read is retried when mpv is ready or after a short delay
+private const val READ_RETRY_ATTEMPTS = 30
+private const val READ_RETRY_DELAY_MS = 200L
 
 private val FONT_EXTENSION_REGEX = Regex(""".*\.[ot]tf${'$'}""")
 

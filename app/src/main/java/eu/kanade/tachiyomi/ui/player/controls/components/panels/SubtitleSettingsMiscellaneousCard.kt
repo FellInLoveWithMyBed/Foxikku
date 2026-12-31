@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,6 +48,7 @@ import eu.kanade.tachiyomi.ui.player.controls.CARDS_MAX_WIDTH
 import eu.kanade.tachiyomi.ui.player.controls.components.sheets.toFixed
 import eu.kanade.tachiyomi.ui.player.controls.panelCardsColors
 import eu.kanade.tachiyomi.ui.player.settings.SubtitlePreferences
+import kotlinx.coroutines.delay
 import tachiyomi.core.common.preference.deleteAndGet
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.action_reset
@@ -59,6 +61,10 @@ import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+
+// FOX --> a refused main-thread mpv read is retried when mpv is ready or after a short delay
+private const val READ_RETRY_ATTEMPTS = 30
+private const val READ_RETRY_DELAY_MS = 200L
 
 @Composable
 fun SubtitlesMiscellaneousCard(mpv: MpvHandle, modifier: Modifier = Modifier) {
@@ -77,13 +83,13 @@ fun SubtitlesMiscellaneousCard(mpv: MpvHandle, modifier: Modifier = Modifier) {
         colors = panelCardsColors(),
     ) {
         Column {
-            // FOX --> a main-thread mpv read can time out and return null: keep the saved value
+            // FOX --> a main-thread mpv read can time out and return null: keep the saved value,
+            // and retry in the effect below when mpv is ready
+            val initialOverride = remember { mpv.getPropertyString("sub-ass-override") }
+            val initialScale = remember { mpv.getPropertyDouble("sub-scale") }
+            val initialPos = remember { mpv.getPropertyInt("sub-pos") }
             var overrideAssSubs by remember {
-                mutableStateOf(
-                    mpv.getPropertyString("sub-ass-override")
-                        ?.let { it == "force" }
-                        ?: preferences.overrideSubsASS().get(),
-                )
+                mutableStateOf(initialOverride?.let { it == "force" } ?: preferences.overrideSubsASS().get())
             }
             SwitchPreference(
                 overrideAssSubs,
@@ -100,15 +106,37 @@ fun SubtitlesMiscellaneousCard(mpv: MpvHandle, modifier: Modifier = Modifier) {
             var subScale by remember {
                 mutableStateOf(
                     SubtitlePlacement.clampFontScale(
-                        (mpv.getPropertyDouble("sub-scale") ?: preferences.subtitleFontScale().get()).toFloat(),
+                        (initialScale ?: preferences.subtitleFontScale().get()).toFloat(),
                     ),
                 )
             }
             // FOX --> mpv/libass cuts the text off above 100, so the slider stops at 100
             var subPos by remember {
-                mutableStateOf(
-                    (mpv.getPropertyInt("sub-pos") ?: preferences.subtitlePos().get()).coerceIn(0, 100),
-                )
+                mutableStateOf((initialPos ?: preferences.subtitlePos().get()).coerceIn(0, 100))
+            }
+            LaunchedEffect(Unit) {
+                // FOX --> a refused read is null: retry when mpv is ready or after a short delay,
+                // and show the real values when they arrive
+                if (initialOverride != null && initialScale != null && initialPos != null) {
+                    return@LaunchedEffect
+                }
+                var attempts = 0
+                while (attempts < READ_RETRY_ATTEMPTS) {
+                    if (mpv.isInitialized) {
+                        val overrideRead = mpv.getPropertyString("sub-ass-override")
+                        val scaleRead = mpv.getPropertyDouble("sub-scale")
+                        val posRead = mpv.getPropertyInt("sub-pos")
+                        overrideRead?.let { overrideAssSubs = it == "force" }
+                        scaleRead?.let { subScale = SubtitlePlacement.clampFontScale(it.toFloat()) }
+                        posRead?.let { subPos = it.coerceIn(0, 100) }
+                        if (overrideRead != null && scaleRead != null && posRead != null) {
+                            return@LaunchedEffect
+                        }
+                    }
+                    delay(READ_RETRY_DELAY_MS)
+                    attempts++
+                }
+                // FOX <--
             }
             // FOX <--
             SliderItem(
