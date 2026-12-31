@@ -314,6 +314,12 @@ class AniyomiMPVView(context: Context, attributes: AttributeSet?) : BaseMPVView(
         "user-data/aniyomi/launch_int_picker" to MPV.mpvFormat.MPV_FORMAT_STRING,
 
         "user-data/current-anime/intro-length" to MPV.mpvFormat.MPV_FORMAT_INT64,
+
+        // FOX --> subtitle placement follows the picture size, the controls and the saved size
+        "osd-dimensions" to MPV.mpvFormat.MPV_FORMAT_NONE,
+        "sub-font-size" to MPV.mpvFormat.MPV_FORMAT_INT64,
+        "sub-scale" to MPV.mpvFormat.MPV_FORMAT_DOUBLE,
+        // FOX <--
     )
 
     private fun setupAudioOptions() {
@@ -336,7 +342,7 @@ class AniyomiMPVView(context: Context, attributes: AttributeSet?) : BaseMPVView(
             mpv?.setOptionString("sub-ass-override", "force")
             mpv?.setOptionString("sub-ass-justify", "yes")
         }
-        mpv?.setOptionString("sub-font-size", subtitlePreferences.subtitleFontSize().get().toString())
+        mpv?.setOptionString("sub-font-size", subtitlePreferences.effectiveSubtitleFontSize().toString())
         mpv?.setOptionString("sub-bold", if (subtitlePreferences.boldSubtitles().get()) "yes" else "no")
         mpv?.setOptionString("sub-italic", if (subtitlePreferences.italicSubtitles().get()) "yes" else "no")
         mpv?.setOptionString("sub-justify", subtitlePreferences.subtitleJustification().get().value)
@@ -352,6 +358,12 @@ class AniyomiMPVView(context: Context, attributes: AttributeSet?) : BaseMPVView(
         // FOX --> mpv/libass cuts plain text off below 100 (in % of screen height); clamp old saved values
         mpv?.setOptionString("sub-pos", subtitlePreferences.subtitlePos().get().coerceIn(0, 100).toString())
         // FOX <--
-        mpv?.setOptionString("sub-scale", subtitlePreferences.subtitleFontScale().get().toString())
+        // FOX --> the saved size is clamped; the secondary line uses the same size and scale
+        val fontScale = subtitlePreferences.effectiveSubtitleFontScale()
+        mpv?.setOptionString("sub-scale", fontScale.toString())
+        mpv?.setOptionString("secondary-sub-scale", fontScale.toString())
+        mpv?.setOptionString("secondary-sub-pos", SubtitlePlacement.DEFAULT_SECONDARY_SUB_POS.toString())
+        mpv?.setOptionString("sub-margin-y", SubtitlePlacement.DEFAULT_SUB_MARGIN_Y.toString())
+        // FOX <--
     }
 }

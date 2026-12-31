@@ -63,6 +63,7 @@ import eu.kanade.presentation.player.components.ExpandableCard
 import eu.kanade.presentation.player.components.ExposedTextDropDownMenu
 import eu.kanade.presentation.player.components.SliderItem
 import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.ui.player.SubtitlePlacement
 import eu.kanade.tachiyomi.ui.player.controls.CARDS_MAX_WIDTH
 import eu.kanade.tachiyomi.ui.player.controls.panelCardsColors
 import eu.kanade.tachiyomi.ui.player.settings.SubtitleJustification
@@ -168,8 +169,9 @@ fun SubtitleSettingsTypographyCard(
                 )
             }
             var font by remember { mutableStateOf((mpv.getPropertyString("sub-font") ?: "")) }
+            // FOX --> a restored backup can hold a tiny font size (10): clamp it to a readable minimum
             var fontSize by remember {
-                mutableStateOf((mpv.getPropertyInt("sub-font-size") ?: 55))
+                mutableStateOf(SubtitlePlacement.clampFontSize(mpv.getPropertyInt("sub-font-size") ?: 55))
             }
             var borderStyle by remember {
                 mutableStateOf(
@@ -249,7 +251,7 @@ fun SubtitleSettingsTypographyCard(
                         SubtitleJustification.entries.firstOrNull { it.value == mpv.getPropertyString("sub-justify") }
                             ?: SubtitleJustification.Auto
                     font = (mpv.getPropertyString("sub-font") ?: "")
-                    fontSize = (mpv.getPropertyInt("sub-font-size") ?: 55)
+                    fontSize = SubtitlePlacement.clampFontSize(mpv.getPropertyInt("sub-font-size") ?: 55)
                     borderStyle =
                         SubtitlesBorderStyle.entries.firstOrNull {
                             it.value == mpv.getPropertyString("sub-border-style")
@@ -291,15 +293,18 @@ fun SubtitleSettingsTypographyCard(
             }
             SliderItem(
                 label = stringResource(AYMR.strings.player_sheets_sub_typography_font_size),
-                max = 100,
-                min = 1,
+                max = SubtitlePlacement.MAX_FONT_SIZE,
+                // FOX --> the slider stops at the readable minimum
+                min = SubtitlePlacement.MIN_FONT_SIZE,
                 value = fontSize,
                 valueText = fontSize.toString(),
                 onChange = {
-                    fontSize = it
-                    preferences.subtitleFontSize().set(it)
-                    mpv.setPropertyInt("sub-font-size", it)
+                    val size = SubtitlePlacement.clampFontSize(it)
+                    fontSize = size
+                    preferences.subtitleFontSize().set(size)
+                    mpv.setPropertyInt("sub-font-size", size)
                 },
+                // FOX <--
             ) {
                 Icon(Icons.Default.FormatSize, null)
             }
@@ -395,7 +400,8 @@ fun resetTypography(preferences: SubtitlePreferences, mpv: MPV) {
     mpv.setPropertyBoolean("sub-ass-justify", preferences.overrideSubsASS().deleteAndGet())
     mpv.setPropertyString("sub-justify", preferences.subtitleJustification().deleteAndGet().value)
     mpv.setPropertyString("sub-font", preferences.subtitleFont().deleteAndGet())
-    mpv.setPropertyInt("sub-font-size", preferences.subtitleFontSize().deleteAndGet())
+    // FOX --> reset also lands on the readable minimum, never below it
+    mpv.setPropertyInt("sub-font-size", SubtitlePlacement.clampFontSize(preferences.subtitleFontSize().deleteAndGet()))
     mpv.setPropertyInt("sub-border-size", preferences.subtitleBorderSize().deleteAndGet())
     mpv.setPropertyInt("sub-shadow-offset", preferences.shadowOffsetSubtitles().deleteAndGet())
     mpv.setPropertyString("sub-border-style", preferences.borderStyleSubtitles().deleteAndGet().value)

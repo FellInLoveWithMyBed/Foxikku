@@ -8,6 +8,7 @@ import androidx.compose.material.icons.filled.FormatAlignJustify
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
+import eu.kanade.tachiyomi.ui.player.SubtitlePlacement
 import eu.kanade.tachiyomi.ui.player.controls.components.panels.SubtitlesBorderStyle
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
@@ -31,6 +32,13 @@ class SubtitlePreferences(
     fun subtitleFont() = preferenceStore.getString("pref_subtitle_font", "Sans Serif")
     fun subtitleFontSize() = preferenceStore.getInt("pref_subtitles_font_size", 55)
     fun subtitleFontScale() = preferenceStore.getFloat("pref_sub_scale", 1f)
+
+    // FOX --> a restored backup can hold a tiny font size and scale (10 and 0.47): use a
+    // readable minimum when the saved values are applied, without a Reset tap
+    fun effectiveSubtitleFontSize(): Int = SubtitlePlacement.clampFontSize(subtitleFontSize().get())
+    fun effectiveSubtitleFontScale(): Float = SubtitlePlacement.clampFontScale(subtitleFontScale().get())
+
+    // FOX <--
     fun subtitleBorderSize() = preferenceStore.getInt("pref_sub_border_size", 3)
     fun boldSubtitles() = preferenceStore.getBoolean("pref_bold_subtitles", false)
     fun italicSubtitles() = preferenceStore.getBoolean("pref_italic_subtitles", false)

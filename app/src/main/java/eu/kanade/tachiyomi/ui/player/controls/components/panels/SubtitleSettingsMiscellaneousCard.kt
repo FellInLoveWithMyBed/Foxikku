@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import eu.kanade.presentation.player.components.ExpandableCard
 import eu.kanade.presentation.player.components.SliderItem
 import eu.kanade.presentation.player.components.SwitchPreference
+import eu.kanade.tachiyomi.ui.player.SubtitlePlacement
 import eu.kanade.tachiyomi.ui.player.controls.CARDS_MAX_WIDTH
 import eu.kanade.tachiyomi.ui.player.controls.components.sheets.toFixed
 import eu.kanade.tachiyomi.ui.player.controls.panelCardsColors
@@ -90,8 +91,11 @@ fun SubtitlesMiscellaneousCard(mpv: MPV, modifier: Modifier = Modifier) {
                 modifier = Modifier
                     .fillMaxWidth(),
             )
+            // FOX --> a restored backup can hold a tiny scale (0.47): clamp it to a readable minimum
             var subScale by remember {
-                mutableStateOf((mpv.getPropertyDouble("sub-scale") ?: 1.0).toFloat())
+                mutableStateOf(
+                    SubtitlePlacement.clampFontScale((mpv.getPropertyDouble("sub-scale") ?: 1.0).toFloat()),
+                )
             }
             // FOX --> mpv/libass cuts the text off above 100, so the slider stops at 100
             var subPos by remember {
@@ -102,11 +106,13 @@ fun SubtitlesMiscellaneousCard(mpv: MPV, modifier: Modifier = Modifier) {
                 value = subScale,
                 valueText = subScale.toFixed(2).toString(),
                 onChange = {
-                    subScale = it
-                    preferences.subtitleFontScale().set(it)
-                    mpv.setPropertyDouble("sub-scale", it.toDouble())
+                    val scale = SubtitlePlacement.clampFontScale(it)
+                    subScale = scale
+                    preferences.subtitleFontScale().set(scale)
+                    mpv.setPropertyDouble("sub-scale", scale.toDouble())
                 },
                 max = 5f,
+                min = SubtitlePlacement.MIN_FONT_SCALE,
                 icon = {
                     Icon(
                         Icons.Default.FormatSize,
@@ -150,8 +156,11 @@ fun SubtitlesMiscellaneousCard(mpv: MPV, modifier: Modifier = Modifier) {
                             // FOX <--
                         }
                         preferences.subtitleFontScale().deleteAndGet().let {
-                            subScale = it
-                            mpv.setPropertyDouble("sub-scale", it.toDouble())
+                            // FOX --> reset also lands on the readable minimum, never below it
+                            val scale = SubtitlePlacement.clampFontScale(it)
+                            subScale = scale
+                            mpv.setPropertyDouble("sub-scale", scale.toDouble())
+                            // FOX <--
                         }
                         preferences.overrideSubsASS().deleteAndGet().let { overrideAssSubs = it }
                         mpv.setPropertyString("sub-ass-override", "scale") // mpv's default is 'scale'

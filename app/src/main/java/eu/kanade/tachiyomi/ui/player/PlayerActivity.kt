@@ -138,6 +138,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -241,6 +242,11 @@ class PlayerActivity : BaseActivity() {
 
         internal const val MPV_DIR = "mpv"
         private const val MPV_COPY_AWAIT_TIMEOUT_MS = 5000L
+
+        // FOX --> wait for the new surface size after a rotation before placing the subtitles
+        private const val SUBTITLE_PLACEMENT_DELAY_MS = 300L
+
+        // FOX <--
         private const val MPV_FONTS_DIR = "fonts"
         private const val MPV_SCRIPTS_DIR = "scripts"
         private const val MPV_SCRIPTS_OPTS_DIR = "script-opts"
@@ -319,6 +325,12 @@ class PlayerActivity : BaseActivity() {
         setupPlayerAudio()
         setupMediaSession()
         setupPlayerOrientation()
+
+        // FOX --> place subtitles inside the picture again when the controls show or hide
+        lifecycleScope.launch {
+            viewModel.controlsShown.collect { updateSubtitlePlacement() }
+        }
+        // FOX <--
 
         // FOX --> add a player message on top of the app's crash handler, then chain to it so the
         // crash screen and crash file still work while the player is open (the handler is restored
@@ -817,6 +829,9 @@ class PlayerActivity : BaseActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         if (!isInPictureInPictureMode) {
             viewModel.changeVideoAspect(playerPreferences.aspectState().get())
+            // FOX --> the picture size changes with the rotation; place the subtitles for the new size
+            player.postDelayed({ updateSubtitlePlacement() }, SUBTITLE_PLACEMENT_DELAY_MS)
+            // FOX <--
         } else {
             viewModel.hideControls()
         }
@@ -832,6 +847,10 @@ class PlayerActivity : BaseActivity() {
     internal fun onObserverEvent(property: String, value: Long) {
         if (player.isExiting) return
         when (property) {
+            // FOX --> a new subtitle font size also moves the secondary line
+            "sub-font-size" -> updateSubtitlePlacement()
+
+            // FOX <--
             "time-pos" -> {
                 viewModel.updatePlayBackPos(value.toFloat())
                 viewModel.setChapter(value.toFloat())
@@ -853,6 +872,10 @@ class PlayerActivity : BaseActivity() {
     internal fun onObserverEvent(property: String) {
         if (player.isExiting) return
         when (property) {
+            // FOX --> the video picture changed (rotation, resize, resize mode, new file)
+            "osd-dimensions" -> updateSubtitlePlacement()
+
+            // FOX <--
             "chapter-list" -> {
                 viewModel.loadChapters()
                 viewModel.updateChapter(0)
@@ -993,6 +1016,54 @@ class PlayerActivity : BaseActivity() {
     }
     // FOX <--
 
+    // FOX --> place the primary line and the secondary line inside the video picture with a
+    // margin in both orientations. The picture size comes from mpv (osd-dimensions), so a
+    // letterboxed portrait video and a fullscreen landscape video both get the right distance.
+    // When the controls are visible over the picture (landscape fullscreen), the lines move
+    // above the bottom controls and below the top controls.
+    internal fun updateSubtitlePlacement() {
+        if (player.isExiting) return
+        val m = mpv.ifInitialized() ?: return
+        val windowHeight = m.getPropertyInt("osd-dimensions/h") ?: return
+        val top = m.getPropertyInt("osd-dimensions/mt") ?: 0
+        val bottom = m.getPropertyInt("osd-dimensions/mb") ?: 0
+        val pictureHeight = windowHeight - top - bottom
+        if (pictureHeight <= 0) return
+        val fontSize = m.getPropertyInt("sub-font-size")
+            ?: subtitlePreferences.effectiveSubtitleFontSize()
+        val fontScale = (
+            m.getPropertyDouble("sub-scale")
+                ?: subtitlePreferences.subtitleFontScale().get().toDouble()
+            ).toFloat()
+        val controlsShown = viewModel.controlsShown.value
+        val margins = SubtitlePlacement.margins(
+            pictureHeightPx = pictureHeight,
+            topLetterboxPx = top,
+            bottomLetterboxPx = bottom,
+            density = resources.displayMetrics.density,
+            controlsShown = controlsShown,
+        )
+        val marginY = SubtitlePlacement.subMarginY(pictureHeight, margins.bottomPx)
+        val bottomPx = SubtitlePlacement.marginPx(pictureHeight, marginY)
+        val secondaryPos = SubtitlePlacement.secondarySubPos(
+            pictureHeightPx = pictureHeight,
+            bottomMarginPx = bottomPx,
+            topMarginPx = margins.topPx,
+            fontSize = fontSize,
+            fontScale = fontScale,
+        )
+        val clampedScale = SubtitlePlacement.clampFontScale(fontScale)
+        m.setPropertyInt("sub-margin-y", marginY)
+        m.setPropertyDouble("secondary-sub-scale", clampedScale.toDouble())
+        m.setPropertyDouble("secondary-sub-pos", secondaryPos.toDouble())
+        logcat(LogPriority.INFO) {
+            "Subtitle placement: picture=${pictureHeight}px letterbox=$top/$bottom window=${windowHeight}px " +
+                "controls=$controlsShown bottomMargin=${margins.bottomPx}px topMargin=${margins.topPx}px " +
+                "sub-margin-y=$marginY secondary-sub-pos=${(secondaryPos * 10).roundToInt() / 10f}"
+        }
+    }
+    // FOX <--
+
     // FOX --> one log line per subtitle/decoder change: enough to see on a phone why no text
     // is drawn (no subtitle visible, ASS override, hardware decoder, font family)
     private fun logSubtitleState(sid: String) {
@@ -1039,7 +1110,12 @@ class PlayerActivity : BaseActivity() {
     internal fun onObserverEvent(property: String, value: Double) {
         if (player.isExiting) return
         when (property) {
+            // FOX --> a new subtitle scale also moves the secondary line
+            "sub-scale" -> updateSubtitlePlacement()
+
+            // FOX <--
             "speed" -> viewModel.playbackSpeed.update { value.toFloat() }
+
             "video-params/aspect" -> if (isPipSupportedAndEnabled) createPipParams()
         }
     }
@@ -1058,7 +1134,10 @@ class PlayerActivity : BaseActivity() {
             MPV.mpvEvent.MPV_EVENT_SEEK -> viewModel.isLoading.update { true }
 
             // FOX --> video output was recreated (decoder switch, hwdec fallback, surface change)
-            MPV.mpvEvent.MPV_EVENT_VIDEO_RECONFIG -> scheduleSubtitleRestore("video-reconfig")
+            MPV.mpvEvent.MPV_EVENT_VIDEO_RECONFIG -> {
+                scheduleSubtitleRestore("video-reconfig")
+                updateSubtitlePlacement()
+            }
 
             MPV.mpvEvent.MPV_EVENT_PLAYBACK_RESTART -> player.isExiting = false
 
@@ -1716,6 +1795,7 @@ class PlayerActivity : BaseActivity() {
             setupPlayerOrientation()
             setupChapters()
             setupTracks()
+            updateSubtitlePlacement()
         }
         // FOX <--
 
