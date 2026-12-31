@@ -1,8 +1,10 @@
 package eu.kanade.presentation.more.settings.screen.advanced
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
@@ -11,6 +13,7 @@ import androidx.compose.material.icons.outlined.FlipToBack
 import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -35,13 +38,15 @@ import eu.kanade.presentation.components.AppBarActions
 import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
-import tachiyomi.core.common.util.lang.launchUI
-import tachiyomi.core.common.util.lang.withNonCancellableContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.data.Database
 import tachiyomi.domain.source.manga.interactor.GetMangaSourcesWithNonLibraryManga
@@ -89,18 +94,17 @@ class ClearDatabaseScreen : Screen() {
                         confirmButton = {
                             TextButton(
                                 onClick = {
-                                    scope.launchUI {
-                                        // FOX --> report success or failure and keep the selection on failure
+                                    // FOX --> the deletes run on IO and the screen shows progress; the result message shows on main
+                                    model.hideConfirmation()
+                                    scope.launch {
                                         if (model.removeMangaBySourceId()) {
                                             model.clearSelection()
-                                            model.hideConfirmation()
                                             context.toast(MR.strings.clear_database_completed)
                                         } else {
-                                            model.hideConfirmation()
                                             context.toast(MR.strings.internal_error)
                                         }
-                                        // FOX <--
                                     }
+                                    // FOX <--
                                 },
                             ) {
                                 Text(text = stringResource(MR.strings.action_ok))
@@ -116,6 +120,21 @@ class ClearDatabaseScreen : Screen() {
                         },
                     )
                 }
+
+                // FOX --> progress while the deletes run
+                if (s.isDeleting) {
+                    AlertDialog(
+                        onDismissRequest = {},
+                        confirmButton = {},
+                        title = { Text(text = stringResource(AYMR.strings.pref_clear_manga_database)) },
+                        text = {
+                            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator()
+                            }
+                        },
+                    )
+                }
+                // FOX <--
 
                 Scaffold(
                     topBar = { scrollBehavior ->
@@ -153,7 +172,7 @@ class ClearDatabaseScreen : Screen() {
                         LazyColumnWithAction(
                             contentPadding = contentPadding,
                             actionLabel = stringResource(MR.strings.action_delete),
-                            actionEnabled = s.selection.isNotEmpty(),
+                            actionEnabled = !s.isDeleting && s.selection.isNotEmpty(),
                             onClickAction = model::showConfirmation,
                         ) {
                             items(s.items) { sourceWithCount ->
@@ -227,19 +246,31 @@ private class ClearDatabaseScreenModel : StateScreenModel<ClearDatabaseScreenMod
         }
     }
 
-    suspend fun removeMangaBySourceId(): Boolean = withNonCancellableContext {
-        val state = state.value as? State.Ready ?: return@withNonCancellableContext false
-        // FOX --> catch a database failure, so the screen stays usable and the UI can report it
-        try {
-            database.mangasQueries.deleteMangasNotInLibraryBySourceIds(state.selection)
-            database.historyQueries.removeResettedHistory()
-            true
-        } catch (e: Exception) {
-            logcat(LogPriority.ERROR, e) { "Failed to clear the manga database" }
-            false
+    // FOX --> run the deletes on IO and report progress; catch a database failure so the UI can report it
+    suspend fun removeMangaBySourceId(): Boolean {
+        val ready = state.value as? State.Ready ?: return false
+        setDeleting(true)
+        return try {
+            withContext(NonCancellable + Dispatchers.IO) {
+                try {
+                    database.mangasQueries.deleteMangasNotInLibraryBySourceIds(ready.selection)
+                    database.historyQueries.removeResettedHistory()
+                    true
+                } catch (e: Exception) {
+                    logcat(LogPriority.ERROR, e) { "Failed to clear the manga database" }
+                    false
+                }
+            }
+        } finally {
+            setDeleting(false)
         }
-        // FOX <--
     }
+
+    private fun setDeleting(deleting: Boolean) = mutableState.update { state ->
+        if (state !is State.Ready) return@update state
+        state.copy(isDeleting = deleting)
+    }
+    // FOX <--
 
     fun toggleSelection(source: Source) = mutableState.update { state ->
         if (state !is State.Ready) return@update state
@@ -290,6 +321,9 @@ private class ClearDatabaseScreenModel : StateScreenModel<ClearDatabaseScreenMod
             val items: List<MangaSourceWithCount>,
             val selection: List<Long> = emptyList(),
             val showConfirmation: Boolean = false,
+            // FOX --> true while the IO deletes run
+            val isDeleting: Boolean = false,
+            // FOX <--
         ) : State
     }
 }

@@ -4,6 +4,7 @@ import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.presentation.more.settings.Preference
@@ -25,6 +26,7 @@ import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toPersistentMap
+import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.i18n.aniyomi.pref_always_use_external_player
@@ -353,17 +355,19 @@ object PlayerSettingsPlayerScreen : SearchableSettings {
         val alwaysUseExternalPlayer = playerPreferences.alwaysUseExternalPlayer()
         val externalPlayerPreference = playerPreferences.externalPlayerPreference()
 
-        val pm = basePreferences.context.packageManager
-        val installedPackages = pm.getInstalledPackages(0)
-        val supportedPlayers = installedPackages.filter { it.packageName in externalPlayers }
+        // FOX --> query installed packages once, off the main thread and not on every recomposition
+        val packageNamesMap by produceState<Map<String, String>>(initialValue = emptyMap()) {
+            value = withIOContext {
+                val pm = basePreferences.context.packageManager
+                val installedPackages = pm.getInstalledPackages(0)
+                val supportedPlayers = installedPackages.filter { it.packageName in externalPlayers }
 
-        val packageNames = supportedPlayers.map { it.packageName }
-        val packageNamesReadable = supportedPlayers
-            .map { pm.getApplicationLabel(it.applicationInfo!!).toString() }
-
-        val packageNamesMap: Map<String, String> =
-            packageNames.zip(packageNamesReadable)
-                .toMap()
+                supportedPlayers.associate { pkg ->
+                    pkg.packageName to pm.getApplicationLabel(pkg.applicationInfo!!).toString()
+                }
+            }
+        }
+        // FOX <--
 
         return Preference.PreferenceGroup(
             title = stringResource(AYMR.strings.pref_category_external_player),
@@ -374,7 +378,7 @@ object PlayerSettingsPlayerScreen : SearchableSettings {
                 ),
                 Preference.PreferenceItem.ListPreference(
                     preference = externalPlayerPreference,
-                    entries = (mapOf("" to "None") + packageNamesMap).toPersistentMap(),
+                    entries = packageNamesMap.toPersistentMap(),
                     title = stringResource(AYMR.strings.pref_external_player_preference),
                 ),
             ),

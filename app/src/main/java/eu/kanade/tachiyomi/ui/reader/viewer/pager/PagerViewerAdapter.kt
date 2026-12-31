@@ -70,32 +70,40 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
 
         // Add current chapter.
         val currPages = chapters.currChapter.pages
+        // FOX --> a chapter with zero pages used to crash on pages.last(); treat it as an empty chapter
+        val currHasNoPages = currPages != null && currPages.isEmpty()
         if (currPages != null) {
             val pages = currPages.toMutableList()
 
-            val lastPage = pages.last()
+            if (pages.isNotEmpty()) {
+                val lastPage = pages.last()
 
-            // Insert preprocessed pages into current page list
-            preprocessed.keys.sortedDescending()
-                .forEach { key ->
-                    if (lastPage.index == key) {
-                        insertPageLastPage = preprocessed[key]
+                // Insert preprocessed pages into current page list
+                preprocessed.keys.sortedDescending()
+                    .forEach { key ->
+                        if (lastPage.index == key) {
+                            insertPageLastPage = preprocessed[key]
+                        }
+                        preprocessed[key]?.let { pages.add(key + 1, it) }
                     }
-                    preprocessed[key]?.let { pages.add(key + 1, it) }
-                }
+            }
 
             newItems.addAll(pages)
         }
+        // FOX <--
 
         currentChapter = chapters.currChapter
 
         // Add next chapter transition and pages.
         nextTransition = ChapterTransition.Next(chapters.currChapter, chapters.nextChapter)
             .also {
-                if (nextHasMissingChapters ||
+                // FOX --> show the transition page as the empty state for a chapter with no pages
+                if (currHasNoPages ||
+                    nextHasMissingChapters ||
                     forceTransition ||
                     chapters.nextChapter?.state !is ReaderChapter.State.Loaded
                 ) {
+                    // FOX <--
                     newItems.add(it)
                 }
             }
@@ -177,18 +185,21 @@ class PagerViewerAdapter(private val viewer: PagerViewer) : ViewPagerAdapter() {
 
             else -> currentIndex
         }
+        // FOX --> clamp the insert position, so a split page at the adapter end cannot index past it
+        val insertAt = placeAtIndex.coerceIn(0, items.size)
 
         // It will enter a endless cycle of insert pages
-        if (viewer is R2LPagerViewer && placeAtIndex - 1 >= 0 && items[placeAtIndex - 1] is InsertPage) {
+        if (viewer is R2LPagerViewer && insertAt - 1 >= 0 && items[insertAt - 1] is InsertPage) {
             return
         }
 
         // Same here it will enter a endless cycle of insert pages
-        if (items[placeAtIndex] is InsertPage) {
+        if (insertAt < items.size && items[insertAt] is InsertPage) {
             return
         }
 
-        items.add(placeAtIndex, newPage)
+        items.add(insertAt, newPage)
+        // FOX <--
 
         notifyDataSetChanged()
     }

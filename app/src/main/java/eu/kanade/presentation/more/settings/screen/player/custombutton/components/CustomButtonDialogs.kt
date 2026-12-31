@@ -21,8 +21,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.TextFieldValue
 import dev.icerock.moko.resources.StringResource
+import eu.kanade.presentation.more.settings.screen.player.editor.codeeditor.Highlight
 import eu.kanade.presentation.more.settings.screen.player.editor.codeeditor.githubTheme
 import eu.kanade.presentation.more.settings.screen.player.editor.codeeditor.luaHighlight
 import eu.kanade.presentation.more.settings.screen.player.editor.codeeditor.toAnnotatedString
@@ -67,7 +69,7 @@ fun CustomButtonButtonDialog(
     var content by remember {
         mutableStateOf(
             TextFieldValue(
-                annotatedString = luaHighlight.toAnnotatedString(initialState?.content ?: ""),
+                annotatedString = luaHighlight.highlightLua(initialState?.content ?: ""),
                 composition = null,
             ),
         )
@@ -75,7 +77,7 @@ fun CustomButtonButtonDialog(
     var longPressContent by remember {
         mutableStateOf(
             TextFieldValue(
-                annotatedString = luaHighlight.toAnnotatedString(initialState?.longPressContent ?: ""),
+                annotatedString = luaHighlight.highlightLua(initialState?.longPressContent ?: ""),
                 composition = null,
             ),
         )
@@ -83,11 +85,35 @@ fun CustomButtonButtonDialog(
     var startUp by remember {
         mutableStateOf(
             TextFieldValue(
-                annotatedString = luaHighlight.toAnnotatedString(initialState?.onStartup ?: ""),
+                annotatedString = luaHighlight.highlightLua(initialState?.onStartup ?: ""),
                 composition = null,
             ),
         )
     }
+
+    // FOX --> highlight after a short pause and skip very large scripts, so typing stays fast
+    LaunchedEffect(content.text) {
+        delay(LUA_HIGHLIGHT_DEBOUNCE_MS)
+        val highlighted = luaHighlight.highlightLua(content.text)
+        if (highlighted != content.annotatedString) {
+            content = content.copy(annotatedString = highlighted)
+        }
+    }
+    LaunchedEffect(longPressContent.text) {
+        delay(LUA_HIGHLIGHT_DEBOUNCE_MS)
+        val highlighted = luaHighlight.highlightLua(longPressContent.text)
+        if (highlighted != longPressContent.annotatedString) {
+            longPressContent = longPressContent.copy(annotatedString = highlighted)
+        }
+    }
+    LaunchedEffect(startUp.text) {
+        delay(LUA_HIGHLIGHT_DEBOUNCE_MS)
+        val highlighted = luaHighlight.highlightLua(startUp.text)
+        if (highlighted != startUp.annotatedString) {
+            startUp = startUp.copy(annotatedString = highlighted)
+        }
+    }
+    // FOX <--
 
     val focusRequester = remember { FocusRequester() }
     val titleAlreadyExists = remember(title) { buttonNames.contains(title) }
@@ -150,7 +176,7 @@ fun CustomButtonButtonDialog(
 
                 OutlinedTextField(
                     value = content,
-                    onValueChange = { content = it.copy(luaHighlight.toAnnotatedString(it.text)) },
+                    onValueChange = { content = it.copy(annotatedString = AnnotatedString(it.text)) },
                     label = {
                         Text(text = stringResource(AYMR.strings.pref_player_custom_button_content))
                     },
@@ -163,7 +189,7 @@ fun CustomButtonButtonDialog(
 
                 OutlinedTextField(
                     value = longPressContent,
-                    onValueChange = { longPressContent = it.copy(luaHighlight.toAnnotatedString(it.text)) },
+                    onValueChange = { longPressContent = it.copy(annotatedString = AnnotatedString(it.text)) },
                     label = {
                         Text(text = stringResource(AYMR.strings.pref_player_custom_button_content_long))
                     },
@@ -176,7 +202,7 @@ fun CustomButtonButtonDialog(
 
                 OutlinedTextField(
                     value = startUp,
-                    onValueChange = { startUp = it.copy(luaHighlight.toAnnotatedString(it.text)) },
+                    onValueChange = { startUp = it.copy(annotatedString = AnnotatedString(it.text)) },
                     label = {
                         Text(text = stringResource(AYMR.strings.pref_player_custom_button_startup))
                     },
@@ -196,6 +222,18 @@ fun CustomButtonButtonDialog(
         focusRequester.requestFocus()
     }
 }
+
+// FOX --> debounce and size cap for the Lua highlighting in the custom button editor
+private const val LUA_HIGHLIGHT_DEBOUNCE_MS = 250L
+private const val LUA_HIGHLIGHT_MAX_SIZE = 15000
+
+private fun Highlight.highlightLua(text: String): AnnotatedString =
+    if (text.length > LUA_HIGHLIGHT_MAX_SIZE) {
+        AnnotatedString(text)
+    } else {
+        toAnnotatedString(text)
+    }
+// FOX <--
 
 @Composable
 fun CustomButtonCreateDialog(

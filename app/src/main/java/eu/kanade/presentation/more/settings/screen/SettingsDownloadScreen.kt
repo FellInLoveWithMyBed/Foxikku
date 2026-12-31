@@ -15,6 +15,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -31,6 +32,7 @@ import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.collections.immutable.toPersistentMap
+import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.domain.category.anime.interactor.GetAnimeCategories
 import tachiyomi.domain.category.manga.interactor.GetMangaCategories
 import tachiyomi.domain.category.model.Category
@@ -406,23 +408,26 @@ object SettingsDownloadScreen : SearchableSettings {
         val useExternalDownloader = downloadPreferences.useExternalDownloader()
         val externalDownloaderPreference = downloadPreferences.externalDownloaderSelection()
 
-        val pm = basePreferences.context.packageManager
-        val installedPackages = pm.getInstalledPackages(0)
-        val supportedDownloaders = installedPackages.filter {
-            when (it.packageName) {
-                "idm.internet.download.manager" -> true
-                "idm.internet.download.manager.plus" -> true
-                "idm.internet.download.manager.adm.lite" -> true
-                "com.dv.adm" -> true
-                else -> false
+        // FOX --> query installed packages once, off the main thread and not on every recomposition
+        val packageNamesMap by produceState<Map<String, String>>(initialValue = mapOf("" to "None")) {
+            value = withIOContext {
+                val pm = basePreferences.context.packageManager
+                val supportedDownloaders = pm.getInstalledPackages(0).filter {
+                    when (it.packageName) {
+                        "idm.internet.download.manager" -> true
+                        "idm.internet.download.manager.plus" -> true
+                        "idm.internet.download.manager.adm.lite" -> true
+                        "com.dv.adm" -> true
+                        else -> false
+                    }
+                }
+
+                mapOf("" to "None") + supportedDownloaders.associate { pkg ->
+                    pkg.packageName to pm.getApplicationLabel(pkg.applicationInfo!!).toString()
+                }
             }
         }
-        val packageNames = supportedDownloaders.map { it.packageName }
-        val packageNamesReadable = supportedDownloaders
-            .map { pm.getApplicationLabel(it.applicationInfo!!).toString() }
-
-        val packageNamesMap: Map<String, String> =
-            mapOf("" to "None") + packageNames.zip(packageNamesReadable).toMap()
+        // FOX <--
 
         return Preference.PreferenceGroup(
             title = stringResource(AYMR.strings.pref_category_external_downloader),

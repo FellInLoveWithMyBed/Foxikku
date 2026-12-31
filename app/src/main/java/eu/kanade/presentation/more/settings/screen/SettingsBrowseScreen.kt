@@ -61,7 +61,6 @@ object SettingsBrowseScreen : SearchableSettings {
         val sourcePreferences = remember { Injekt.get<SourcePreferences>() }
         // FOX --> related manga suggestions, ported from Komikku/Anikku
         val uiPreferences = remember { Injekt.get<UiPreferences>() }
-        val relatedMangasInOverflow by uiPreferences.relatedMangasInOverflow.collectAsState()
         // FOX <--
         val getMangaExtensionRepoCount = remember { Injekt.get<GetMangaExtensionRepoCount>() }
         val getExtensionStoreCountAsFlow = remember { Injekt.get<GetAnimeExtensionStoreCountAsFlow>() }
@@ -120,9 +119,9 @@ object SettingsBrowseScreen : SearchableSettings {
                         subtitle = stringResource(FXMR.strings.pref_expand_related_mangas_summary),
                         enabled = sourcePreferences.relatedMangas().get(),
                     ),
+                    // FOX --> keep the switch enabled so it can be turned off again
                     Preference.PreferenceItem.SwitchPreference(
                         preference = uiPreferences.relatedMangasInOverflow,
-                        enabled = !relatedMangasInOverflow,
                         title = stringResource(FXMR.strings.put_related_mangas_in_overflow),
                         subtitle = stringResource(FXMR.strings.put_related_mangas_in_overflow_summary),
                     ),

@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
+import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.domain.storage.service.SCRIPTS_PATH
 import tachiyomi.domain.storage.service.SCRIPT_OPTS_PATH
 import tachiyomi.domain.storage.service.StorageManager
@@ -58,41 +59,49 @@ class PlayerSettingsEditorScreenModel(
         }
     }
 
+    // FOX --> the file actions and list refresh run on IO; error toasts show on main
     fun createFile(fileName: String) {
-        storageManager.getMPVConfigDirectory()
-            ?.createDirectory(selectedType.value.directoryName)
-            ?.createFile(fileName)
-            ?: run {
-                context.toast(context.stringResource(AYMR.strings.editor_create_error))
-                return
-            }
+        screenModelScope.launchIO {
+            storageManager.getMPVConfigDirectory()
+                ?.createDirectory(selectedType.value.directoryName)
+                ?.createFile(fileName)
+                ?: run {
+                    withUIContext { context.toast(context.stringResource(AYMR.strings.editor_create_error)) }
+                    return@launchIO
+                }
 
-        updateItems(selectedType.value)
+            updateItems(selectedType.value)
+        }
     }
 
     fun editFile(originalFile: String, fileName: String) {
-        val file = storageManager.getMPVConfigDirectory()
-            ?.createDirectory(selectedType.value.directoryName)
-            ?.createFile(originalFile)
+        screenModelScope.launchIO {
+            val file = storageManager.getMPVConfigDirectory()
+                ?.createDirectory(selectedType.value.directoryName)
+                ?.createFile(originalFile)
 
-        if (file?.renameTo(fileName) == true) {
-            updateItems(selectedType.value)
-        } else {
-            context.toast(context.stringResource(AYMR.strings.editor_rename_error))
+            if (file?.renameTo(fileName) == true) {
+                updateItems(selectedType.value)
+            } else {
+                withUIContext { context.toast(context.stringResource(AYMR.strings.editor_rename_error)) }
+            }
         }
     }
 
     fun deleteFile(name: String) {
-        val file = storageManager.getMPVConfigDirectory()
-            ?.createDirectory(selectedType.value.directoryName)
-            ?.findFile(name)
+        screenModelScope.launchIO {
+            val file = storageManager.getMPVConfigDirectory()
+                ?.createDirectory(selectedType.value.directoryName)
+                ?.findFile(name)
 
-        if (file?.delete() == true) {
-            updateItems(selectedType.value)
-        } else {
-            context.toast(context.stringResource(AYMR.strings.editor_delete_error))
+            if (file?.delete() == true) {
+                updateItems(selectedType.value)
+            } else {
+                withUIContext { context.toast(context.stringResource(AYMR.strings.editor_delete_error)) }
+            }
         }
     }
+    // FOX <--
 
     fun isValidName(name: String, initialName: String? = null): FileCreationResult {
         val names = (mutableState.value as? EditorScreenState.Success)

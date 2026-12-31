@@ -7,6 +7,11 @@
     <string name="off">Off</string>
     <string name="selected">Selected</string>
     <string name="not_selected">Not selected</string>
+    <!-- FOX --> labels for the tri-state category dialog
+    <string name="tri_state_checked">Included</string>
+    <string name="tri_state_inversed">Excluded</string>
+    <string name="tri_state_unchecked">Not included</string>
+    <!-- FOX -->
     <string name="action_menu_overflow_description">More options</string>
     <string name="action_bar_up_description">Navigate up</string>
 

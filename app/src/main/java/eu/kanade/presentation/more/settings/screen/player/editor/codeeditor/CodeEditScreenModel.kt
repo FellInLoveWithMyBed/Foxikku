@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.update
 import logcat.LogPriority
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
+import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.storage.service.StorageManager
 import tachiyomi.i18n.aniyomi.AYMR
@@ -119,16 +120,22 @@ class CodeEditScreenModel(
             return
         }
 
-        try {
-            file.openOutputStream()
-                .also { (it as? FileOutputStream)?.channel?.truncate(0) }
-                .use { it.write(content.toByteArray()) }
-            _hasModified.update { _ -> false }
-            context.toast(context.stringResource(AYMR.strings.editor_save_success))
-        } catch (e: Exception) {
-            logcat(LogPriority.ERROR, e)
-            context.toast(e.message ?: context.stringResource(AYMR.strings.editor_save_error))
+        // FOX --> the file write runs on IO; the toast shows on main
+        screenModelScope.launchIO {
+            try {
+                file.openOutputStream()
+                    .also { (it as? FileOutputStream)?.channel?.truncate(0) }
+                    .use { it.write(content.toByteArray()) }
+                _hasModified.update { _ -> false }
+                withUIContext { context.toast(context.stringResource(AYMR.strings.editor_save_success)) }
+            } catch (e: Exception) {
+                logcat(LogPriority.ERROR, e)
+                withUIContext {
+                    context.toast(e.message ?: context.stringResource(AYMR.strings.editor_save_error))
+                }
+            }
         }
+        // FOX <--
     }
 
     companion object {

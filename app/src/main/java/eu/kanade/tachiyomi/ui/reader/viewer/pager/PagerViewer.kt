@@ -287,7 +287,11 @@ abstract class PagerViewer(val activity: ReaderActivity) : Viewer {
         if (pager.isGone) {
             logcat { "Pager first layout" }
             val pages = chapters.currChapter.pages ?: return
-            moveToPage(pages[min(chapters.currChapter.requestedPage, pages.lastIndex)])
+            // FOX --> a chapter with zero pages shows its transition page instead of moving the pager
+            if (pages.isNotEmpty()) {
+                moveToPage(pages[min(chapters.currChapter.requestedPage, pages.lastIndex)])
+            }
+            // FOX <--
             pager.isVisible = true
         }
     }

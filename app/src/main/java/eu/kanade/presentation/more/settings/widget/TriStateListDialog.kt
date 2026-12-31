@@ -32,7 +32,9 @@ import androidx.compose.ui.unit.dp
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.action_cancel
 import tachiyomi.i18n.action_ok
-import tachiyomi.i18n.disabled
+import tachiyomi.i18n.tri_state_checked
+import tachiyomi.i18n.tri_state_inversed
+import tachiyomi.i18n.tri_state_unchecked
 import tachiyomi.presentation.core.i18n.stringResource
 
 private enum class State {
@@ -107,13 +109,15 @@ fun <T> TriStateListDialog(
                                     } else {
                                         MaterialTheme.colorScheme.primary
                                     },
+                                    // FOX --> give each state its own label for screen readers
                                     contentDescription = stringResource(
                                         when (state) {
-                                            State.UNCHECKED -> MR.strings.disabled
-                                            State.CHECKED -> MR.strings.disabled
-                                            State.INVERSED -> MR.strings.disabled
+                                            State.UNCHECKED -> MR.strings.tri_state_unchecked
+                                            State.CHECKED -> MR.strings.tri_state_checked
+                                            State.INVERSED -> MR.strings.tri_state_inversed
                                         },
                                     ),
+                                    // FOX <--
                                 )
                                 Text(text = itemLabel(item))
                             }

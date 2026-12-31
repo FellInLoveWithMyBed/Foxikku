@@ -98,8 +98,11 @@ class AnimeExtensionStoreService(
 
                         else -> protoBuf.decodeFromByteArray<NetworkAnimeExtensionStore>(source.readByteArray())
                     }
-                        .extensionList!!
-                        .toAvailableExtensions(store)
+                        // FOX --> a store index without an extension list shows zero extensions, not an error
+                        .extensionList
+                        ?.toAvailableExtensions(store)
+                        .orEmpty()
+                        // FOX <--
                 }
             } else {
                 val storeBaseUrl = store.indexUrl.removeSuffix("/repo.json")

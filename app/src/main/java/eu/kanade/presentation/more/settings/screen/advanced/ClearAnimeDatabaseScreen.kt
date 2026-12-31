@@ -1,6 +1,7 @@
 package eu.kanade.presentation.more.settings.screen.advanced
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +16,7 @@ import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -41,12 +43,14 @@ import eu.kanade.presentation.util.Screen
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import tachiyomi.core.common.util.lang.launchIO
-import tachiyomi.core.common.util.lang.launchUI
-import tachiyomi.core.common.util.lang.withNonCancellableContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.data.source.anime.mapSourceToDomainSource
 import tachiyomi.domain.source.anime.interactor.GetAnimeSourcesWithNonLibraryAnime
@@ -96,18 +100,17 @@ class ClearAnimeDatabaseScreen : Screen() {
                         confirmButton = {
                             TextButton(
                                 onClick = {
-                                    scope.launchUI {
-                                        // FOX --> report success or failure and keep the selection on failure
+                                    // FOX --> the deletes run on IO and the screen shows progress; the result message shows on main
+                                    model.hideConfirmation()
+                                    scope.launch {
                                         if (model.removeAnimeBySourceId()) {
                                             model.clearSelection()
-                                            model.hideConfirmation()
                                             context.toast(MR.strings.clear_database_completed)
                                         } else {
-                                            model.hideConfirmation()
                                             context.toast(MR.strings.internal_error)
                                         }
-                                        // FOX <--
                                     }
+                                    // FOX <--
                                 },
                             ) {
                                 Text(text = stringResource(MR.strings.action_ok))
@@ -123,6 +126,21 @@ class ClearAnimeDatabaseScreen : Screen() {
                         },
                     )
                 }
+
+                // FOX --> progress while the deletes run
+                if (s.isDeleting) {
+                    AlertDialog(
+                        onDismissRequest = {},
+                        confirmButton = {},
+                        title = { Text(text = stringResource(AYMR.strings.pref_clear_anime_database)) },
+                        text = {
+                            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                CircularProgressIndicator()
+                            }
+                        },
+                    )
+                }
+                // FOX <--
 
                 Scaffold(
                     topBar = { scrollBehavior ->
@@ -188,7 +206,7 @@ class ClearAnimeDatabaseScreen : Screen() {
                                     .padding(horizontal = 16.dp, vertical = 8.dp)
                                     .fillMaxWidth(),
                                 onClick = model::showConfirmation,
-                                enabled = s.selection.isNotEmpty(),
+                                enabled = !s.isDeleting && s.selection.isNotEmpty(),
                             ) {
                                 Text(
                                     text = stringResource(MR.strings.action_delete),
@@ -305,26 +323,37 @@ private class ClearAnimeDatabaseScreenModel : StateScreenModel<ClearAnimeDatabas
         return Pair(ids, orphaned)
     }
 
-    suspend fun removeAnimeBySourceId(): Boolean = withNonCancellableContext {
-        val state = state.value as? State.Ready ?: return@withNonCancellableContext false
-        val selected = state.items.filter { it.id in state.selection }
+    // FOX --> run the deletes on IO and report progress; catch a database failure so the UI can report it
+    suspend fun removeAnimeBySourceId(): Boolean {
+        val ready = state.value as? State.Ready ?: return false
+        setDeleting(true)
+        return try {
+            withContext(NonCancellable + Dispatchers.IO) {
+                try {
+                    val selected = ready.items.filter { it.id in ready.selection }
+                    val animeIds = selected.flatMap { it.ids }
+                    val orphaned = selected.flatMap { it.orphaned }
+                        .filterNot { it in animeIds }
 
-        val animeIds = selected.flatMap { it.ids }
-        val orphaned = selected.flatMap { it.orphaned }
-            .filterNot { it in animeIds }
-
-        // FOX --> catch a database failure, so the screen stays usable and the UI can report it
-        try {
-            database.animesQueries.deleteAnimesNotInLibraryByAnimeIds(animeIds)
-            database.animesQueries.removeParentIdByIds(orphaned)
-            database.animehistoryQueries.removeResettedHistory()
-            true
-        } catch (e: Exception) {
-            logcat(LogPriority.ERROR, e) { "Failed to clear the anime database" }
-            false
+                    database.animesQueries.deleteAnimesNotInLibraryByAnimeIds(animeIds)
+                    database.animesQueries.removeParentIdByIds(orphaned)
+                    database.animehistoryQueries.removeResettedHistory()
+                    true
+                } catch (e: Exception) {
+                    logcat(LogPriority.ERROR, e) { "Failed to clear the anime database" }
+                    false
+                }
+            }
+        } finally {
+            setDeleting(false)
         }
-        // FOX <--
     }
+
+    private fun setDeleting(deleting: Boolean) = mutableState.update { state ->
+        if (state !is State.Ready) return@update state
+        state.copy(isDeleting = deleting)
+    }
+    // FOX <--
 
     fun toggleSelection(source: AnimeSource) = mutableState.update { state ->
         if (state !is State.Ready) return@update state
@@ -375,6 +404,9 @@ private class ClearAnimeDatabaseScreenModel : StateScreenModel<ClearAnimeDatabas
             val items: List<AnimeSourceWithIds>,
             val selection: List<Long> = emptyList(),
             val showConfirmation: Boolean = false,
+            // FOX --> true while the IO deletes run
+            val isDeleting: Boolean = false,
+            // FOX <--
         ) : State
     }
 }

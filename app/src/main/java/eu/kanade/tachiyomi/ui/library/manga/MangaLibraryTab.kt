@@ -140,11 +140,13 @@ data object MangaLibraryTab : Tab {
 
         val navigateUp: (() -> Unit)? = if (fromMore) {
             {
+                // FOX --> return to the manga library, not the anime library
                 if (navigator.lastItem == HomeScreen) {
-                    scope.launch { HomeScreen.openTab(HomeScreen.Tab.AnimeLib()) }
+                    scope.launch { HomeScreen.openTab(HomeScreen.Tab.Library()) }
                 } else {
                     navigator.pop()
                 }
+                // FOX <--
             }
         } else {
             null

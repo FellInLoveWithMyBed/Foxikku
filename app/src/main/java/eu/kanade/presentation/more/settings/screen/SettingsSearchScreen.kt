@@ -1,5 +1,6 @@
 package eu.kanade.presentation.more.settings.screen
 
+import android.content.Context
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
@@ -33,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -59,6 +62,8 @@ import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsPlayerSc
 import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsSubtitleScreen
 import eu.kanade.presentation.more.settings.screen.player.PlayerSettingsTorrentScreen
 import eu.kanade.presentation.util.Screen
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.action_search_settings
 import tachiyomi.i18n.aniyomi.AYMR
@@ -162,7 +167,9 @@ class SettingsSearchScreen(
             },
         ) { contentPadding ->
             SearchResult(
-                searchKey = textFieldState.text.toString(),
+                // FOX --> pass the field state, so typing does not rebuild the settings index
+                textFieldState = textFieldState,
+                // FOX <--
                 isPlayer = isPlayer,
                 listState = listState,
                 contentPadding = contentPadding,
@@ -174,21 +181,57 @@ class SettingsSearchScreen(
     }
 }
 
+// FOX --> a short pause in typing before the search runs
+private const val SEARCH_DEBOUNCE_MS = 200L
+
 @Composable
 private fun SearchResult(
-    searchKey: String,
+    textFieldState: TextFieldState,
     isPlayer: Boolean,
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     contentPadding: PaddingValues = PaddingValues(),
     onItemClick: (SearchResultItem) -> Unit,
 ) {
-    if (searchKey.isEmpty()) return
-
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val context = LocalContext.current
 
+    // This function does not read the query, so the index is built once and not on every keystroke.
     val index = if (isPlayer) getPlayerIndex() else getIndex() + getPlayerIndex()
+    SearchResults(
+        textFieldState = textFieldState,
+        index = index,
+        isPlayer = isPlayer,
+        isLtr = isLtr,
+        context = context,
+        modifier = modifier,
+        listState = listState,
+        contentPadding = contentPadding,
+        onItemClick = onItemClick,
+    )
+}
+
+@Composable
+private fun SearchResults(
+    textFieldState: TextFieldState,
+    index: List<SettingsData>,
+    isPlayer: Boolean,
+    isLtr: Boolean,
+    context: Context,
+    modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
+    contentPadding: PaddingValues = PaddingValues(),
+    onItemClick: (SearchResultItem) -> Unit,
+) {
+    val searchKey by produceState(initialValue = textFieldState.text.toString()) {
+        snapshotFlow { textFieldState.text.toString() }
+            .collectLatest { key ->
+                if (key.isNotEmpty()) delay(SEARCH_DEBOUNCE_MS)
+                value = key
+            }
+    }
+    if (searchKey.isEmpty()) return
+
     val result by produceState<List<SearchResultItem>?>(initialValue = null, searchKey) {
         value = index.asSequence()
             .flatMap { settingsData ->
