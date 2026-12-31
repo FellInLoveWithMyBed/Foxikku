@@ -83,6 +83,16 @@ class MangaExtensionRepoRestorerTest {
     }
 
     @Test
+    fun `cleanup keeps the default repo when the backup has no extension stores`(): Unit = runBlocking {
+        val repo = FakeRepoRepository(mutableListOf(keiyoushi, custom))
+        val restorer = MangaExtensionRepoRestorer(handler, GetMangaExtensionRepo(repo), repo)
+
+        restorer.removeDefaultReposMissingFrom(emptyList())
+
+        assertEquals(listOf(keiyoushi, custom), repo.repos)
+    }
+
+    @Test
     fun `cleanup keeps the default repo when the backup has it in another url form`(): Unit = runBlocking {
         val repo = FakeRepoRepository(mutableListOf(keiyoushi, custom))
         val restorer = MangaExtensionRepoRestorer(handler, GetMangaExtensionRepo(repo), repo)

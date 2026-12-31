@@ -40,6 +40,17 @@ class AnimeExtensionStoreRestorerTest {
     }
 
     @Test
+    fun `cleanup keeps the default store when the backup has no extension stores`(): Unit = runBlocking {
+        val repo = mockk<AnimeExtensionStoreRepository>(relaxed = true)
+        coEvery { repo.getAll() } returns listOf(defaultStore, customStore)
+        val restorer = AnimeExtensionStoreRestorer(database, repo)
+
+        restorer.removeDefaultStoresMissingFrom(emptyList())
+
+        coVerify(exactly = 0) { repo.remove(any()) }
+    }
+
+    @Test
     fun `cleanup keeps the default store when the backup has it in another url form`(): Unit = runBlocking {
         val repo = mockk<AnimeExtensionStoreRepository>(relaxed = true)
         coEvery { repo.getAll() } returns listOf(defaultStore, customStore)

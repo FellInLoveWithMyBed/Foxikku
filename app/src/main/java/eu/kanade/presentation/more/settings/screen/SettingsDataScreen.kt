@@ -68,6 +68,7 @@ import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.storage.displayablePath
@@ -279,6 +280,7 @@ object SettingsDataScreen : SearchableSettings {
     private fun getSyncGroup(): Preference.PreferenceGroup {
         val context = LocalContext.current
         val navigator = LocalNavigator.currentOrThrow
+        val scope = rememberCoroutineScope()
         val syncPreferences = remember { Injekt.get<eu.kanade.domain.sync.SyncPreferences>() }
         val syncService by syncPreferences.syncService().collectAsState()
 
@@ -362,7 +364,13 @@ object SettingsDataScreen : SearchableSettings {
                         title = stringResource(FXMR.strings.pref_sync_now),
                         enabled = syncService != 0,
                         onClick = {
-                            eu.kanade.tachiyomi.data.sync.SyncDataJob.startNow(context, manual = true)
+                            // FOX --> the WorkManager lookup in startNow blocks, so keep it off the main thread
+                            scope.launch {
+                                withContext(Dispatchers.IO) {
+                                    eu.kanade.tachiyomi.data.sync.SyncDataJob.startNow(context, manual = true)
+                                }
+                            }
+                            // FOX <--
                         },
                     ),
                     // progress banner toggle (item 10)
@@ -380,6 +388,7 @@ object SettingsDataScreen : SearchableSettings {
     private fun getBackupAndRestoreGroup(backupPreferences: BackupPreferences): Preference.PreferenceGroup {
         val context = LocalContext.current
         val navigator = LocalNavigator.currentOrThrow
+        val scope = rememberCoroutineScope()
 
         val lastAutoBackup by backupPreferences.lastAutoBackupTimestamp().collectAsState()
 
@@ -426,16 +435,23 @@ object SettingsDataScreen : SearchableSettings {
                                     modifier = Modifier.fillMaxHeight(),
                                     checked = false,
                                     onCheckedChange = {
-                                        if (!BackupRestoreJob.isRunning(context)) {
-                                            if (DeviceUtil.isMiui && DeviceUtil.isMiuiOptimizationDisabled()) {
-                                                context.toast(MR.strings.restore_miui_warning)
+                                        // FOX --> isRunning blocks on WorkManager, so read it off the main thread
+                                        scope.launch {
+                                            val running = withContext(Dispatchers.IO) {
+                                                BackupRestoreJob.isRunning(context)
                                             }
+                                            if (!running) {
+                                                if (DeviceUtil.isMiui && DeviceUtil.isMiuiOptimizationDisabled()) {
+                                                    context.toast(MR.strings.restore_miui_warning)
+                                                }
 
-                                            // no need to catch because it's wrapped with a chooser
-                                            chooseBackup.launch("*/*")
-                                        } else {
-                                            context.toast(MR.strings.restore_in_progress)
+                                                // no need to catch because it's wrapped with a chooser
+                                                chooseBackup.launch("*/*")
+                                            } else {
+                                                context.toast(MR.strings.restore_in_progress)
+                                            }
                                         }
+                                        // FOX <--
                                     },
                                     shape = SegmentedButtonDefaults.itemShape(1, 2),
                                 ) {

@@ -44,7 +44,6 @@ import eu.kanade.tachiyomi.util.lang.takeBytes
 import eu.kanade.tachiyomi.util.storage.DiskUtil
 import eu.kanade.tachiyomi.util.storage.cacheImageDir
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -256,6 +255,9 @@ class ReaderViewModel @JvmOverloads constructor(
     }
 
     override fun onCleared() {
+        // FOX --> drop pending reader events; a send with no collector must not wait forever
+        eventChannel.close()
+        // FOX <--
         val currentChapters = state.value.viewerChapters
         if (currentChapters != null) {
             currentChapters.unref()
@@ -705,7 +707,7 @@ class ReaderViewModel @JvmOverloads constructor(
      */
     fun setMangaReadingMode(readingMode: ReadingMode) {
         val manga = manga ?: return
-        runBlocking(Dispatchers.IO) {
+        viewModelScope.launchIO {
             setMangaViewerFlags.awaitSetReadingMode(
                 manga.id,
                 readingMode.flagValue.toLong(),
@@ -722,7 +724,7 @@ class ReaderViewModel @JvmOverloads constructor(
                         viewerChapters = currChapters,
                     )
                 }
-                eventChannel.send(Event.ReloadViewerChapters)
+                eventChannel.trySend(Event.ReloadViewerChapters)
             }
         }
     }
@@ -758,8 +760,8 @@ class ReaderViewModel @JvmOverloads constructor(
                         viewerChapters = currChapters,
                     )
                 }
-                eventChannel.send(Event.SetOrientation(getMangaOrientation()))
-                eventChannel.send(Event.ReloadViewerChapters)
+                eventChannel.trySend(Event.SetOrientation(getMangaOrientation()))
+                eventChannel.trySend(Event.ReloadViewerChapters)
             }
         }
     }
@@ -865,11 +867,13 @@ class ReaderViewModel @JvmOverloads constructor(
                 )
                 withUIContext {
                     notifier.onComplete(uri)
-                    eventChannel.send(Event.SavedImage(SaveImageResult.Success(uri)))
                 }
+                eventChannel.trySend(Event.SavedImage(SaveImageResult.Success(uri)))
             } catch (e: Throwable) {
-                notifier.onError(e.message)
-                eventChannel.send(Event.SavedImage(SaveImageResult.Error(e)))
+                withUIContext {
+                    notifier.onError(e.message)
+                }
+                eventChannel.trySend(Event.SavedImage(SaveImageResult.Error(e)))
             }
         }
     }
@@ -891,8 +895,8 @@ class ReaderViewModel @JvmOverloads constructor(
 
         val filename = generateFilename(manga, page)
 
-        try {
-            viewModelScope.launchNonCancellable {
+        viewModelScope.launchNonCancellable {
+            try {
                 destDir.deleteRecursively()
                 val uri = imageSaver.save(
                     image = Image.Page(
@@ -901,10 +905,10 @@ class ReaderViewModel @JvmOverloads constructor(
                         location = Location.Cache,
                     ),
                 )
-                eventChannel.send(if (copyToClipboard) Event.CopyImage(uri) else Event.ShareImage(uri, page))
+                eventChannel.trySend(if (copyToClipboard) Event.CopyImage(uri) else Event.ShareImage(uri, page))
+            } catch (e: Throwable) {
+                logcat(LogPriority.ERROR, e)
             }
-        } catch (e: Throwable) {
-            logcat(LogPriority.ERROR, e)
         }
     }
 
@@ -928,7 +932,7 @@ class ReaderViewModel @JvmOverloads constructor(
             } catch (e: Exception) {
                 SetAsCoverResult.Error
             }
-            eventChannel.send(Event.SetCoverResult(result))
+            eventChannel.trySend(Event.SetCoverResult(result))
         }
     }
 

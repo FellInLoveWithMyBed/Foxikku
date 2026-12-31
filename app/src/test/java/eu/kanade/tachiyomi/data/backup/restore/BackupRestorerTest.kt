@@ -170,6 +170,49 @@ class BackupRestorerTest {
     }
 
     @Test
+    fun `restore with no extension stores passes empty lists to the default cleanup`(): Unit = runBlocking {
+        val backup = Backup(
+            backupManga = listOf(BackupManga(source = 1L, url = "manga", title = "Manga", favorite = true)),
+            isLegacy = false,
+        )
+        val file = backupFile(backup)
+        val restorer = restorer()
+
+        restorer.restore(
+            uri,
+            RestoreOptions(
+                libraryEntries = false,
+                categories = false,
+                appSettings = false,
+                extensionStores = true,
+                customButtons = false,
+                sourceSettings = false,
+                extensions = false,
+            ),
+        )
+
+        coVerify(exactly = 1) { animeExtensionStoreRestorer.removeDefaultStoresMissingFrom(emptyList()) }
+        coVerify(exactly = 1) { mangaExtensionRepoRestorer.removeDefaultReposMissingFrom(emptyList()) }
+        file.delete()
+    }
+
+    @Test
+    fun `restore with a custom repo list still runs the default cleanup`(): Unit = runBlocking {
+        val file = backupFile(allPartsBackup())
+        val restorer = restorer()
+
+        restorer.restore(uri, RestoreOptions())
+
+        coVerify(exactly = 1) {
+            animeExtensionStoreRestorer.removeDefaultStoresMissingFrom(listOf("https://store.example"))
+        }
+        coVerify(exactly = 1) {
+            mangaExtensionRepoRestorer.removeDefaultReposMissingFrom(listOf("https://repo.example"))
+        }
+        file.delete()
+    }
+
+    @Test
     fun `restore waits for categories before library entries`(): Unit = runBlocking {
         val categoriesStarted = CompletableDeferred<Unit>()
         val releaseCategories = CompletableDeferred<Unit>()

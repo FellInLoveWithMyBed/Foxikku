@@ -30,7 +30,10 @@ class AnimeExtensionStoreRestorer(
 
     // FOX --> after a restore, drop a seeded default store that the restored backup does not have.
     // A backup with any form of the default store keeps it, so a differing URL form cannot lose it.
+    // An empty list means the backup has no extension-store section (old backup or option unchecked),
+    // so keep the seeded default too.
     suspend fun removeDefaultStoresMissingFrom(backupIndexUrls: Collection<String>) {
+        if (backupIndexUrls.isEmpty()) return
         if (backupIndexUrls.any(DefaultExtensionReposMigration::isDefaultAnimeRepo)) return
         animeExtensionStoreRepository.getAll()
             .filter { DefaultExtensionReposMigration.isDefaultAnimeRepo(it.indexUrl) }

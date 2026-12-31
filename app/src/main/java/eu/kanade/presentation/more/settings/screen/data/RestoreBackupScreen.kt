@@ -22,6 +22,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.core.net.toUri
 import cafe.adriel.voyager.core.model.StateScreenModel
 import cafe.adriel.voyager.core.model.rememberScreenModel
+import cafe.adriel.voyager.core.model.screenModelScope
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import eu.kanade.presentation.components.AppBar
@@ -31,7 +32,9 @@ import eu.kanade.tachiyomi.data.backup.BackupFileValidator
 import eu.kanade.tachiyomi.data.backup.restore.BackupRestoreJob
 import eu.kanade.tachiyomi.data.backup.restore.RestoreOptions
 import eu.kanade.tachiyomi.util.system.DeviceUtil
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.update
+import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.action_restore
 import tachiyomi.i18n.backup_restore_content_full
@@ -47,6 +50,7 @@ import tachiyomi.presentation.core.components.SectionCard
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.screens.LoadingScreen
 
 class RestoreBackupScreen(
     private val uri: String,
@@ -56,7 +60,7 @@ class RestoreBackupScreen(
     override fun Content() {
         val context = LocalContext.current
         val navigator = LocalNavigator.currentOrThrow
-        val model = rememberScreenModel { RestoreBackupScreenModel(context, uri) }
+        val model = rememberScreenModel { RestoreBackupScreenModel(context.applicationContext, uri) }
         val state by model.state.collectAsState()
 
         Scaffold(
@@ -68,39 +72,43 @@ class RestoreBackupScreen(
                 )
             },
         ) { contentPadding ->
-            LazyColumnWithAction(
-                contentPadding = contentPadding,
-                actionLabel = stringResource(MR.strings.action_restore),
-                actionEnabled = state.canRestore && state.options.canRestore(),
-                onClickAction = {
-                    model.startRestore()
-                    navigator.pop()
-                },
-            ) {
-                if (DeviceUtil.isMiui && DeviceUtil.isMiuiOptimizationDisabled()) {
-                    item {
-                        WarningBanner(MR.strings.restore_miui_warning)
+            if (state.isLoading) {
+                LoadingScreen(modifier = Modifier.padding(contentPadding))
+            } else {
+                LazyColumnWithAction(
+                    contentPadding = contentPadding,
+                    actionLabel = stringResource(MR.strings.action_restore),
+                    actionEnabled = state.canRestore && state.options.canRestore(),
+                    onClickAction = {
+                        model.startRestore()
+                        navigator.pop()
+                    },
+                ) {
+                    if (DeviceUtil.isMiui && DeviceUtil.isMiuiOptimizationDisabled()) {
+                        item {
+                            WarningBanner(MR.strings.restore_miui_warning)
+                        }
                     }
-                }
 
-                if (state.canRestore) {
-                    item {
-                        SectionCard {
-                            RestoreOptions.options.forEach { option ->
-                                LabeledCheckbox(
-                                    label = stringResource(option.label),
-                                    checked = option.getter(state.options),
-                                    onCheckedChange = {
-                                        model.toggle(option.setter, it)
-                                    },
-                                )
+                    if (state.canRestore) {
+                        item {
+                            SectionCard {
+                                RestoreOptions.options.forEach { option ->
+                                    LabeledCheckbox(
+                                        label = stringResource(option.label),
+                                        checked = option.getter(state.options),
+                                        onCheckedChange = {
+                                            model.toggle(option.setter, it)
+                                        },
+                                    )
+                                }
                             }
                         }
                     }
-                }
 
-                if (state.error != null) {
-                    errorMessageItem(state.error)
+                    if (state.error != null) {
+                        errorMessageItem(state.error)
+                    }
                 }
             }
         }
@@ -178,7 +186,11 @@ private class RestoreBackupScreenModel(
 ) : StateScreenModel<RestoreBackupScreenModel.State>(State()) {
 
     init {
-        validate(uri.toUri())
+        // FOX --> the backup decode reads and parses the whole file, so keep it off the main thread
+        screenModelScope.launchIO {
+            validate(uri.toUri())
+        }
+        // FOX <--
     }
 
     fun toggle(setter: (RestoreOptions, Boolean) -> RestoreOptions, enabled: Boolean) {
@@ -197,12 +209,14 @@ private class RestoreBackupScreenModel(
         )
     }
 
-    private fun validate(uri: Uri) {
+    private suspend fun validate(uri: Uri) {
         val results = try {
             BackupFileValidator(context).validate(uri)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             setError(
-                error = InvalidRestore(uri, e.message.toString()),
+                error = InvalidRestore(uri, e.message ?: e.toString()),
                 canRestore = false,
             )
             return
@@ -224,12 +238,14 @@ private class RestoreBackupScreenModel(
             it.copy(
                 error = error,
                 canRestore = canRestore,
+                isLoading = false,
             )
         }
     }
 
     @Immutable
     data class State(
+        val isLoading: Boolean = true,
         val error: Any? = null,
         val canRestore: Boolean = false,
         val options: RestoreOptions = RestoreOptions(),

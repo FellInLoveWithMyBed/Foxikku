@@ -46,7 +46,10 @@ class MangaExtensionRepoRestorer(
 
     // FOX --> after a restore, drop a seeded default repo that the restored backup does not have.
     // A backup with any form of the default repo keeps it, so a differing URL form cannot lose it.
+    // An empty list means the backup has no extension-store section (old backup or option unchecked),
+    // so keep the seeded default too.
     suspend fun removeDefaultReposMissingFrom(backupBaseUrls: Collection<String>) {
+        if (backupBaseUrls.isEmpty()) return
         if (backupBaseUrls.any(DefaultExtensionReposMigration::isDefaultMangaRepo)) return
         mangaExtensionRepoRepository.getAll()
             .filter { DefaultExtensionReposMigration.isDefaultMangaRepo(it.baseUrl) }
