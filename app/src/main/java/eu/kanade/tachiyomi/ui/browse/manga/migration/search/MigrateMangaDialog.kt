@@ -4,10 +4,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -18,22 +24,28 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.toMutableStateList
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.core.model.StateScreenModel
 import eu.kanade.domain.entries.manga.interactor.UpdateManga
 import eu.kanade.domain.items.chapter.interactor.SyncChaptersWithSource
 import eu.kanade.domain.source.service.SourcePreferences
+import eu.kanade.presentation.components.IndicatorSize
 import eu.kanade.tachiyomi.data.cache.MangaCoverCache
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadManager
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.ui.browse.manga.migration.MangaMigrationFlags
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.update
+import logcat.LogPriority
+import mihon.domain.migration.model.MigrationOutcome
 import mihon.domain.migration.usecase.MigrateMangaUseCase
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.withUIContext
+import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.category.manga.interactor.GetMangaCategories
 import tachiyomi.domain.category.manga.interactor.SetMangaCategories
 import tachiyomi.domain.entries.manga.model.Manga
@@ -43,11 +55,18 @@ import tachiyomi.domain.source.manga.service.MangaSourceManager
 import tachiyomi.domain.track.manga.interactor.GetMangaTracks
 import tachiyomi.domain.track.manga.interactor.InsertMangaTrack
 import tachiyomi.i18n.MR
+import tachiyomi.i18n.action_close
+import tachiyomi.i18n.action_retry
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.i18n.aniyomi.action_show_manga
 import tachiyomi.i18n.copy
 import tachiyomi.i18n.migrate
 import tachiyomi.i18n.migration_dialog_what_to_include
+import tachiyomi.i18n.migration_failed_for_entry
+import tachiyomi.i18n.migration_failed_source
+import tachiyomi.i18n.migration_failed_source_missing
+import tachiyomi.i18n.migration_failed_unknown
+import tachiyomi.i18n.migration_failed_write
 import tachiyomi.presentation.core.components.LabeledCheckbox
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
@@ -85,6 +104,34 @@ internal fun MigrateMangaDialog(
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
                 ) {
+                    // FOX --> show why the last migration failed and for which entry
+                    state.error?.let { error ->
+                        Row(
+                            modifier = Modifier.padding(bottom = MaterialTheme.padding.small),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.ErrorOutline,
+                                contentDescription = null,
+                                modifier = Modifier.size(IndicatorSize),
+                                tint = MaterialTheme.colorScheme.error,
+                            )
+                            Column {
+                                Text(
+                                    text = stringResource(MR.strings.migration_failed_for_entry, error.entryTitle),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                                Text(
+                                    text = migrationFailureMessage(error),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
+                        }
+                    }
+                    // FOX <--
                     flags.forEachIndexed { index, flag ->
                         LabeledCheckbox(
                             label = stringResource(flag.titleId),
@@ -109,40 +156,71 @@ internal fun MigrateMangaDialog(
 
                     Spacer(modifier = Modifier.weight(1f))
 
-                    TextButton(
-                        onClick = {
-                            scope.launchIO {
-                                val migrated = screenModel.migrateManga(
-                                    oldManga,
-                                    newManga,
-                                    false,
-                                    MangaMigrationFlags.getSelectedFlagsBitMap(selectedFlags, flags),
-                                )
-                                if (migrated) {
-                                    withUIContext { onPopScreen() }
+                    // FOX --> on a failure the user can close the dialog or retry the failed action
+                    val error = state.error
+                    if (error != null) {
+                        TextButton(
+                            onClick = {
+                                screenModel.clearError()
+                                onDismissRequest()
+                            },
+                        ) {
+                            Text(text = stringResource(MR.strings.action_close))
+                        }
+                        TextButton(
+                            onClick = {
+                                scope.launchIO {
+                                    val migrated = screenModel.migrateManga(
+                                        oldManga,
+                                        newManga,
+                                        error.replace,
+                                        MangaMigrationFlags.getSelectedFlagsBitMap(selectedFlags, flags),
+                                    )
+                                    if (migrated) {
+                                        withUIContext { onPopScreen() }
+                                    }
                                 }
-                            }
-                        },
-                    ) {
-                        Text(text = stringResource(MR.strings.copy))
-                    }
-                    TextButton(
-                        onClick = {
-                            scope.launchIO {
-                                val migrated = screenModel.migrateManga(
-                                    oldManga,
-                                    newManga,
-                                    true,
-                                    MangaMigrationFlags.getSelectedFlagsBitMap(selectedFlags, flags),
-                                )
-                                if (migrated) {
-                                    withUIContext { onPopScreen() }
+                            },
+                        ) {
+                            Text(text = stringResource(MR.strings.action_retry))
+                        }
+                    } else {
+                        TextButton(
+                            onClick = {
+                                scope.launchIO {
+                                    val migrated = screenModel.migrateManga(
+                                        oldManga,
+                                        newManga,
+                                        false,
+                                        MangaMigrationFlags.getSelectedFlagsBitMap(selectedFlags, flags),
+                                    )
+                                    if (migrated) {
+                                        withUIContext { onPopScreen() }
+                                    }
                                 }
-                            }
-                        },
-                    ) {
-                        Text(text = stringResource(MR.strings.migrate))
+                            },
+                        ) {
+                            Text(text = stringResource(MR.strings.copy))
+                        }
+                        TextButton(
+                            onClick = {
+                                scope.launchIO {
+                                    val migrated = screenModel.migrateManga(
+                                        oldManga,
+                                        newManga,
+                                        true,
+                                        MangaMigrationFlags.getSelectedFlagsBitMap(selectedFlags, flags),
+                                    )
+                                    if (migrated) {
+                                        withUIContext { onPopScreen() }
+                                    }
+                                }
+                            },
+                        ) {
+                            Text(text = stringResource(MR.strings.migrate))
+                        }
                     }
+                    // FOX <--
                 }
             },
         )
@@ -187,7 +265,7 @@ internal class MigrateMangaDialogScreenModel(
         )
     }
 
-    /** Returns true when the target entry is ready. On failure the old entry is untouched. */
+    /** Returns true when the target entry is ready. On failure the old entry is untouched and the reason is shown. */
     suspend fun migrateManga(
         oldManga: Manga,
         newManga: Manga,
@@ -195,25 +273,96 @@ internal class MigrateMangaDialogScreenModel(
         flags: Int,
     ): Boolean {
         migrateFlags.set(flags)
-        mutableState.update { it.copy(isMigrating = true) }
+        mutableState.update { it.copy(isMigrating = true, error = null) }
         return try {
-            migrateUseCase(
-                current = oldManga,
-                target = newManga,
-                replace = replace,
-                presetFlags = MangaMigrationFlags.toMigrationFlags(flags),
-            )
+            when (
+                val outcome = migrateUseCase.migrate(
+                    current = oldManga,
+                    target = newManga,
+                    replace = replace,
+                    presetFlags = MangaMigrationFlags.toMigrationFlags(flags),
+                )
+            ) {
+                MigrationOutcome.Success -> true
+
+                is MigrationOutcome.Failure -> {
+                    logMigrationFailure(oldManga, newManga, outcome.reason, outcome.cause)
+                    setError(
+                        MigrationDialogError(
+                            entryTitle = oldManga.title,
+                            reason = outcome.reason,
+                            detail = outcome.cause?.message ?: outcome.cause?.javaClass?.simpleName,
+                            replace = replace,
+                        ),
+                    )
+                    false
+                }
+            }
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            // FOX --> a failure outside the use case (for example a tracker error) is shown too
+            logMigrationFailure(oldManga, newManga, null, e)
+            setError(
+                MigrationDialogError(
+                    entryTitle = oldManga.title,
+                    reason = null,
+                    detail = e.message ?: e.javaClass.simpleName,
+                    replace = replace,
+                ),
+            )
             false
         } finally {
             mutableState.update { it.copy(isMigrating = false) }
         }
     }
 
+    fun clearError() = mutableState.update { it.copy(error = null) }
+
+    private fun setError(error: MigrationDialogError) = mutableState.update { it.copy(error = error) }
+
+    private fun logMigrationFailure(
+        oldManga: Manga,
+        newManga: Manga,
+        reason: MigrationOutcome.FailureReason?,
+        cause: Throwable?,
+    ) {
+        logcat(LogPriority.ERROR, cause) {
+            "Migration failed (${reason ?: "UNEXPECTED"}): '${oldManga.title}' [source ${oldManga.source}]" +
+                " -> '${newManga.title}' [source ${newManga.source}]"
+        }
+    }
+
     @Immutable
     data class State(
         val isMigrating: Boolean = false,
+        // FOX --> last migration failure, shown in the dialog
+        val error: MigrationDialogError? = null,
+        // FOX <--
     )
 }
+
+// FOX --> failure shown in the migrate dialog
+internal data class MigrationDialogError(
+    val entryTitle: String,
+    val reason: MigrationOutcome.FailureReason?,
+    val detail: String?,
+    val replace: Boolean,
+)
+
+@Composable
+private fun migrationFailureMessage(error: MigrationDialogError): String {
+    val detail = error.detail.orEmpty()
+    return when (error.reason) {
+        MigrationOutcome.FailureReason.SOURCE_NOT_INSTALLED -> stringResource(
+            MR.strings.migration_failed_source_missing,
+        )
+
+        MigrationOutcome.FailureReason.SOURCE_FETCH_FAILED -> stringResource(MR.strings.migration_failed_source, detail)
+
+        MigrationOutcome.FailureReason.WRITE_FAILED -> stringResource(MR.strings.migration_failed_write, detail)
+
+        null -> stringResource(MR.strings.migration_failed_unknown, detail)
+    }
+}
+// FOX <--

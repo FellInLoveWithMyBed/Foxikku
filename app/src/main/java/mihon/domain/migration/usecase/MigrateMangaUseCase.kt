@@ -17,6 +17,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import mihon.domain.migration.model.MigrationFlag
+import mihon.domain.migration.model.MigrationOutcome
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.category.manga.interactor.GetMangaCategories
 import tachiyomi.domain.category.manga.interactor.SetMangaCategories
@@ -64,8 +65,17 @@ class MigrateMangaUseCase(
         target: Manga,
         replace: Boolean,
         presetFlags: Set<MigrationFlag>? = null,
-    ): Boolean {
-        val targetSource = sourceManager.get(target.source) ?: return false
+    ): Boolean = migrate(current, target, replace, presetFlags) is MigrationOutcome.Success
+
+    /** Same as [invoke], but tells the caller why a migration failed. */
+    suspend fun migrate(
+        current: Manga,
+        target: Manga,
+        replace: Boolean,
+        presetFlags: Set<MigrationFlag>? = null,
+    ): MigrationOutcome {
+        val targetSource = sourceManager.get(target.source)
+            ?: return MigrationOutcome.Failure(MigrationOutcome.FailureReason.SOURCE_NOT_INSTALLED)
         val currentSource = sourceManager.get(current.source)
         val flags = presetFlags
             ?: MigrationFlag.fromBit(sourcePreferences.mangaMigrationFlags().get())
@@ -86,7 +96,7 @@ class MigrateMangaUseCase(
             throw e
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e) { "Could not fetch the chapters of the new source" }
-            return false
+            return MigrationOutcome.Failure(MigrationOutcome.FailureReason.SOURCE_FETCH_FAILED, e)
         }
 
         // Read the data to copy before the commit, so a cancel during this step changes nothing.
@@ -198,12 +208,12 @@ class MigrateMangaUseCase(
                     updateManga.awaitUpdateFavorite(current.id, favorite = false)
                 }
             }
-            true
+            MigrationOutcome.Success
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
             logcat(LogPriority.ERROR, e)
-            false
+            MigrationOutcome.Failure(MigrationOutcome.FailureReason.WRITE_FAILED, e)
         }
     }
 }
