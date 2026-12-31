@@ -84,6 +84,16 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
     @SuppressLint("LaunchActivityFromNotification")
     override fun onCreate() {
         super<Application>.onCreate()
+
+        // FOX --> the crash screen runs in its own process: load only the preferences it uses,
+        // not the modules, migrations, widgets or sync of the full app start
+        if (isCrashHandlerProcess()) {
+            patchInjekt()
+            Injekt.importModule(PreferenceModule(this))
+            return
+        }
+        // FOX <--
+
         patchInjekt()
 
         GlobalExceptionHandler.initialize(applicationContext, CrashActivity::class.java)
@@ -169,6 +179,15 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         // FOX --> sync on app start (process start, as in Anikku), if the trigger is on
         SyncTriggers.onAppStart(this)
         // FOX <--
+    }
+
+    private fun isCrashHandlerProcess(): Boolean {
+        val process = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            getProcessName()
+        } else {
+            runCatching { java.io.File("/proc/self/cmdline").readText().trim('\u0000') }.getOrNull()
+        }
+        return process?.endsWith(":error_handler") == true
     }
 
     private fun initializeMigrator() {

@@ -23,9 +23,18 @@ import java.time.ZoneId
 
 class CrashLogUtil(
     private val context: Context,
-    private val mangaExtensionManager: MangaExtensionManager = Injekt.get(),
-    private val animeExtensionManager: AnimeExtensionManager = Injekt.get(),
-    private val storagePreferences: StoragePreferences = Injekt.get(),
+    // FOX --> the crash screen runs in its own process with only the preferences loaded,
+    // so these can be missing there
+    private val mangaExtensionManager: MangaExtensionManager? = runCatching {
+        Injekt.get<MangaExtensionManager>()
+    }.getOrNull(),
+    private val animeExtensionManager: AnimeExtensionManager? = runCatching {
+        Injekt.get<AnimeExtensionManager>()
+    }.getOrNull(),
+    private val storagePreferences: StoragePreferences? = runCatching {
+        Injekt.get<StoragePreferences>()
+    }.getOrNull(),
+    // FOX <--
 ) {
 
     // FOX --> one report holds what a fix needs: build, device, storage state, last crash and logcat.
@@ -75,8 +84,13 @@ class CrashLogUtil(
     // FOX --> tells if the saved folder opens, which is the first thing to check on a pick failure.
     fun getStorageInfo(): String {
         val lines = mutableListOf("=== Storage ===")
-        val saved = storagePreferences.baseStorageDirectory().get()
-        lines += "Saved folder: $saved"
+        val saved = storagePreferences?.baseStorageDirectory()?.get()
+        lines += "Saved folder: ${saved ?: "unknown"}"
+        if (saved == null) {
+            // FOX --> crash screen process: the storage preferences are not loaded there
+            lines += "Storage info not available in the crash screen"
+            return lines.joinToString("\n")
+        }
 
         val dir = try {
             UniFile.fromUri(context, saved.toUri())
@@ -98,9 +112,10 @@ class CrashLogUtil(
     }
 
     private fun getMangaExtensionsInfo(): String? {
-        val availableExtensions = mangaExtensionManager.availableExtensionsFlow.value.associateBy { it.pkgName }
+        val manager = mangaExtensionManager ?: return null
+        val availableExtensions = manager.availableExtensionsFlow.value.associateBy { it.pkgName }
 
-        val extensionInfoList = mangaExtensionManager.installedExtensionsFlow.value
+        val extensionInfoList = manager.installedExtensionsFlow.value
             .sortedBy { it.name }
             .mapNotNull {
                 val availableExtension = availableExtensions[it.pkgName]
@@ -124,9 +139,10 @@ class CrashLogUtil(
     }
 
     private fun getAnimeExtensionsInfo(): String? {
-        val availableExtensions = animeExtensionManager.availableExtensionsFlow.value.associateBy { it.pkgName }
+        val manager = animeExtensionManager ?: return null
+        val availableExtensions = manager.availableExtensionsFlow.value.associateBy { it.pkgName }
 
-        val extensionInfoList = animeExtensionManager.installedExtensionsFlow.value
+        val extensionInfoList = manager.installedExtensionsFlow.value
             .sortedBy { it.name }
             .mapNotNull {
                 val availableExtension = availableExtensions[it.pkgName]

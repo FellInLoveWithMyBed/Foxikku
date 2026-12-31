@@ -80,11 +80,14 @@ object HomeScreen : Screen() {
     private const val TAB_NAVIGATOR_KEY = "HomeTabs"
 
     private val uiPreferences: UiPreferences by injectLazy()
-    private val defaultTab = uiPreferences.startScreen().get().tab
 
     @Composable
     override fun Content() {
         val navStyle by uiPreferences.navStyle().collectAsState()
+        // FOX --> read the start tab while home is shown, so a settings change applies without a restart
+        val startScreen by uiPreferences.startScreen().collectAsState()
+        val defaultTab = startScreen.tab
+        // FOX <--
         val navigator = LocalNavigator.currentOrThrow
         TabNavigator(
             tab = defaultTab,

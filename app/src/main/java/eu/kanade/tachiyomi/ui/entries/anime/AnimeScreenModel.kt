@@ -73,6 +73,7 @@ import tachiyomi.core.common.preference.TriState
 import tachiyomi.core.common.preference.mapAsCheckboxState
 import tachiyomi.core.common.util.lang.launchIO
 import tachiyomi.core.common.util.lang.launchNonCancellable
+import tachiyomi.core.common.util.lang.withIOContext
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.category.anime.interactor.GetAnimeCategories
@@ -326,7 +327,8 @@ class AnimeScreenModel(
         }
 
         try {
-            withUIContext {
+            // FOX --> run the merge on IO, not on the main thread
+            withIOContext {
                 when (state.anime.fetchType) {
                     FetchType.Episodes -> {
                         val update = updateAnimeFromRemote.awaitEpisodesUpdate(
@@ -359,8 +361,9 @@ class AnimeScreenModel(
                     }
                 }
             }
-        } catch (_: CancellationException) {
-            // ignore
+        } catch (e: CancellationException) {
+            // FOX --> the screen closed during the refresh: stop here and do not touch the state
+            throw e
         } catch (e: Exception) {
             val message = when (e) {
                 is NoEpisodesException -> {

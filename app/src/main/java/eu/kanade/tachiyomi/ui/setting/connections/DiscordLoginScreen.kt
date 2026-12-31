@@ -30,8 +30,10 @@ import eu.kanade.tachiyomi.data.connections.ConnectionsManager
 import eu.kanade.tachiyomi.data.connections.discord.DiscordAccount
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.util.system.toast
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -98,7 +100,7 @@ class DiscordLoginScreen : Screen() {
                     if (url != null && (url.contains("/channels/@me") || url.contains("/app"))) {
                         scope.launch {
                             val token = view.awaitDiscordToken() ?: return@launch
-                            login(token, context)
+                            login(token, context.applicationContext)
                             view.loadUrl("about:blank")
                             if (navigator.lastItem == this@DiscordLoginScreen) navigator.pop()
                         }
@@ -163,14 +165,14 @@ class DiscordLoginScreen : Screen() {
         return null
     }
 
-    private fun login(token: String, context: Context) {
+    // FOX --> runs in the caller scope, so leaving the screen cancels the login
+    private suspend fun login(token: String, context: Context) {
         val connectionsManager: ConnectionsManager by lazy { Injekt.get() }
         val connectionsPreferences: ConnectionsPreferences by lazy { Injekt.get() }
         val networkHelper: NetworkHelper by lazy { Injekt.get() }
         val json: Json by lazy { Injekt.get<Json>() }
 
-        @Suppress("OPT_IN_USAGE")
-        kotlinx.coroutines.GlobalScope.launch(Dispatchers.IO) {
+        withContext(Dispatchers.IO) {
             try {
                 networkHelper.client.newCall(
                     okhttp3.Request.Builder()
@@ -183,6 +185,8 @@ class DiscordLoginScreen : Screen() {
                     }
                     val account = json.decodeFromString<DiscordAccount>(response.body.string())
                         .copy(token = token, isActive = true)
+                    // The screen may have closed while the request was running.
+                    ensureActive()
                     connectionsManager.discord.addAccount(account)
                     connectionsPreferences.connectionsToken(connectionsManager.discord).set(token)
                     connectionsPreferences.setConnectionsCredentials(
@@ -195,6 +199,8 @@ class DiscordLoginScreen : Screen() {
                         context.toast(MR.strings.login_success)
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 logcat(LogPriority.ERROR) { "Discord login error: ${e.message}" }
                 withContext(Dispatchers.Main) {
@@ -203,5 +209,6 @@ class DiscordLoginScreen : Screen() {
             }
         }
     }
+    // FOX <--
 }
 // FOX <--

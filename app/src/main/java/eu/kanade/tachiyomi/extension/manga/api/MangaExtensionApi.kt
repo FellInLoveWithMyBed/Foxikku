@@ -47,7 +47,9 @@ internal class MangaExtensionApi {
     // FOX <--
 
     private val lastExtCheck: Preference<Long> by lazy {
-        preferenceStore.getLong("last_ext_check", 0)
+        // FOX --> own app-state key, so the anime list check does not reset this stamp
+        preferenceStore.getLong(Preference.appStateKey("last_ext_check_manga"), 0)
+        // FOX <--
     }
 
     suspend fun findExtensions(): List<MangaExtension.Available> {
