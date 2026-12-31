@@ -44,6 +44,17 @@ rsync.
      on a device. The CA files are loaded one by one into a shared `X509_STORE`:
      the hashed-directory lookup of `SSL_CTX_load_verify_locations()` does not
      find Android's hashed file names.
+3b. Apply `patch-mpv-log.sh` (`bash patch-mpv-log.sh /work/ffmpeg-kit-next`). It
+   edits `ffmpegkit.c` and `ffprobekit.c` so every ffmpeg/ffprobe session
+   re-installs the ffmpeg-kit `av_log` and statistics callbacks while redirection
+   is on. `libmpv.so` links the same `libavutil.so` as ffmpeg-kit-next, and mpv
+   installs its own `av_log` callback when the player opens. Without the patch,
+   ffmpeg/ffprobe sessions after the player got no log lines (empty session
+   output, e.g. `Error in ffmpeg: exit code 1` with no certificate text).
+   To rebuild only the JNI library after this patch, run `ndk-build` in
+   `android/` (4 ABIs, `libs/<abi>/libffmpegkit.so`), then
+   `./gradlew :ffmpeg-kit-next-android-lib:assembleRelease`, and add
+   `libc++_shared.so` back under `jni/<abi>/` in the AAR (step 6).
 4. Run:
 
    ```sh
