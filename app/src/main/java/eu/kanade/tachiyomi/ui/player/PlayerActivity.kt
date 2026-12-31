@@ -711,6 +711,21 @@ class PlayerActivity : BaseActivity() {
         }
     }
 
+    /**
+     * FOX --> mpv reads scripts/, script-opts/ and shaders/ when libmpv is created, so wait for an
+     * in-flight config copy. Called on the mpv thread (MpvHandle.beforeCreate), not on main; bounded
+     * by [MPV_COPY_AWAIT_TIMEOUT_MS]. A copy that is not running returns at once.
+     */
+    fun waitForMpvConfigCopy() {
+        val copied = runBlocking {
+            withTimeoutOrNull(MPV_COPY_AWAIT_TIMEOUT_MS.milliseconds) { mpvConfig.awaitCopy() } != null
+        }
+        if (!copied) {
+            logcat(LogPriority.WARN) { "Timed out waiting for the mpv config copy; initializing anyway" }
+        }
+    }
+    // FOX <--
+
     private fun setupPlayerMPV() {
         val mpvDir = UniFile.fromFile(applicationContext.filesDir)?.createDirectory(MPV_DIR)
             ?: run {
@@ -726,15 +741,6 @@ class PlayerActivity : BaseActivity() {
         val mpvInputFile = mpvDir.createFile("input.conf")!!
         advancedPlayerPreferences.mpvInput().get().let { mpvInputFile.writeText(it) }
 
-        // FOX --> mpv reads scripts/, script-opts/ and shaders/ during init, so wait for the copy
-        val copied = runBlocking {
-            withTimeoutOrNull(MPV_COPY_AWAIT_TIMEOUT_MS.milliseconds) { mpvConfig.awaitCopy() } != null
-        }
-        if (!copied) {
-            logcat(LogPriority.WARN) { "Timed out waiting for the mpv config copy; initializing anyway" }
-        }
-        // FOX <--
-
         // FOX --> always write files/mpv/fonts.conf right before mpv starts, so libass never runs
         // with a missing or stale fontconfig file (the copy on app resume may have been skipped)
         val fontSetup = mpvConfig.ensureFontsConf()
@@ -743,6 +749,8 @@ class PlayerActivity : BaseActivity() {
         // FOX --> flush a file load that waited for the surface attachment
         player.onSurfaceReady = { flushPendingLoadFile() }
         // FOX <--
+        // FOX --> the handle creation waits for the mpv config copy on the mpv thread, so this
+        // main-thread call returns at once (see waitForMpvConfigCopy)
         player.init(mpv)
 
         val fontsDirectory = mpvDir.createDirectory(MPV_FONTS_DIR)!!

@@ -164,7 +164,7 @@ internal object MpvThread {
  * callers keep their own last known value for a default. Threads that may block (IO, mpv itself)
  * wait for the real answer, including the handle creation.
  */
-class MpvHandle(context: Context, options: (MPV) -> Unit) {
+class MpvHandle(context: Context, beforeCreate: (() -> Unit)? = null, options: (MPV) -> Unit) {
     private val appContext = context.applicationContext
 
     @Volatile
@@ -180,6 +180,10 @@ class MpvHandle(context: Context, options: (MPV) -> Unit) {
         MpvThread.acquire()
         MpvThread.post {
             try {
+                // FOX --> optional gate that runs on the mpv thread before libmpv is created, so a
+                // short wait (for example the app-resume config copy) never blocks the main thread
+                runCatching { beforeCreate?.invoke() }
+                // FOX <--
                 val handle = MPV(appContext) { options(it) }
                 raw = handle
                 initialized = handle.isInitialized

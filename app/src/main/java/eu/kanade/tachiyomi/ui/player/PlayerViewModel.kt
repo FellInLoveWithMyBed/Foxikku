@@ -205,7 +205,12 @@ class PlayerViewModel @JvmOverloads constructor(
     val castRouter = CastPlaybackRouter()
     // FOX <--
 
-    val mpv = MpvHandle(activity.applicationContext) {
+    // FOX --> the handle waits for an in-flight mpv config copy on the mpv thread (not on main)
+    val mpv = MpvHandle(
+        activity.applicationContext,
+        beforeCreate = { activity.waitForMpvConfigCopy() },
+    ) {
+        // FOX <--
         it.setOptionString("config", "yes")
         it.setOptionString("config-dir", activity.filesDir.resolve(PlayerActivity.MPV_DIR).toString())
         it.setOptionString("gpu-shader-cache-dir", cachePath)
