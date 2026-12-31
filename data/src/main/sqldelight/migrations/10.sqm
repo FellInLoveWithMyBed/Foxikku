@@ -1,11 +1,14 @@
 ALTER TABLE mangas
 ADD COLUMN date_added INTEGER NOT NULL DEFAULT 0;
 
+-- FOX --> the subquery was not tied to the outer manga row, so every manga got the same date
 UPDATE mangas
-SET date_added = (
-    SELECT MIN(date_fetch)
-    FROM mangas M
-    INNER JOIN chapters C
-    ON M._id = C.manga_id
-    GROUP BY M._id
+SET date_added = COALESCE(
+    (
+        SELECT MIN(C.date_fetch)
+        FROM chapters C
+        WHERE C.manga_id = mangas._id
+    ),
+    0
 );
+-- FOX <--

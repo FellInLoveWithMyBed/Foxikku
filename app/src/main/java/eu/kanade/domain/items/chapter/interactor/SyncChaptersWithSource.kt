@@ -209,19 +209,23 @@ class SyncChaptersWithSource(
             chapter
         }
 
+        // FOX --> save the new chapters before the old rows are deleted: a failed insert throws
+        // before the delete, so the old rows keep their read and bookmark state, and the failure
+        // reaches the caller so the next update date is not moved.
+        if (updatedToAdd.isNotEmpty()) {
+            updatedToAdd = chapterRepository.addAllChapters(updatedToAdd)
+        }
+
         if (removedChapters.isNotEmpty()) {
             val toDeleteIds = removedChapters.map { it.id }
             chapterRepository.removeChaptersWithIds(toDeleteIds)
         }
 
-        if (updatedToAdd.isNotEmpty()) {
-            updatedToAdd = chapterRepository.addAllChapters(updatedToAdd)
-        }
-
         if (updatedChapters.isNotEmpty()) {
             val chapterUpdates = updatedChapters.map { it.toChapterUpdate() }
-            updateChapter.awaitAll(chapterUpdates)
+            updateChapter.awaitAllOrThrow(chapterUpdates)
         }
+        // FOX <--
         updateManga.awaitUpdateFetchInterval(manga, now, fetchWindow)
 
         // Set this manga as updated since chapters were changed

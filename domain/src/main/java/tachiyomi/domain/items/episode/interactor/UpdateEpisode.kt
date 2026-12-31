@@ -1,5 +1,6 @@
 package tachiyomi.domain.items.episode.interactor
 
+import kotlinx.coroutines.CancellationException
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.items.episode.model.EpisodeUpdate
@@ -12,6 +13,8 @@ class UpdateEpisode(
     suspend fun await(episodeUpdate: EpisodeUpdate) {
         try {
             episodeRepository.updateEpisode(episodeUpdate)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e)
         }
@@ -20,10 +23,25 @@ class UpdateEpisode(
     suspend fun awaitAll(episodeUpdates: List<EpisodeUpdate>) {
         try {
             episodeRepository.updateAllEpisodes(episodeUpdates)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e)
         }
     }
+
+    // FOX --> same as awaitAll, but a database failure reaches the caller (episode sync)
+    suspend fun awaitAllOrThrow(episodeUpdates: List<EpisodeUpdate>) {
+        try {
+            episodeRepository.updateAllEpisodes(episodeUpdates)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logcat(LogPriority.ERROR, e)
+            throw e
+        }
+    }
+    // FOX <--
 
     suspend fun awaitProgress(
         episodeId: Long,
@@ -33,6 +51,8 @@ class UpdateEpisode(
     ) {
         try {
             episodeRepository.updateEpisodeProgress(episodeId, seen, lastSecondSeen, totalSeconds)
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e)
         }

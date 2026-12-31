@@ -135,9 +135,11 @@ class SyncEpisodesWithSource(
                         memo = episode.memo,
                     )
                     if (episode.dateUpload != 0L) {
+                        // FOX --> use the prepared value (prepareNewEpisode may change the date)
                         toChangeEpisode = toChangeEpisode.copy(
-                            dateUpload = sourceEpisode.dateUpload,
+                            dateUpload = episode.dateUpload,
                         )
+                        // FOX <--
                     }
                     if (!toChangeEpisode.fillermark) {
                         toChangeEpisode = toChangeEpisode.copy(
@@ -218,19 +220,23 @@ class SyncEpisodesWithSource(
             episode
         }
 
+        // FOX --> save the new episodes before the old rows are deleted: a failed insert throws
+        // before the delete, so the old rows keep their seen and bookmark state, and the failure
+        // reaches the caller so the next update date is not moved.
+        if (updatedToAdd.isNotEmpty()) {
+            updatedToAdd = episodeRepository.addAllEpisodes(updatedToAdd)
+        }
+
         if (removedEpisodes.isNotEmpty()) {
             val toDeleteIds = removedEpisodes.map { it.id }
             episodeRepository.removeEpisodesWithIds(toDeleteIds)
         }
 
-        if (updatedToAdd.isNotEmpty()) {
-            updatedToAdd = episodeRepository.addAllEpisodes(updatedToAdd)
-        }
-
         if (updatedEpisodes.isNotEmpty()) {
             val episodeUpdates = updatedEpisodes.map { it.toEpisodeUpdate() }
-            updateEpisode.awaitAll(episodeUpdates)
+            updateEpisode.awaitAllOrThrow(episodeUpdates)
         }
+        // FOX <--
         updateAnime.awaitUpdateFetchInterval(anime, now, fetchWindow)
 
         // Set this anime as updated since episodes were changed

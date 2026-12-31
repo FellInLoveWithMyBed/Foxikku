@@ -1,5 +1,6 @@
 package tachiyomi.data.items.episode
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.json.JsonObject
 import logcat.LogPriority
@@ -40,9 +41,15 @@ class EpisodeRepositoryImpl(
                     episode.copy(id = lastInsertId)
                 }
             }
+        } catch (e: CancellationException) {
+            // FOX --> a cancelled update stays cancelled
+            throw e
+            // FOX <--
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e)
-            emptyList()
+            // FOX --> report the failure: the sync must not delete rows or move the next update date
+            throw e
+            // FOX <--
         }
     }
 

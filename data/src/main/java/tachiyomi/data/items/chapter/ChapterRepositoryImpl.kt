@@ -1,5 +1,6 @@
 package tachiyomi.data.items.chapter
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import logcat.LogPriority
 import tachiyomi.core.common.util.lang.toLong
@@ -38,9 +39,15 @@ class ChapterRepositoryImpl(
                     chapter.copy(id = lastInsertId)
                 }
             }
+        } catch (e: CancellationException) {
+            // FOX --> a cancelled update stays cancelled
+            throw e
+            // FOX <--
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e)
-            emptyList()
+            // FOX --> report the failure: the sync must not delete rows or move the next update date
+            throw e
+            // FOX <--
         }
     }
 
