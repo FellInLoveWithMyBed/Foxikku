@@ -130,7 +130,14 @@ class MangaDownloadQueueScreenModel(
                             }
                         }
                 }
-                .collect { newList -> _state.update { newList } }
+                .collect { newList ->
+                    _state.update { newList }
+                    // Stop progress jobs of downloads that left the queue (for example cancelled)
+                    val active = downloadManager.queueState.value.toSet()
+                    progressJobs.keys.toList()
+                        .filterNot { it in active }
+                        .forEach(::cancelProgressJob)
+                }
         }
     }
 
@@ -165,6 +172,8 @@ class MangaDownloadQueueScreenModel(
     }
 
     fun cancel(downloads: List<MangaDownload>) {
+        // Stop polling before the download leaves the queue
+        downloads.forEach(::cancelProgressJob)
         downloadManager.cancelQueuedDownloads(downloads)
     }
 
@@ -207,9 +216,7 @@ class MangaDownloadQueueScreenModel(
 
             MangaDownload.State.ERROR -> cancelProgressJob(download)
 
-            else -> {
-                /* unused */
-            }
+            else -> cancelProgressJob(download)
         }
     }
 
@@ -220,11 +227,13 @@ class MangaDownloadQueueScreenModel(
      */
     private fun launchProgressJob(download: MangaDownload) {
         val job = screenModelScope.launch {
-            while (download.pages == null) {
+            // Stop polling when the download is cancelled or leaves DOWNLOADING before pages exist
+            while (download.pages == null && download.status == MangaDownload.State.DOWNLOADING) {
                 delay(50)
             }
 
-            val progressFlows = download.pages!!.map(Page::progressFlow)
+            val pages = download.pages ?: return@launch
+            val progressFlows = pages.map(Page::progressFlow)
             combine(progressFlows, Array<Int>::sum)
                 .distinctUntilChanged()
                 .debounce(50)

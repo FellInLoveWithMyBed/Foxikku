@@ -124,7 +124,14 @@ class AnimeDownloadQueueScreenModel(
                             }
                         }
                 }
-                .collect { newList -> _state.update { newList } }
+                .collect { newList ->
+                    _state.update { newList }
+                    // Stop progress jobs of downloads that left the queue (for example cancelled)
+                    val active = downloadManager.queueState.value.toSet()
+                    progressJobs.keys.toList()
+                        .filterNot { it in active }
+                        .forEach(::cancelProgressJob)
+                }
         }
     }
 
@@ -159,6 +166,8 @@ class AnimeDownloadQueueScreenModel(
     }
 
     fun cancel(downloads: List<AnimeDownload>) {
+        // Stop polling before the download leaves the queue
+        downloads.forEach(::cancelProgressJob)
         downloadManager.cancelQueuedDownloads(downloads)
     }
 
@@ -201,9 +210,7 @@ class AnimeDownloadQueueScreenModel(
 
             AnimeDownload.State.ERROR -> cancelProgressJob(download)
 
-            else -> {
-                /* unused */
-            }
+            else -> cancelProgressJob(download)
         }
     }
 

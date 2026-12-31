@@ -173,7 +173,7 @@ class AnimeDownloader(
         return listOf("-extension_picky", "0")
     }
 
-    // ca_file is a TLS option; an http input (including the local HLS proxy) rejects it
+    // ca_file is a TLS option; an http input rejects it
     private fun caOptionFor(caOption: String?, url: String): String? {
         return caOption?.takeIf { url.startsWith("https", ignoreCase = true) }
     }

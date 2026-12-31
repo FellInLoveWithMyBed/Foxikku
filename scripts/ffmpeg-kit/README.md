@@ -33,17 +33,10 @@ rsync.
      longer ships: `compat/va_copy.h` in `fftools/cmdutils.c` and
      `libavutil/libm.h` in `fftools/ffprobe.c`.
 3. Clone FFmpeg n9.1 into `src/ffmpeg` and apply `patch-tls.sh` from that source
-   root (run it again after any `--redownload-lib-ffmpeg`). It:
-   - adds `ca_file`, `tls_verify` and `verifyhost` to `ffio_copy_url_options`
-     in `libavformat/aviobuf.c`, so HLS playlist and segment requests inherit
-     the TLS options of the main input (`-ca_file`);
-   - loads the Android system CA store in `libavformat/tls_openssl.c` when no
-     `ca_file` is set (`/apex/com.android.conscrypt/cacerts` on Android 14+ and
-     `/system/etc/security/cacerts` before it), because the OpenSSL build-time
-     cert path (`/work/ffmpeg-kit-next/prebuilt/.../openssl/ssl`) does not exist
-     on a device. The CA files are loaded one by one into a shared `X509_STORE`:
-     the hashed-directory lookup of `SSL_CTX_load_verify_locations()` does not
-     find Android's hashed file names.
+   root (run it again after any `--redownload-lib-ffmpeg`). It adds `ca_file`,
+   `tls_verify` and `verifyhost` to `ffio_copy_url_options` in
+   `libavformat/aviobuf.c`, so HLS playlist and segment requests inherit the TLS
+   options of the main input (`-ca_file`).
 3b. Apply `patch-mpv-log.sh` (`bash patch-mpv-log.sh /work/ffmpeg-kit-next`). It
    edits `ffmpegkit.c` and `ffprobekit.c` so every ffmpeg/ffprobe session
    re-installs the ffmpeg-kit `av_log` and statistics callbacks while redirection
@@ -79,6 +72,22 @@ rsync.
 
 The local AAR replaces the old Maven dependency in `app`, `core:common` and
 `source-local`.
+
+## TLS and the CA path the app uses
+
+- The downloader (`AnimeDownloader`) copies `assets/cacert.pem` to
+  `<app filesDir>/cacert.pem` on first use (fallback `<app filesDir>/cacert.pem.tmp`
+  if the rename fails) and passes `-ca_file "<app filesDir>/cacert.pem"` to every
+  https ffmpeg and ffprobe input. `assets/cacert.pem` comes from
+  `app/libs/mpv-android-lib-0.1.14-foxikku.aar`.
+- HLS playlist and segment requests get the same `-ca_file` through the
+  `ffio_copy_url_options` patch in `patch-tls.sh`.
+- The downloader does not use the Android system CA store
+  (`/apex/com.android.conscrypt/cacerts`, `/system/etc/security/cacerts`), so
+  `patch-tls.sh` does not patch `libavformat/tls_openssl.c`. A build from the
+  script trusts the same bundle as the app. The committed AAR still contains
+  the earlier no-`ca_file` fallback in `tls_openssl.c`; it is not used because
+  the downloader always passes `-ca_file`.
 
 ## App API changes from jmir1 1.18 (Java) to FFmpegKitNext (Kotlin)
 
