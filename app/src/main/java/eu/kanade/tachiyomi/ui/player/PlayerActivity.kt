@@ -177,6 +177,18 @@ class PlayerActivity : BaseActivity() {
 
     private var pipRect: Rect? = null
 
+    // FOX --> last known values for the PiP params, written from mpv events; createPipParams
+    // reads these instead of mpv properties, so it never waits on the mpv thread on main
+    @Volatile
+    private var pipVideoHeight = 0
+
+    @Volatile
+    private var pipVideoAspect: Double? = null
+
+    @Volatile
+    private var pipVideoRotation = 0
+    // FOX <--
+
     // FOX --> set once when the subtitle font fallback (sub-ass-override=strip) was applied
     private var fontFallbackApplied = false
 
@@ -184,6 +196,8 @@ class PlayerActivity : BaseActivity() {
     // hwdec fallback, vo reconfig). On some phones libass then stops drawing until the subtitle
     // track is loaded again.
     private var pendingSubtitleRestore: Runnable? = null
+
+    @Volatile
     private var pendingSubtitleReapply: Runnable? = null
     private val subtitleRestoreState = SubtitleRestoreState()
 
@@ -256,8 +270,7 @@ class PlayerActivity : BaseActivity() {
         private const val SUBTITLE_PLACEMENT_DELAY_MS = 300L
         // FOX <--
 
-        // FOX --> brief retry of the only file load when mpv is not ready yet
-        private const val LOAD_RETRY_MAX = 40
+        // FOX --> brief retry of the only file load until the mpv handle is ready
         private const val LOAD_RETRY_DELAY_MS = 50L
 
         // FOX <--
@@ -390,7 +403,9 @@ class PlayerActivity : BaseActivity() {
                     onCastClick = { castRouteButton?.performClick() },
                     // FOX <--
                     onBackPress = {
-                        if (isPipSupportedAndEnabled && player.paused == false && playerPreferences.pipOnExit().get()) {
+                        if (isPipSupportedAndEnabled && !viewModel.paused.value &&
+                            playerPreferences.pipOnExit().get()
+                        ) {
                             enterPictureInPictureMode(createPipParams())
                         } else {
                             finish()
@@ -623,7 +638,7 @@ class PlayerActivity : BaseActivity() {
     }
 
     override fun onUserLeaveHint() {
-        if (isPipSupportedAndEnabled && player.paused == false && playerPreferences.pipOnExit().get()) {
+        if (isPipSupportedAndEnabled && !viewModel.paused.value && playerPreferences.pipOnExit().get()) {
             enterPictureInPictureMode()
         }
         super.onUserLeaveHint()
@@ -631,7 +646,7 @@ class PlayerActivity : BaseActivity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (isPipSupportedAndEnabled && player.paused == false && playerPreferences.pipOnExit().get()) {
+        if (isPipSupportedAndEnabled && !viewModel.paused.value && playerPreferences.pipOnExit().get()) {
             if (viewModel.sheetShown.value == Sheets.None &&
                 viewModel.panelShown.value == Panels.None &&
                 viewModel.dialogShown.value == Dialogs.None
@@ -740,7 +755,7 @@ class PlayerActivity : BaseActivity() {
         mpv.runOnMpvThread {
             // player.init applies the hwdec option without a property event; read it back so
             // the decoder chip shows the real requested mode (Auto) instead of the default (SW)
-            viewModel.getDecoder()
+            viewModel.refreshMpvState()
             mpv.setPropertyString("sub-fonts-dir", fontsDirectory.filePath!!)
             mpv.setPropertyString("osd-fonts-dir", fontsDirectory.filePath!!)
             // keep subtitles inside the video picture: "yes" put them in the black bar at the
@@ -772,8 +787,12 @@ class PlayerActivity : BaseActivity() {
                 ?.createFile("custombuttons.lua")
             val path = file?.filePath ?: return@launchIO
             withUIContext {
-                if (!player.isExiting && !isFinishing && !isDestroyed) {
-                    mpv.ifInitialized()?.command("load-script", path)
+                val alive = !player.isExiting && !isFinishing && !isDestroyed
+                if (alive) {
+                    // FOX --> queued on the mpv thread: it runs after the handle is created
+                    mpv.runOnMpvThread {
+                        if (!player.isExiting) mpv.command("load-script", path)
+                    }
                 }
             }
         }
@@ -804,7 +823,7 @@ class PlayerActivity : BaseActivity() {
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
             -> {
                 val oldRestore = restoreAudioFocus
-                val wasPlayerPaused = player.paused ?: false
+                val wasPlayerPaused = viewModel.paused.value
                 viewModel.pause()
                 restoreAudioFocus = {
                     oldRestore()
@@ -915,6 +934,13 @@ class PlayerActivity : BaseActivity() {
             // "chapter" -> viewModel.updateChapter(value)
             "duration" -> viewModel.duration.update { value.toFloat() }
 
+            // FOX --> cached for the PiP aspect, so createPipParams reads no mpv property on main
+            "video-params/h" -> pipVideoHeight = value.toInt()
+
+            "video-params/rotate" -> pipVideoRotation = value.toInt()
+
+            // FOX <--
+
             "user-data/current-anime/intro-length" -> viewModel.setAnimeSkipIntroLength(value)
         }
     }
@@ -939,12 +965,12 @@ class PlayerActivity : BaseActivity() {
         if (player.isExiting) return
         when (property) {
             "pause" -> {
-                // FOX --> mpv reports the phone player state; never send it on to a cast session
-                if (value && player.paused == true) {
-                    viewModel.pauseLocal()
+                // FOX --> mpv reports the phone player state; keep the cached state in sync and
+                // never send it on to a cast session
+                viewModel.onMpvPauseEvent(value)
+                if (value) {
                     window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                } else if (!value && player.paused == false) {
-                    viewModel.unpauseLocal()
+                } else {
                     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 }
                 // FOX <--
@@ -1021,25 +1047,34 @@ class PlayerActivity : BaseActivity() {
 
     private fun startSubtitleRestore(reason: String) {
         pendingSubtitleRestore = null
-        if (isFinishing || isDestroyed) return
-        val m = mpv.ifInitialized() ?: return
-        // a restore still waiting for its second step owns the tracks; finish it first
-        applySubtitleRestore()
-        val primary = m.getPropertyString("sid")?.toIntOrNull() ?: -1
-        val secondary = m.getPropertyString("secondary-sid")?.toIntOrNull() ?: -1
-        if (!subtitleRestoreState.begin(primary, secondary)) return
-        val visible = m.getPropertyBoolean("sub-visibility")
-        if (visible == false) m.setPropertyBoolean("sub-visibility", true)
-        logcat(LogPriority.INFO) {
-            "Subtitle restore: reload tracks after $reason sid=$primary secondary-sid=$secondary " +
-                "sub-visibility=$visible"
+        if (isFinishing || isDestroyed || player.isExiting) return
+        if (mpv.ifInitialized() == null) return
+        val selected = viewModel.selectedSubtitles.value
+        if (selected.first == -1 && selected.second == -1) return
+        // FOX --> read and switch the tracks on the mpv thread: the values are real even when a
+        // main-thread read would time out (mpv busy after a decoder switch), so the reload is
+        // never skipped; the main thread only posts the block
+        mpv.runOnMpvThread {
+            if (isFinishing || isDestroyed || player.isExiting) return@runOnMpvThread
+            val m = mpv.ifInitialized() ?: return@runOnMpvThread
+            // a restore still waiting for its second step owns the tracks; finish it first
+            applySubtitleRestore()
+            val primary = m.getPropertyString("sid")?.toIntOrNull() ?: -1
+            val secondary = m.getPropertyString("secondary-sid")?.toIntOrNull() ?: -1
+            if (!subtitleRestoreState.begin(primary, secondary)) return@runOnMpvThread
+            val visible = m.getPropertyBoolean("sub-visibility")
+            if (visible == false) m.setPropertyBoolean("sub-visibility", true)
+            logcat(LogPriority.INFO) {
+                "Subtitle restore: reload tracks after $reason sid=$primary secondary-sid=$secondary " +
+                    "sub-visibility=$visible"
+            }
+            if (primary >= 0) m.setPropertyString("sid", "no")
+            if (secondary >= 0) m.setPropertyString("secondary-sid", "no")
+            pendingSubtitleReapply?.let { player.removeCallbacks(it) }
+            val runnable = Runnable { applySubtitleRestore() }
+            pendingSubtitleReapply = runnable
+            player.postDelayed(runnable, 120)
         }
-        if (primary >= 0) m.setPropertyString("sid", "no")
-        if (secondary >= 0) m.setPropertyString("secondary-sid", "no")
-        pendingSubtitleReapply?.let { player.removeCallbacks(it) }
-        val runnable = Runnable { applySubtitleRestore() }
-        pendingSubtitleReapply = runnable
-        player.postDelayed(runnable, 120)
     }
 
     /**
@@ -1059,10 +1094,15 @@ class PlayerActivity : BaseActivity() {
             return
         }
         val (primary, secondary) = tracks
-        if (primary >= 0) m.setPropertyInt("sid", primary)
-        if (secondary >= 0) m.setPropertyInt("secondary-sid", secondary)
-        viewModel.updateSubtitle(primary, secondary)
-        logSubtitleState(primary.toString())
+        // FOX --> the tracks are written on the mpv thread; main only posts the block
+        mpv.runOnMpvThread {
+            if (isFinishing || isDestroyed) return@runOnMpvThread
+            val m = mpv.ifInitialized() ?: return@runOnMpvThread
+            if (primary >= 0) m.setPropertyInt("sid", primary)
+            if (secondary >= 0) m.setPropertyInt("secondary-sid", secondary)
+            viewModel.updateSubtitle(primary, secondary)
+            logSubtitleState(primary.toString())
+        }
     }
     // FOX <--
 
@@ -1073,7 +1113,6 @@ class PlayerActivity : BaseActivity() {
     // above the bottom controls and below the top controls.
     internal fun updateSubtitlePlacement() {
         if (player.isExiting) return
-        if (mpv.ifInitialized() == null) return
         val density = resources.displayMetrics.density
         // FOX --> run the whole read+set block on the mpv thread: the main thread never waits
         mpv.runOnMpvThread {
@@ -1124,7 +1163,6 @@ class PlayerActivity : BaseActivity() {
     // FOX --> one log line per subtitle/decoder change: enough to see on a phone why no text
     // is drawn (no subtitle visible, ASS override, hardware decoder, font family)
     private fun logSubtitleState(sid: String) {
-        if (mpv.ifInitialized() == null) return
         // FOX --> read the properties on the mpv thread; the main thread only posts the block
         mpv.runOnMpvThread {
             val m = mpv.ifInitialized() ?: return@runOnMpvThread
@@ -1178,7 +1216,12 @@ class PlayerActivity : BaseActivity() {
             // FOX <--
             "speed" -> viewModel.playbackSpeed.update { value.toFloat() }
 
-            "video-params/aspect" -> if (isPipSupportedAndEnabled) createPipParams()
+            "video-params/aspect" -> {
+                // FOX --> keep the last known aspect for the PiP params and refresh them
+                pipVideoAspect = value
+                if (isPipSupportedAndEnabled) updatePipParams()
+                // FOX <--
+            }
         }
     }
 
@@ -1267,25 +1310,39 @@ class PlayerActivity : BaseActivity() {
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val autoEnter = playerPreferences.pipOnExit().get()
-            builder.setAutoEnterEnabled(player.paused == false && autoEnter)
-            builder.setSeamlessResizeEnabled(player.paused == false && autoEnter)
+            // FOX --> use the cached pause state, not an mpv read on main
+            val paused = viewModel.paused.value
+            builder.setAutoEnterEnabled(!paused && autoEnter)
+            builder.setSeamlessResizeEnabled(!paused && autoEnter)
+            // FOX <--
         }
         builder.setActions(
             createPipActions(
                 context = this,
-                isPaused = player.paused ?: true,
+                isPaused = viewModel.paused.value,
                 replaceWithPrevious = playerPreferences.pipReplaceWithPrevious().get(),
                 playlistCount = viewModel.currentPlaylist.value.size,
                 playlistPosition = viewModel.getCurrentEpisodeIndex(),
             ),
         )
         builder.setSourceRectHint(pipRect)
-        player.videoH?.let {
-            val height = it
-            val width = it * player.getVideoOutAspect()!!
-            val rational = Rational(height, width.toInt()).toFloat()
-            if (rational in 0.42..2.38) builder.setAspectRatio(Rational(width.toInt(), height))
+        // FOX --> the aspect comes from the last video-params events, not from mpv reads on main;
+        // an unknown value keeps the default aspect instead of crashing
+        val height = pipVideoHeight
+        val aspect = pipVideoAspect
+        if (height > 0 && aspect != null) {
+            val videoAspect = when {
+                aspect < 0.001 -> 0.0
+                pipVideoRotation % 180 == 90 -> 1.0 / aspect
+                else -> aspect
+            }
+            if (videoAspect > 0.0) {
+                val width = height * videoAspect
+                val rational = Rational(height, width.toInt()).toFloat()
+                if (rational in 0.42..2.38) builder.setAspectRatio(Rational(width.toInt(), height))
+            }
         }
+        // FOX <--
         return builder.build()
     }
 
@@ -1603,7 +1660,8 @@ class PlayerActivity : BaseActivity() {
     fun setVideo(video: Video?, position: Long? = null) {
         if (player.isExiting) return
         if (video == null) return
-        if (mpv.ifInitialized() == null) return
+        // FOX --> mpv is created on the mpv thread; the load is queued and sent when it is ready
+        // FOX <--
         // FOX --> every load gets a number; a newer load cancels older requests before they
         // reach mpv, so the last one always wins on a quick episode or server switch
         val generation = loadFileSequence.incrementAndGet()
@@ -1656,7 +1714,6 @@ class PlayerActivity : BaseActivity() {
             // FOX <--
             lifecycleScope.launchIO {
                 if (generation != loadFileSequence.get()) return@launchIO
-                if (mpv.ifInitialized() == null) return@launchIO
                 val httpSource = viewModel.currentSource.value as? AnimeHttpSource
                 var videoUrl: String = video.videoUrl
                 if (video.usesHttpServer() && httpSource != null) {
@@ -1707,7 +1764,7 @@ class PlayerActivity : BaseActivity() {
 
     private val loadFileLock = Any()
     private var pendingLoadFile: PendingLoadFile? = null
-    private var loadFileRetries = 0
+    private var loadRetryScheduled = false
 
     private fun loadFile(url: String, videoOptions: String, generation: Long) {
         runOnUiThread {
@@ -1724,7 +1781,7 @@ class PlayerActivity : BaseActivity() {
                     return@runOnUiThread
                 }
                 pendingLoadFile = null
-                sendLoadFile(url, videoOptions)
+                sendLoadFile(url, videoOptions, generation)
             }
         }
     }
@@ -1736,24 +1793,38 @@ class PlayerActivity : BaseActivity() {
                 if (player.isExiting || !player.isSurfaceReady) return@runOnUiThread
                 pendingLoadFile = null
                 if (pending.generation != loadFileSequence.get()) return@runOnUiThread
-                sendLoadFile(pending.url, pending.videoOptions)
+                sendLoadFile(pending.url, pending.videoOptions, pending.generation)
                 logcat(LogPriority.INFO) { "Surface ready, sent the queued file load" }
             }
         }
     }
 
-    private fun sendLoadFile(url: String, videoOptions: String) {
+    private fun sendLoadFile(url: String, videoOptions: String, generation: Long) {
+        if (player.isExiting || isFinishing || isDestroyed) return
         val m = mpv.ifInitialized()
         if (m == null) {
-            // mpv is not ready yet: never drop the only load, else the screen stays black
-            if (!player.isExiting && !isFinishing && !isDestroyed && loadFileRetries < LOAD_RETRY_MAX) {
-                loadFileRetries++
-                pendingLoadFile = PendingLoadFile(loadFileSequence.get(), url, videoOptions)
-                mainHandler.postDelayed({ flushPendingLoadFile() }, LOAD_RETRY_DELAY_MS)
+            // FOX --> mpv is created asynchronously on the mpv thread: keep the load queued until
+            // the handle is ready instead of dropping it after 40 tries (black screen); only a
+            // failed creation stops the retries
+            if (mpv.hasFailed) {
+                pendingLoadFile = null
+                logcat(LogPriority.ERROR) { "mpv could not be created, file load stopped" }
+                return
+            }
+            pendingLoadFile = PendingLoadFile(generation, url, videoOptions)
+            if (!loadRetryScheduled) {
+                loadRetryScheduled = true
+                mainHandler.postDelayed(
+                    {
+                        loadRetryScheduled = false
+                        flushPendingLoadFile()
+                    },
+                    LOAD_RETRY_DELAY_MS,
+                )
             }
             return
+            // FOX <--
         }
-        loadFileRetries = 0
         playerObserver.clearFailureDetails()
         m.command(arrayOf("loadfile", url, "replace", "0", videoOptions))
     }
@@ -1821,7 +1892,6 @@ class PlayerActivity : BaseActivity() {
 
     fun setHttpOptions(video: Video) {
         if (viewModel.isEpisodeOnline() != true) return
-        if (mpv.ifInitialized() == null) return
         val source = viewModel.currentSource.value as? AnimeHttpSource ?: return
 
         val headers = (video.headers ?: source.headers)

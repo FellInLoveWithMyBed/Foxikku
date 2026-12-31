@@ -341,8 +341,12 @@ class PlayerViewModel @JvmOverloads constructor(
         }.getOrElse { 0f },
     )
     val currentVolume = MutableStateFlow(activity.audioManager.getStreamVolume(AudioManager.STREAM_MUSIC))
-    val currentMPVVolume = MutableStateFlow(mpv.ifInitialized()?.getPropertyInt("volume") ?: 0)
-    var volumeBoostCap: Int = mpv.ifInitialized()?.getPropertyInt("volume-max") ?: 100
+
+    // FOX --> filled from mpv events / refreshMpvState(); the constructor reads no mpv property,
+    // because the handle is created asynchronously on the mpv thread
+    val currentMPVVolume = MutableStateFlow(100)
+    var volumeBoostCap: Int = 100
+    // FOX <--
 
     // Pair(startingPosition, seekAmount)
     val gestureSeekAmount = MutableStateFlow<Pair<Int, Int>?>(null)
@@ -435,8 +439,19 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     fun getDecoder() {
-        if (mpv.ifInitialized() == null) return
-        _currentDecoder.update { getDecoderFromValue(mpv.ifInitialized()?.getPropertyString("hwdec")) }
+        // FOX --> read the real value on the mpv thread; the main thread only posts the block
+        mpv.runOnMpvThread {
+            _currentDecoder.update { getDecoderFromValue(mpv.getPropertyString("hwdec")) }
+        }
+    }
+
+    /** Reads the initial mpv values on the mpv thread once the handle is ready (called at setup). */
+    fun refreshMpvState() {
+        mpv.runOnMpvThread {
+            _currentDecoder.update { getDecoderFromValue(mpv.getPropertyString("hwdec")) }
+            mpv.getPropertyInt("volume")?.let { volume -> currentMPVVolume.update { volume } }
+            mpv.getPropertyInt("volume-max")?.let { volumeMax -> volumeBoostCap = volumeMax - 100 }
+        }
     }
 
     fun updateActiveDecoder(value: String) {
@@ -667,15 +682,17 @@ class PlayerViewModel @JvmOverloads constructor(
         }
         // FOX <--
         val name = if (isContentUri) uri.getFileName(activity) else null
-        // FOX --> sub-add returns null when mpv cannot open the file, show the failure
-        if (mpv.ifInitialized() == null) return
-        val added = if (name == null) {
-            mpv.commandNode("sub-add", path, "cached")
-        } else {
-            mpv.commandNode("sub-add", path, "cached", name)
-        }
-        if (added == null) {
-            activity.runOnUiThread { activity.toast(FXMR.strings.player_subtitle_open_failed) }
+        // FOX --> sub-add returns null when mpv cannot open the file, show the failure. The command
+        // runs on the mpv thread after the handle is created (it is created asynchronously).
+        mpv.runOnMpvThread {
+            val added = if (name == null) {
+                mpv.commandNode("sub-add", path, "cached")
+            } else {
+                mpv.commandNode("sub-add", path, "cached", name)
+            }
+            if (added == null) {
+                activity.runOnUiThread { activity.toast(FXMR.strings.player_subtitle_open_failed) }
+            }
         }
         // FOX <--
     }
@@ -840,6 +857,15 @@ class PlayerViewModel @JvmOverloads constructor(
         _paused.update { false }
     }
 
+    /**
+     * mpv reported a new pause value (FOX). Updates the cached state and the PiP params without
+     * writing the value back to mpv and without a main-thread mpv read.
+     */
+    fun onMpvPauseEvent(paused: Boolean) {
+        _paused.update { paused }
+        activity.updatePipParams()
+    }
+
     private val showStatusBar = playerPreferences.showSystemStatusBar().get()
     fun showControls() {
         if (sheetShown.value != Sheets.None ||
@@ -934,10 +960,16 @@ class PlayerViewModel @JvmOverloads constructor(
         // duration is not used, the TV seeks in its own stream)
         if (castRouter.seekTo(position)) return
         // FOX <--
-        if (position !in 0..(activity.player.duration ?: 0)) return
-        mpv.whenInitialized {
-            command(arrayOf("seek", position.toString(), if (precise) "absolute" else "absolute+keyframes"))
+        // FOX --> validate the position on the mpv thread: a main-thread duration read that times
+        // out returns null and used to drop the seek. The seek waits in the mpv queue and runs
+        // when mpv answers; a missing duration does not drop it.
+        if (position < 0) return
+        mpv.runOnMpvThread {
+            val duration = mpv.getPropertyInt("duration")
+            if (duration != null && position > duration) return@runOnMpvThread
+            mpv.command(arrayOf("seek", position.toString(), if (precise) "absolute" else "absolute+keyframes"))
         }
+        // FOX <--
     }
 
     fun changeBrightnessTo(
@@ -955,7 +987,8 @@ class PlayerViewModel @JvmOverloads constructor(
 
     val maxVolume = activity.audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
     fun changeVolumeBy(change: Int) {
-        val mpvVolume = mpv.getPropertyInt("volume") ?: 100
+        // FOX --> use the cached mpv volume from the volume event, not a main-thread mpv read
+        val mpvVolume = currentMPVVolume.value
         if (volumeBoostCap > 0 && currentVolume.value == maxVolume) {
             if (mpvVolume == 100 && change < 0) changeVolumeTo(currentVolume.value + change)
             val finalMPVVolume = (mpvVolume + change).coerceAtLeast(100)
@@ -1509,16 +1542,12 @@ class PlayerViewModel @JvmOverloads constructor(
                 _hasPreviousEpisode.update { _ -> getCurrentEpisodeIndex() != 0 }
                 _hasNextEpisode.update { _ -> getCurrentEpisodeIndex() != currentPlaylist.value.size - 1 }
 
-                // Write to mpv table
+                // Write to mpv table (the category list is read here: the block runs on the mpv thread)
+                val categoryNames = getAnimeCategories.await(anime.id).joinToString { it.name }
                 mpv.whenInitialized {
                     setPropertyString("user-data/current-anime/anime-title", anime.title)
                     setPropertyInt("user-data/current-anime/intro-length", getAnimeSkipIntroLength())
-                    setPropertyString(
-                        "user-data/current-anime/category",
-                        getAnimeCategories.await(anime.id).joinToString {
-                            it.name
-                        },
-                    )
+                    setPropertyString("user-data/current-anime/category", categoryNames)
                 }
 
                 val currentEp = currentEpisode.value

@@ -11,6 +11,7 @@ internal class SubtitleRestoreState {
     private var tracks: Pair<Int, Int>? = null
 
     /** Remember the tracks that must be switched back on. Returns false when no track is selected. */
+    @Synchronized
     fun begin(primary: Int, secondary: Int): Boolean {
         if (primary < 0 && secondary < 0) return false
         tracks = primary to secondary
@@ -18,6 +19,7 @@ internal class SubtitleRestoreState {
     }
 
     /** Returns the tracks to switch back on and clears the state. */
+    @Synchronized
     fun take(): Pair<Int, Int>? {
         val current = tracks
         tracks = null
@@ -25,6 +27,7 @@ internal class SubtitleRestoreState {
     }
 
     /** Called when the player is destroyed. */
+    @Synchronized
     fun cancel() {
         tracks = null
     }

@@ -139,10 +139,11 @@ class AniyomiMPVView(context: Context, attributes: AttributeSet?) : BaseMPVView(
      */
     fun init(mpvInst: MpvHandle) {
         handle = mpvInst
-        // BaseMPVView keeps its own raw reference for the surface callbacks. They run on the
-        // mpv thread (see surfaceCreated/surfaceChanged/surfaceDestroyed below).
-        this.mpv = mpvInst.rawForMpvThread()
         mpvInst.runOnMpvThread {
+            // FOX --> the raw handle is created on the mpv thread just before this block runs;
+            // BaseMPVView keeps its own raw reference for the surface callbacks, which also run
+            // on the mpv thread (see surfaceCreated/surfaceChanged/surfaceDestroyed below)
+            this.mpv = mpvInst.rawForMpvThread()
             setVo(if (decoderPreferences.gpuNext().get()) "gpu-next" else "gpu")
             // FOX --> a surface that already exists must be attached before any file loads
             if (!isSurfaceReady && holder.surface?.isValid == true) {
@@ -323,6 +324,10 @@ class AniyomiMPVView(context: Context, attributes: AttributeSet?) : BaseMPVView(
 
         "speed" to MPV.mpvFormat.MPV_FORMAT_DOUBLE,
         "video-params/aspect" to MPV.mpvFormat.MPV_FORMAT_DOUBLE,
+        // FOX --> cached for the PiP aspect so createPipParams reads no mpv property on main
+        "video-params/h" to MPV.mpvFormat.MPV_FORMAT_INT64,
+        "video-params/rotate" to MPV.mpvFormat.MPV_FORMAT_INT64,
+        // FOX <--
 
         "hwdec-current" to MPV.mpvFormat.MPV_FORMAT_STRING,
         "hwdec" to MPV.mpvFormat.MPV_FORMAT_STRING,

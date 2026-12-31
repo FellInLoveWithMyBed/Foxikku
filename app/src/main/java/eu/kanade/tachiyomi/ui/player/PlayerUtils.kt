@@ -62,8 +62,13 @@ internal fun MpvHandle.command(cmd: Array<String>) = command(*cmd)
  */
 internal fun MpvHandle.ifInitialized(): MpvHandle? = takeIf { it.isInitialized }
 
-internal inline fun MpvHandle.whenInitialized(block: MpvHandle.() -> Unit) {
-    if (isInitialized) block()
+/**
+ * Sends the [block] to the mpv thread; it runs right after the handle is created (or at once when
+ * called on the mpv thread), in call order, and only while the handle is alive. The handle is
+ * created on the mpv thread now, so a block sent before creation is not lost.
+ */
+internal fun MpvHandle.whenInitialized(block: MpvHandle.() -> Unit) {
+    runOnMpvThread { block() }
 }
 
 /**

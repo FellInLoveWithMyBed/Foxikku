@@ -6,32 +6,99 @@ import android.graphics.Bitmap
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
+import android.os.SystemClock
 import android.view.Surface
 import `is`.xyz.mpv.MPV
 import `is`.xyz.mpv.MPVNode
+import logcat.LogPriority
+import tachiyomi.core.common.util.system.logcat
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
 /**
  * The single thread that owns the libmpv handle. Every call that reaches libmpv runs here.
+ *
+ * The thread starts with the first handle and quits after the last handle is closed, so the app
+ * does not keep it for its whole life. A new handle waits for a retiring thread to finish.
  */
 internal object MpvThread {
-    private val thread = HandlerThread("mpv").apply { start() }
-    private val handler = Handler(thread.looper)
+    private val lock = Any()
+    private var worker: HandlerThread? = null
+    private var workerHandler: Handler? = null
+    private var retiring: HandlerThread? = null
+    private var handles = 0
 
-    val isCurrentThread: Boolean get() = Looper.myLooper() === thread.looper
+    // Main-thread reads: each read waits at most MAIN_CALL_TIMEOUT_MS, and all reads share a
+    // budget per window, so a chain of reads from main (PiP params, a settings card) cannot add
+    // up to a long main-thread wait. Reads that get no time left are still posted, the caller
+    // keeps its own last known value.
+    private const val MAIN_CALL_TIMEOUT_MS = 150L
+    private const val MAIN_READ_WINDOW_MS = 500L
+    private const val MAIN_READ_BUDGET_MS = 200L
+    private val budgetLock = Any()
+    private var budgetWindowStart = 0L
+    private var budgetSpent = 0L
+
+    val isCurrentThread: Boolean
+        get() {
+            val looper = Looper.myLooper() ?: return false
+            synchronized(lock) { return worker?.looper === looper }
+        }
+
+    /** A handle takes the mpv thread; it starts when the first handle is created. */
+    fun acquire() {
+        val old: HandlerThread?
+        synchronized(lock) {
+            old = retiring
+            retiring = null
+            if (worker == null) {
+                val thread = HandlerThread("mpv")
+                thread.start()
+                worker = thread
+                workerHandler = Handler(thread.looper)
+            }
+            handles++
+        }
+        if (old != null) {
+            try {
+                old.join(2000)
+            } catch (_: InterruptedException) {
+                // the old thread only drains no-op blocks at this point
+            }
+        }
+    }
+
+    /** Called on the mpv thread as the last step of close(); quits the thread when it was the last handle. */
+    fun releaseOnMpvThread() {
+        val done: HandlerThread?
+        synchronized(lock) {
+            handles = (handles - 1).coerceAtLeast(0)
+            done = if (handles == 0) worker else null
+            if (done != null) {
+                retiring = done
+                worker = null
+                workerHandler = null
+            }
+        }
+        done?.looper?.quitSafely()
+    }
+
+    private fun handlerOrNull(): Handler? = synchronized(lock) { workerHandler }
 
     fun post(block: () -> Unit) {
-        handler.post(block)
+        handlerOrNull()?.post(block)
     }
 
     /**
      * Runs [block] on the mpv thread and returns its result. When the caller is already on the
-     * mpv thread the block runs inline. A block must never wait for the main thread.
+     * mpv thread the block runs inline. A block must never wait for the main thread. When the
+     * thread is already gone (handle closed) the block runs on the caller thread; handle blocks
+     * check the closed flag first, so they only return their default.
      */
     fun <T> call(block: () -> T): T {
         if (isCurrentThread) return block()
+        val handler = handlerOrNull() ?: return block()
         val result = AtomicReference<Result<T>?>(null)
         val done = CountDownLatch(1)
         handler.post {
@@ -43,33 +110,59 @@ internal object MpvThread {
     }
 
     /**
-     * Like [call], but the wait is capped at [timeoutMs] and [default] is returned on timeout.
-     * The posted block still runs on the mpv thread later, so a command is not lost; only a slow
-     * read gives up its answer. Used for main-thread callers so a busy mpv thread (surface
-     * attach, file load) can never freeze the UI or cause an ANR.
+     * Runs a read for a main-thread caller with a time box. The wait is capped per read and by a
+     * shared budget per window; on timeout (or no budget left) [default] is returned. The posted
+     * block still runs on the mpv thread later, so a command is not lost; only a slow read gives
+     * up its answer.
      */
-    fun <T> callOrDefault(default: T, timeoutMs: Long, block: () -> T): T {
+    fun <T> callOrDefault(default: T, block: () -> T): T {
         if (isCurrentThread) return block()
+        val handler = handlerOrNull() ?: return default
         val result = AtomicReference<Result<T>?>(null)
         val done = CountDownLatch(1)
         handler.post {
             result.set(runCatching(block))
             done.countDown()
         }
-        if (timeoutMs > 0 && !done.await(timeoutMs, TimeUnit.MILLISECONDS)) return default
+        val waitMs = mainReadWaitMs()
+        if (waitMs <= 0L) return default
+        val start = SystemClock.elapsedRealtime()
+        if (!done.await(waitMs, TimeUnit.MILLISECONDS)) {
+            chargeMainRead(waitMs)
+            return default
+        }
+        chargeMainRead(SystemClock.elapsedRealtime() - start)
         return result.get()?.getOrNull() ?: default
+    }
+
+    private fun mainReadWaitMs(): Long = synchronized(budgetLock) {
+        val now = SystemClock.elapsedRealtime()
+        if (now - budgetWindowStart >= MAIN_READ_WINDOW_MS) {
+            budgetWindowStart = now
+            budgetSpent = 0L
+        }
+        minOf(MAIN_CALL_TIMEOUT_MS, MAIN_READ_BUDGET_MS - budgetSpent).coerceAtLeast(0L)
+    }
+
+    private fun chargeMainRead(ms: Long) {
+        synchronized(budgetLock) {
+            budgetSpent += ms.coerceAtLeast(0L)
+        }
     }
 }
 
 /**
  * Thread-safe front for one libmpv instance. All method calls run on [MpvThread], in call order.
- * [isInitialized] is a cached flag that only the mpv thread writes (after the handle is created
- * in the constructor and before it is closed in [close]), so other threads never read the native
- * handle state.
+ *
+ * The handle is created asynchronously on the mpv thread: the constructor returns at once, also
+ * when it is called on main (the player view model is built there). Commands, setters and
+ * observers called before creation is done are queued and run right after it. [isInitialized] is
+ * a cached flag that only the mpv thread writes.
  *
  * Main-thread rule: the main thread never waits long for the mpv thread. Commands are queued
- * without waiting, and value reads wait at most [MAIN_CALL_TIMEOUT_MS] and return their default
- * when the mpv thread is busy. Threads that may block (IO, mpv itself) wait for the real answer.
+ * without waiting, and value reads wait only in a short time box (see [MpvThread.callOrDefault]);
+ * callers keep their own last known value for a default. Threads that may block (IO, mpv itself)
+ * wait for the real answer, including the handle creation.
  */
 class MpvHandle(context: Context, options: (MPV) -> Unit) {
     private val appContext = context.applicationContext
@@ -77,14 +170,34 @@ class MpvHandle(context: Context, options: (MPV) -> Unit) {
     @Volatile
     private var initialized = false
 
-    private val raw: MPV = MpvThread.call {
-        MPV(appContext) { options(it) }.also { initialized = it.isInitialized }
+    @Volatile
+    private var failed = false
+
+    @Volatile
+    private var raw: MPV? = null
+
+    init {
+        MpvThread.acquire()
+        MpvThread.post {
+            try {
+                val handle = MPV(appContext) { options(it) }
+                raw = handle
+                initialized = handle.isInitialized
+                if (!initialized) failed = true
+            } catch (e: Throwable) {
+                failed = true
+                logcat(LogPriority.ERROR, e) { "Failed to create mpv" }
+            }
+        }
     }
 
     val isInitialized: Boolean get() = initialized
 
-    /** The raw handle. Only use it on the mpv thread. */
-    fun rawForMpvThread(): MPV = raw
+    /** True when mpv could not be created; the handle will never become ready. */
+    val hasFailed: Boolean get() = failed
+
+    /** The raw handle. Only use it on the mpv thread, after creation ran there. */
+    fun rawForMpvThread(): MPV = checkNotNull(raw) { "mpv is not created yet" }
 
     private fun isMainThread(): Boolean = Looper.myLooper() === Looper.getMainLooper()
 
@@ -111,37 +224,45 @@ class MpvHandle(context: Context, options: (MPV) -> Unit) {
 
     fun close() {
         MpvThread.post {
-            if (!initialized) return@post
+            val m = raw
+            val wasInitialized = initialized
+            raw = null
             initialized = false
-            raw.close()
+            if (wasInitialized && m != null) m.close()
+            MpvThread.releaseOnMpvThread()
         }
     }
 
     private fun <T> onMpv(default: T, block: (MPV) -> T): T {
         if (isMainThread()) {
-            return MpvThread.callOrDefault(default, MAIN_CALL_TIMEOUT_MS) {
-                if (initialized) block(raw) else default
+            return MpvThread.callOrDefault(default) {
+                val m = raw
+                if (initialized && m != null) block(m) else default
             }
         }
         return MpvThread.call {
-            if (initialized) block(raw) else default
+            val m = raw
+            if (initialized && m != null) block(m) else default
         }
     }
 
     /** Commands and setters: queued when called from the main thread, run on the mpv thread. */
     private fun onMpvCommand(block: (MPV) -> Unit) {
         if (MpvThread.isCurrentThread) {
-            if (initialized) block(raw)
+            val m = raw
+            if (initialized && m != null) block(m)
             return
         }
         if (isMainThread()) {
             MpvThread.post {
-                if (initialized) block(raw)
+                val m = raw
+                if (initialized && m != null) block(m)
             }
             return
         }
         MpvThread.call {
-            if (initialized) block(raw)
+            val m = raw
+            if (initialized && m != null) block(m)
         }
     }
 
@@ -182,11 +303,5 @@ class MpvHandle(context: Context, options: (MPV) -> Unit) {
     fun detachSurface() = onMpvCommand { it.detachSurface() }
 
     fun grabThumbnail(width: Int): Bitmap? = onMpv(null) { it.grabThumbnail(width) }
-
-    private companion object {
-        // A healthy mpv thread answers a property read in a few ms. A longer wait means it is
-        // busy with a slow call (surface attach, loadfile): give up the read, keep the UI live.
-        const val MAIN_CALL_TIMEOUT_MS = 150L
-    }
 }
 // FOX <--
