@@ -92,8 +92,6 @@ import eu.kanade.tachiyomi.util.lang.takeBytes
 import eu.kanade.tachiyomi.util.storage.DiskUtil
 import eu.kanade.tachiyomi.util.storage.cacheImageDir
 import eu.kanade.tachiyomi.util.system.toast
-import `is`.xyz.mpv.MPV
-import `is`.xyz.mpv.MPVNode
 import `is`.xyz.mpv.Utils
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Job
@@ -205,7 +203,7 @@ class PlayerViewModel @JvmOverloads constructor(
     val castRouter = CastPlaybackRouter()
     // FOX <--
 
-    val mpv = MPV(activity.applicationContext) {
+    val mpv = MpvHandle(activity.applicationContext) {
         it.setOptionString("config", "yes")
         it.setOptionString("config-dir", activity.filesDir.resolve(PlayerActivity.MPV_DIR).toString())
         it.setOptionString("gpu-shader-cache-dir", cachePath)
@@ -811,11 +809,12 @@ class PlayerViewModel @JvmOverloads constructor(
 
     /** Pauses the phone player only, also while a cast session is active. */
     fun pauseLocal() {
+        // FOX --> mpv runs on the mpv thread and the window PiP call runs on the main thread,
+        // so this is safe from a coroutine on IO (loadVideo, hoster links)
         activity.player.paused = true
         _paused.update { true }
-        runCatching {
-            activity.setPictureInPictureParams(activity.createPipParams())
-        }
+        activity.updatePipParams()
+        // FOX <--
     }
 
     /** Plays the phone player only, also while a cast session is active. */
@@ -2449,11 +2448,11 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 }
 
-fun CustomButton.execute(mpv: MPV) {
+fun CustomButton.execute(mpv: MpvHandle) {
     mpv.command(arrayOf("script-message", "call_button_$id"))
 }
 
-fun CustomButton.executeLongPress(mpv: MPV) {
+fun CustomButton.executeLongPress(mpv: MpvHandle) {
     mpv.command(arrayOf("script-message", "call_button_${id}_long"))
 }
 

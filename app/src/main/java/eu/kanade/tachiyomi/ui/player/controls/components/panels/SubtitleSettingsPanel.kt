@@ -50,8 +50,8 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.constraintlayout.compose.ConstraintLayout
+import eu.kanade.tachiyomi.ui.player.MpvHandle
 import eu.kanade.tachiyomi.ui.player.controls.CARDS_MAX_WIDTH
-import `is`.xyz.mpv.MPV
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.i18n.aniyomi.player_sheets_subtitles_settings_title
 import tachiyomi.presentation.core.components.material.padding
@@ -59,7 +59,7 @@ import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
 fun SubtitleSettingsPanel(
-    mpv: MPV,
+    mpv: MpvHandle,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
 ) {

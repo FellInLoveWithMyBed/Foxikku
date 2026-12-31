@@ -23,16 +23,16 @@ import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import eu.kanade.tachiyomi.ui.player.MpvHandle
 import eu.kanade.tachiyomi.ui.player.controls.components.ControlsButton
 import eu.kanade.tachiyomi.ui.player.controls.components.FilledControlsButton
 import eu.kanade.tachiyomi.ui.player.execute
 import eu.kanade.tachiyomi.ui.player.executeLongPress
-import `is`.xyz.mpv.MPV
 import tachiyomi.domain.custombuttons.model.CustomButton
 
 @Composable
 fun BottomRightPlayerControls(
-    mpv: MPV,
+    mpv: MpvHandle,
     customButton: CustomButton?,
     customButtonTitle: String,
     skipIntroButton: String?,

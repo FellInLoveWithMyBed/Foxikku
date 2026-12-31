@@ -21,7 +21,6 @@ import android.content.Context
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
-import `is`.xyz.mpv.MPV
 import `is`.xyz.mpv.Utils
 import logcat.LogPriority
 import logcat.logcat
@@ -55,12 +54,15 @@ internal fun Uri.getFileName(context: Context): String? {
     }
 }
 
-internal fun MPV.command(cmd: Array<String>) = command(*cmd)
+internal fun MpvHandle.command(cmd: Array<String>) = command(*cmd)
 
-/** The mpv instance when it is ready, else null, so no call reaches a closed instance. */
-internal fun MPV.ifInitialized(): MPV? = takeIf { it.isInitialized }
+/**
+ * The mpv handle when it is ready, else null. Reads the cached flag only (updated on the mpv
+ * thread), so it is safe from any thread and never reads native mpv state.
+ */
+internal fun MpvHandle.ifInitialized(): MpvHandle? = takeIf { it.isInitialized }
 
-internal inline fun MPV.whenInitialized(block: MPV.() -> Unit) {
+internal inline fun MpvHandle.whenInitialized(block: MpvHandle.() -> Unit) {
     if (isInitialized) block()
 }
 
@@ -71,7 +73,7 @@ internal inline fun MPV.whenInitialized(block: MPV.() -> Unit) {
  * `video-aspect-method=container`. mpv 0.42 has no `video-aspect-mode` option; the
  * deprecation text names it by mistake. A ratio keeps `video-aspect-override=<ratio>`.
  */
-internal fun MPV.setAspectOverride(override: Double?) {
+internal fun MpvHandle.setAspectOverride(override: Double?) {
     if (override == null) {
         setPropertyString("video-aspect-override", "no")
         setPropertyString("video-aspect-method", "container")

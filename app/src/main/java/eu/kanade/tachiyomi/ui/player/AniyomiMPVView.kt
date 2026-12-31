@@ -57,6 +57,7 @@ class AniyomiMPVView(context: Context, attributes: AttributeSet?) : BaseMPVView(
     private val advancedPreferences: AdvancedPlayerPreferences by injectLazy()
     private val networkPreferences: NetworkPreferences by injectLazy()
 
+    @Volatile
     var isExiting = false
 
     // FOX --> true only between surfaceCreated (surface attached to mpv) and surfaceDestroyed
@@ -66,8 +67,10 @@ class AniyomiMPVView(context: Context, attributes: AttributeSet?) : BaseMPVView(
     var onSurfaceReady: (() -> Unit)? = null
     // FOX <--
 
-    // FOX --> never call mpv after it is closed; it logs "libmpv is not initialized"
-    private val readyMpv: MPV? get() = mpv?.ifInitialized()
+    // FOX --> never call mpv after it is closed; it logs "libmpv is not initialized".
+    // The handle routes every call to the mpv thread and reads a cached ready flag.
+    private var handle: MpvHandle? = null
+    private val readyMpv: MpvHandle? get() = handle?.ifInitialized()
 
     private fun getPropertyInt(property: String): Int? = readyMpv?.getPropertyInt(property)
 
@@ -132,103 +135,134 @@ class AniyomiMPVView(context: Context, attributes: AttributeSet?) : BaseMPVView(
 
     /**
      * Binds the mpv instance and applies the player options. Mirrors Anikku v0.2.1.
+     * Runs on the mpv thread; the surface callbacks of BaseMPVView run there too.
      */
-    fun init(mpvInst: MPV) {
-        this.mpv = mpvInst
-        setVo(if (decoderPreferences.gpuNext().get()) "gpu-next" else "gpu")
-        // FOX --> a surface that already exists must be attached before any file loads
-        if (!isSurfaceReady && holder.surface?.isValid == true) {
-            surfaceCreated(holder)
+    fun init(mpvInst: MpvHandle) {
+        handle = mpvInst
+        // BaseMPVView keeps its own raw reference for the surface callbacks. They run on the
+        // mpv thread (see surfaceCreated/surfaceChanged/surfaceDestroyed below).
+        this.mpv = mpvInst.rawForMpvThread()
+        mpvInst.runOnMpvThread {
+            setVo(if (decoderPreferences.gpuNext().get()) "gpu-next" else "gpu")
+            // FOX --> a surface that already exists must be attached before any file loads
+            if (!isSurfaceReady && holder.surface?.isValid == true) {
+                attachMpvSurface(holder)
+                isSurfaceReady = true
+                onSurfaceReady?.invoke()
+            }
+            // FOX <--
+            mpvInst.setPropertyBoolean("pause", true)
+            mpvInst.setOptionString("profile", "fast")
+            mpvInst.setOptionString("hwdec", if (decoderPreferences.tryHWDecoding().get()) "auto" else "no")
+            when (decoderPreferences.videoDebanding().get()) {
+                Debanding.GPU -> mpvInst.setOptionString("deband", "yes")
+                Debanding.None, Debanding.CPU -> {}
+            }
+
+            // FOX --> keep CPU debanding and yuv420p in the same filter chain
+            videoFilterChain(
+                debanding = decoderPreferences.videoDebanding().get(),
+                useYuv420p = decoderPreferences.useYUV420P().get(),
+            )?.let { mpvInst.setOptionString("vf", it) }
+            // FOX <--
+            // FOX --> keep libass info lines (font provider, font picked for each track) in logcat also
+            // without verbose logging, so the subtitle font path is visible on a real phone
+            val msgLevel = if (networkPreferences.verboseLogging().get()) "all=v" else "all=warn,sub/ass=info"
+            mpvInst.setOptionString("msg-level", msgLevel)
+            // FOX <--
+
+            mpvInst.setPropertyBoolean("keep-open", true)
+            mpvInst.setPropertyBoolean("input-default-bindings", true)
+
+            mpvInst.setOptionString("ytdl", "no")
+            mpvInst.setOptionString("tls-verify", "yes")
+            mpvInst.setOptionString("tls-ca-file", "${context.filesDir.path}/${PlayerActivity.MPV_DIR}/cacert.pem")
+
+            // Limit demuxer cache since the defaults are too high for mobile devices
+            val cacheMegs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) 64 else 32
+            mpvInst.setOptionString("demuxer-max-bytes", "${cacheMegs * 1024 * 1024}")
+            mpvInst.setOptionString("demuxer-max-back-bytes", "${cacheMegs * 1024 * 1024}")
+            //
+            val screenshotDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
+            screenshotDir.mkdirs()
+            mpvInst.setOptionString("screenshot-directory", screenshotDir.path)
+
+            VideoFilters.entries.forEach {
+                mpvInst.setOptionString(it.mpvProperty, it.preference(decoderPreferences).get().toString())
+            }
+
+            mpvInst.setOptionString("speed", playerPreferences.playerSpeed().get().toString())
+            // workaround for <https://github.com/mpv-player/mpv/issues/14651>
+            mpvInst.setOptionString("vd-lavc-film-grain", "cpu")
+
+            setupSubtitlesOptions()
+            setupAudioOptions()
+
+            // FOX --> apply the saved resize mode when playback starts; before it was only applied on rotation
+            val aspect = playerPreferences.aspectState().get()
+            val displayMetrics = context.resources.displayMetrics
+            mpvInst.setOptionString("panscan", aspect.panscanValue().toString())
+            mpvInst.setAspectOverride(
+                aspect.aspectOverrideValue(displayMetrics.widthPixels, displayMetrics.heightPixels),
+            )
+            // FOX <--
+
+            postInitOptions()
+            observeProperties()
         }
-        // FOX <--
-        mpv?.setPropertyBoolean("pause", true)
-        mpv?.setOptionString("profile", "fast")
-        mpv?.setOptionString("hwdec", if (decoderPreferences.tryHWDecoding().get()) "auto" else "no")
-        when (decoderPreferences.videoDebanding().get()) {
-            Debanding.GPU -> mpv?.setOptionString("deband", "yes")
-            Debanding.None, Debanding.CPU -> {}
-        }
-
-        // FOX --> keep CPU debanding and yuv420p in the same filter chain
-        videoFilterChain(
-            debanding = decoderPreferences.videoDebanding().get(),
-            useYuv420p = decoderPreferences.useYUV420P().get(),
-        )?.let { mpv?.setOptionString("vf", it) }
-        // FOX <--
-        // FOX --> keep libass info lines (font provider, font picked for each track) in logcat also
-        // without verbose logging, so the subtitle font path is visible on a real phone
-        val msgLevel = if (networkPreferences.verboseLogging().get()) "all=v" else "all=warn,sub/ass=info"
-        mpv?.setOptionString("msg-level", msgLevel)
-        // FOX <--
-
-        mpv?.setPropertyBoolean("keep-open", true)
-        mpv?.setPropertyBoolean("input-default-bindings", true)
-
-        mpv?.setOptionString("ytdl", "no")
-        mpv?.setOptionString("tls-verify", "yes")
-        mpv?.setOptionString("tls-ca-file", "${context.filesDir.path}/${PlayerActivity.MPV_DIR}/cacert.pem")
-
-        // Limit demuxer cache since the defaults are too high for mobile devices
-        val cacheMegs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) 64 else 32
-        mpv?.setOptionString("demuxer-max-bytes", "${cacheMegs * 1024 * 1024}")
-        mpv?.setOptionString("demuxer-max-back-bytes", "${cacheMegs * 1024 * 1024}")
-        //
-        val screenshotDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
-        screenshotDir.mkdirs()
-        mpv?.setOptionString("screenshot-directory", screenshotDir.path)
-
-        VideoFilters.entries.forEach {
-            mpv?.setOptionString(it.mpvProperty, it.preference(decoderPreferences).get().toString())
-        }
-
-        mpv?.setOptionString("speed", playerPreferences.playerSpeed().get().toString())
-        // workaround for <https://github.com/mpv-player/mpv/issues/14651>
-        mpv?.setOptionString("vd-lavc-film-grain", "cpu")
-
-        setupSubtitlesOptions()
-        setupAudioOptions()
-
-        // FOX --> apply the saved resize mode when playback starts; before it was only applied on rotation
-        val aspect = playerPreferences.aspectState().get()
-        val displayMetrics = context.resources.displayMetrics
-        mpv?.setOptionString("panscan", aspect.panscanValue().toString())
-        mpv?.setAspectOverride(
-            aspect.aspectOverrideValue(displayMetrics.widthPixels, displayMetrics.heightPixels),
-        )
-        // FOX <--
-
-        postInitOptions()
-        observeProperties()
     }
 
     fun observeProperties() {
         for ((name, format) in observedProps) readyMpv?.observeProperty(name, format)
     }
 
-    // FOX --> BaseMPVView sets a property here without an isInitialized check
+    // FOX --> BaseMPVView attaches the surface and sets vo=voInUse; both are mpv calls, so the
+    // whole callback runs on the mpv thread. Calls are synchronous, so surface callbacks stay in
+    // the order the SurfaceView delivers them.
+    private fun attachMpvSurface(holder: SurfaceHolder) {
+        super.surfaceCreated(holder)
+    }
+
+    private fun changeMpvSurface(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+        super.surfaceChanged(holder, format, width, height)
+    }
+
+    private fun detachMpvSurface(holder: SurfaceHolder) {
+        super.surfaceDestroyed(holder)
+    }
+
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-        if (readyMpv != null) super.surfaceChanged(holder, format, width, height)
+        handle?.runOnMpvThread {
+            if (mpv != null) changeMpvSurface(holder, format, width, height)
+        }
     }
 
     // BaseMPVView attaches the surface and sets vo=voInUse in surfaceCreated. Mark the
     // surface ready only after that, then let the activity flush a queued file load.
     override fun surfaceCreated(holder: SurfaceHolder) {
-        super.surfaceCreated(holder)
-        isSurfaceReady = readyMpv != null
-        if (isSurfaceReady) onSurfaceReady?.invoke()
+        handle?.runOnMpvThread {
+            if (mpv == null || isSurfaceReady) return@runOnMpvThread
+            if (holder.surface?.isValid != true) return@runOnMpvThread
+            attachMpvSurface(holder)
+            isSurfaceReady = true
+            onSurfaceReady?.invoke()
+        }
     }
 
     override fun surfaceDestroyed(holder: SurfaceHolder) {
+        handle?.runOnMpvThread {
+            isSurfaceReady = false
+            if (mpv != null) detachMpvSurface(holder)
+        }
         isSurfaceReady = false
-        super.surfaceDestroyed(holder)
     }
     // FOX <--
 
     fun postInitOptions() {
         advancedPreferences.playerStatisticsPage().get().let {
             if (it != 0) {
-                mpv?.command("script-binding", "stats/display-stats-toggle")
-                mpv?.command("script-binding", "stats/display-page-$it")
+                readyMpv?.command("script-binding", "stats/display-stats-toggle")
+                readyMpv?.command("script-binding", "stats/display-page-$it")
             }
         }
     }
@@ -267,7 +301,7 @@ class AniyomiMPVView(context: Context, attributes: AttributeSet?) : BaseMPVView(
 
         val action = if (event.action == KeyEvent.ACTION_DOWN) "keydown" else "keyup"
         mod.add(mapped)
-        mpv?.command(action, mod.joinToString("+"))
+        readyMpv?.command(action, mod.joinToString("+"))
 
         return true
     }
@@ -323,47 +357,53 @@ class AniyomiMPVView(context: Context, attributes: AttributeSet?) : BaseMPVView(
     )
 
     private fun setupAudioOptions() {
-        mpv?.setOptionString("alang", audioPreferences.preferredAudioLanguages().get())
-        mpv?.setOptionString("audio-delay", (audioPreferences.audioDelay().get() / 1000.0).toString())
-        mpv?.setOptionString("audio-pitch-correction", audioPreferences.enablePitchCorrection().get().toString())
-        mpv?.setOptionString("volume-max", (audioPreferences.volumeBoostCap().get() + 100).toString())
+        readyMpv?.setOptionString("alang", audioPreferences.preferredAudioLanguages().get())
+        readyMpv?.setOptionString("audio-delay", (audioPreferences.audioDelay().get() / 1000.0).toString())
+        readyMpv?.setOptionString(
+            "audio-pitch-correction",
+            audioPreferences.enablePitchCorrection().get().toString(),
+        )
+        readyMpv?.setOptionString("volume-max", (audioPreferences.volumeBoostCap().get() + 100).toString())
     }
 
     private fun setupSubtitlesOptions() {
-        mpv?.setOptionString("sub-delay", (subtitlePreferences.subtitlesDelay().get() / 1000.0).toString())
-        mpv?.setOptionString("sub-speed", subtitlePreferences.subtitlesSpeed().get().toString())
-        mpv?.setOptionString(
+        readyMpv?.setOptionString("sub-delay", (subtitlePreferences.subtitlesDelay().get() / 1000.0).toString())
+        readyMpv?.setOptionString("sub-speed", subtitlePreferences.subtitlesSpeed().get().toString())
+        readyMpv?.setOptionString(
             "secondary-sub-delay",
             (subtitlePreferences.subtitlesSecondaryDelay().get() / 1000.0).toString(),
         )
 
-        mpv?.setOptionString("sub-font", subtitlePreferences.subtitleFont().get())
+        readyMpv?.setOptionString("sub-font", subtitlePreferences.subtitleFont().get())
         if (subtitlePreferences.overrideSubsASS().get()) {
-            mpv?.setOptionString("sub-ass-override", "force")
-            mpv?.setOptionString("sub-ass-justify", "yes")
+            readyMpv?.setOptionString("sub-ass-override", "force")
+            readyMpv?.setOptionString("sub-ass-justify", "yes")
         }
-        mpv?.setOptionString("sub-font-size", subtitlePreferences.effectiveSubtitleFontSize().toString())
-        mpv?.setOptionString("sub-bold", if (subtitlePreferences.boldSubtitles().get()) "yes" else "no")
-        mpv?.setOptionString("sub-italic", if (subtitlePreferences.italicSubtitles().get()) "yes" else "no")
-        mpv?.setOptionString("sub-justify", subtitlePreferences.subtitleJustification().get().value)
-        mpv?.setOptionString("sub-color", subtitlePreferences.textColorSubtitles().get().toColorHexString())
-        mpv?.setOptionString(
+        readyMpv?.setOptionString("sub-font-size", subtitlePreferences.effectiveSubtitleFontSize().toString())
+        readyMpv?.setOptionString("sub-bold", if (subtitlePreferences.boldSubtitles().get()) "yes" else "no")
+        readyMpv?.setOptionString("sub-italic", if (subtitlePreferences.italicSubtitles().get()) "yes" else "no")
+        readyMpv?.setOptionString("sub-justify", subtitlePreferences.subtitleJustification().get().value)
+        readyMpv?.setOptionString("sub-color", subtitlePreferences.textColorSubtitles().get().toColorHexString())
+        readyMpv?.setOptionString(
             "sub-back-color",
             subtitlePreferences.backgroundColorSubtitles().get().toColorHexString(),
         )
-        mpv?.setOptionString("sub-border-color", subtitlePreferences.borderColorSubtitles().get().toColorHexString())
-        mpv?.setOptionString("sub-border-size", subtitlePreferences.subtitleBorderSize().get().toString())
-        mpv?.setOptionString("sub-border-style", subtitlePreferences.borderStyleSubtitles().get().value)
-        mpv?.setOptionString("sub-shadow-offset", subtitlePreferences.shadowOffsetSubtitles().get().toString())
+        readyMpv?.setOptionString(
+            "sub-border-color",
+            subtitlePreferences.borderColorSubtitles().get().toColorHexString(),
+        )
+        readyMpv?.setOptionString("sub-border-size", subtitlePreferences.subtitleBorderSize().get().toString())
+        readyMpv?.setOptionString("sub-border-style", subtitlePreferences.borderStyleSubtitles().get().value)
+        readyMpv?.setOptionString("sub-shadow-offset", subtitlePreferences.shadowOffsetSubtitles().get().toString())
         // FOX --> mpv/libass cuts plain text off below 100 (in % of screen height); clamp old saved values
-        mpv?.setOptionString("sub-pos", subtitlePreferences.subtitlePos().get().coerceIn(0, 100).toString())
+        readyMpv?.setOptionString("sub-pos", subtitlePreferences.subtitlePos().get().coerceIn(0, 100).toString())
         // FOX <--
         // FOX --> the saved size is clamped; the secondary line uses the same size and scale
         val fontScale = subtitlePreferences.effectiveSubtitleFontScale()
-        mpv?.setOptionString("sub-scale", fontScale.toString())
-        mpv?.setOptionString("secondary-sub-scale", fontScale.toString())
-        mpv?.setOptionString("secondary-sub-pos", SubtitlePlacement.DEFAULT_SECONDARY_SUB_POS.toString())
-        mpv?.setOptionString("sub-margin-y", SubtitlePlacement.DEFAULT_SUB_MARGIN_Y.toString())
+        readyMpv?.setOptionString("sub-scale", fontScale.toString())
+        readyMpv?.setOptionString("secondary-sub-scale", fontScale.toString())
+        readyMpv?.setOptionString("secondary-sub-pos", SubtitlePlacement.DEFAULT_SECONDARY_SUB_POS.toString())
+        readyMpv?.setOptionString("sub-margin-y", SubtitlePlacement.DEFAULT_SUB_MARGIN_Y.toString())
         // FOX <--
     }
 }

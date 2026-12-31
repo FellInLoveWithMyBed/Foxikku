@@ -58,10 +58,10 @@ import androidx.compose.ui.unit.dp
 import androidx.constraintlayout.compose.ConstraintLayout
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.presentation.player.components.OutlinedNumericChooser
+import eu.kanade.tachiyomi.ui.player.MpvHandle
 import eu.kanade.tachiyomi.ui.player.controls.CARDS_MAX_WIDTH
 import eu.kanade.tachiyomi.ui.player.controls.panelCardsColors
 import eu.kanade.tachiyomi.ui.player.settings.SubtitlePreferences
-import `is`.xyz.mpv.MPV
 import kotlinx.coroutines.delay
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.i18n.aniyomi.player_generic_unit_ms
@@ -85,7 +85,7 @@ import kotlin.math.roundToInt
 
 @Composable
 fun SubtitleDelayPanel(
-    mpv: MPV,
+    mpv: MpvHandle,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
 ) {

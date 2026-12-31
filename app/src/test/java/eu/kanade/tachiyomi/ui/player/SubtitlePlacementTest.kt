@@ -44,9 +44,28 @@ class SubtitlePlacementTest {
 
     @Test
     fun `portrait letterbox does not move the lines for controls in the black bar`() {
-        val hidden = SubtitlePlacement.margins(607, 866, 866, 2.625f, controlsShown = false)
+        val shown = SubtitlePlacement.margins(607, 866, 866, 2.625f, controlsShown = true)
 
-        hidden shouldBe portrait
+        shown.bottomPx shouldBe 49
+        shown.topPx shouldBe 49
+        shown shouldBe portrait
+    }
+
+    @Test
+    fun `landscape letterbox with controls takes the black bar off the controls margin`() {
+        // 1032 px picture on a 1080 px landscape window: 24 px black bar at the top and bottom.
+        // The bottom controls need 112 + 8 dp (315 px), the bar covers 24 px, so the line
+        // sits 291 px inside the picture; the top line sits 189 - 24 = 165 px inside.
+        val letterboxed = SubtitlePlacement.margins(
+            pictureHeightPx = 1032,
+            topLetterboxPx = 24,
+            bottomLetterboxPx = 24,
+            density = 2.625f,
+            controlsShown = true,
+        )
+
+        letterboxed.bottomPx shouldBe 291
+        letterboxed.topPx shouldBe 165
     }
 
     @Test

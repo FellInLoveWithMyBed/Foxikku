@@ -10,48 +10,57 @@ class PlayerObserver(val activity: PlayerActivity) :
     MPV.EventObserver,
     MPV.LogObserver {
 
+    // FOX --> mpv callbacks arrive on an mpv thread. Hand all work to the main thread and drop it
+    // when the player is already gone (finished, destroyed, or the observer was removed).
     override fun eventProperty(property: String) {
-        activity.runOnUiThread { activity.onObserverEvent(property) }
+        activity.postToMainIfAlive { activity.onObserverEvent(property) }
     }
 
     override fun eventProperty(property: String, value: Long) {
-        activity.runOnUiThread { activity.onObserverEvent(property, value) }
+        activity.postToMainIfAlive { activity.onObserverEvent(property, value) }
     }
 
     override fun eventProperty(property: String, value: Boolean) {
-        activity.runOnUiThread { activity.onObserverEvent(property, value) }
+        activity.postToMainIfAlive { activity.onObserverEvent(property, value) }
     }
 
     override fun eventProperty(property: String, value: String) {
-        activity.runOnUiThread { activity.onObserverEvent(property, value) }
+        activity.postToMainIfAlive { activity.onObserverEvent(property, value) }
     }
 
     override fun eventProperty(property: String, value: Double) {
-        activity.runOnUiThread { activity.onObserverEvent(property, value) }
+        activity.postToMainIfAlive { activity.onObserverEvent(property, value) }
     }
 
     override fun eventProperty(property: String, value: MPVNode) {
-        activity.runOnUiThread { activity.onObserverEvent(property, value) }
+        activity.postToMainIfAlive { activity.onObserverEvent(property, value) }
     }
 
     override fun event(eventId: Int, data: MPVNode) {
-        activity.runOnUiThread { activity.event(eventId, data) }
+        activity.postToMainIfAlive { activity.event(eventId, data) }
     }
+    // FOX <--
 
+    @Volatile
     var httpError: String? = null
 
     // FOX --> keep the last error lines of mpv, so a failed load can show the real cause
-    // (for example a TLS certificate error) instead of only "loading failed"
+    // (for example a TLS certificate error) instead of only "loading failed".
+    // The log callback thread writes them and the main thread reads them, so a lock guards them.
+    private val errorLinesLock = Any()
     private val errorLines = ArrayDeque<String>()
 
     fun failureReason(): String? {
-        if (errorLines.isEmpty()) return null
-        val reason = sessionFailureReason(null, errorLines.joinToString("\n"), null)
+        val text = synchronized(errorLinesLock) {
+            if (errorLines.isEmpty()) return null
+            errorLines.joinToString("\n")
+        }
+        val reason = sessionFailureReason(null, text, null)
         return reason.takeIf { it.isNotBlank() && it != "unknown error" }
     }
 
     fun clearFailureDetails() {
-        errorLines.clear()
+        synchronized(errorLinesLock) { errorLines.clear() }
         httpError = null
     }
     // FOX <--
@@ -62,13 +71,15 @@ class PlayerObserver(val activity: PlayerActivity) :
             (level == MPV.mpvLogLevel.MPV_LOG_LEVEL_ERROR || level == MPV.mpvLogLevel.MPV_LOG_LEVEL_FATAL) &&
             text.isNotBlank()
         ) {
-            errorLines.addLast(text)
-            while (errorLines.size > MAX_ERROR_LINES) errorLines.removeFirst()
+            synchronized(errorLinesLock) {
+                errorLines.addLast(text)
+                while (errorLines.size > MAX_ERROR_LINES) errorLines.removeFirst()
+            }
         }
         // FOX <--
         if (level == MPV.mpvLogLevel.MPV_LOG_LEVEL_ERROR && text.startsWith(TRACK_LOAD_FAILURE)) {
             val url = text.removePrefix(TRACK_LOAD_FAILURE).substringBeforeLast(".")
-            activity.onTrackLoadedFailure(url)
+            activity.postToMainIfAlive { activity.onTrackLoadedFailure(url) }
         }
 
         val logPriority = when (level) {
@@ -83,7 +94,7 @@ class PlayerObserver(val activity: PlayerActivity) :
         // fontconfig cannot be used on this device
         if (text.contains("fontselect") || text.contains("font provider") || text.contains("fontconfig")) {
             logcat.logcat("SubtitleFonts", logPriority) { text }
-            activity.runOnUiThread { activity.onSubtitleFontLog(text) }
+            activity.postToMainIfAlive { activity.onSubtitleFontLog(text) }
         }
         // FOX <--
     }

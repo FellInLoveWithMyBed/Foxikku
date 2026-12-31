@@ -63,12 +63,12 @@ import eu.kanade.presentation.player.components.ExpandableCard
 import eu.kanade.presentation.player.components.ExposedTextDropDownMenu
 import eu.kanade.presentation.player.components.SliderItem
 import eu.kanade.tachiyomi.R
+import eu.kanade.tachiyomi.ui.player.MpvHandle
 import eu.kanade.tachiyomi.ui.player.SubtitlePlacement
 import eu.kanade.tachiyomi.ui.player.controls.CARDS_MAX_WIDTH
 import eu.kanade.tachiyomi.ui.player.controls.panelCardsColors
 import eu.kanade.tachiyomi.ui.player.settings.SubtitleJustification
 import eu.kanade.tachiyomi.ui.player.settings.SubtitlePreferences
-import `is`.xyz.mpv.MPV
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
@@ -96,7 +96,7 @@ import java.io.File
 @SuppressLint("MutableCollectionMutableState")
 @Composable
 fun SubtitleSettingsTypographyCard(
-    mpv: MPV,
+    mpv: MpvHandle,
     modifier: Modifier = Modifier,
 ) {
     val preferences = remember { Injekt.get<SubtitlePreferences>() }
@@ -394,7 +394,7 @@ private val FONT_EXTENSION_REGEX = Regex(""".*\.[ot]tf${'$'}""")
 private val SYSTEM_FONT_DIRECTORIES = listOf("/system/fonts/", "/product/fonts/")
 // FOX <--
 
-fun resetTypography(preferences: SubtitlePreferences, mpv: MPV) {
+fun resetTypography(preferences: SubtitlePreferences, mpv: MpvHandle) {
     mpv.setPropertyBoolean("sub-bold", preferences.boldSubtitles().deleteAndGet())
     mpv.setPropertyBoolean("sub-italic", preferences.italicSubtitles().deleteAndGet())
     mpv.setPropertyBoolean("sub-ass-justify", preferences.overrideSubsASS().deleteAndGet())

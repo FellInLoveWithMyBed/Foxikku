@@ -39,6 +39,8 @@ import android.media.session.PlaybackState
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.Rational
 import android.view.KeyEvent
 import android.view.View
@@ -136,6 +138,7 @@ import uy.kohesive.injekt.api.get
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.roundToInt
@@ -148,6 +151,12 @@ class PlayerActivity : BaseActivity() {
     private val playerObserver by lazy { PlayerObserver(this) }
     val player by lazy { binding.player }
     private val mpv get() = viewModel.mpv
+
+    // FOX --> main-thread handler and file load sequence used to thread mpv safely
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val loadFileSequence = AtomicLong(0)
+
+    // FOX <--
     val windowInsetsController by lazy { WindowCompat.getInsetsController(window, window.decorView) }
     val audioManager by lazy { getSystemService(Context.AUDIO_SERVICE) as AudioManager }
 
@@ -245,6 +254,11 @@ class PlayerActivity : BaseActivity() {
 
         // FOX --> wait for the new surface size after a rotation before placing the subtitles
         private const val SUBTITLE_PLACEMENT_DELAY_MS = 300L
+        // FOX <--
+
+        // FOX --> brief retry of the only file load when mpv is not ready yet
+        private const val LOAD_RETRY_MAX = 40
+        private const val LOAD_RETRY_DELAY_MS = 50L
 
         // FOX <--
         private const val MPV_FONTS_DIR = "fonts"
@@ -528,6 +542,12 @@ class PlayerActivity : BaseActivity() {
 
         httpServer?.stop()
         httpServer = null
+
+        // FOX --> a pending file load belongs to the closed player
+        synchronized(loadFileLock) {
+            pendingLoadFile = null
+        }
+        // FOX <--
 
         audioFocusRequest?.let {
             AudioManagerCompat.abandonAudioFocusRequest(audioManager, it)
@@ -819,6 +839,10 @@ class PlayerActivity : BaseActivity() {
         applySubtitleRestore()
         // FOX <--
 
+        // FOX --> a load that was requested while the activity was paused runs now
+        flushPendingLoadFile()
+        // FOX <--
+
         viewModel.currentVolume.update {
             audioManager.getStreamVolume(AudioManager.STREAM_MUSIC).also {
                 if (it < viewModel.maxVolume) viewModel.changeMPVVolumeTo(100)
@@ -841,6 +865,28 @@ class PlayerActivity : BaseActivity() {
     fun showToast(message: String) {
         runOnUiThread { toast(message) }
     }
+
+    // FOX --> run an mpv observer callback on the main thread, drop it if the player is gone
+    internal fun postToMainIfAlive(block: () -> Unit) {
+        mainHandler.post {
+            if (isDestroyed || isFinishing) return@post
+            block()
+        }
+    }
+
+    /** Updates the picture-in-picture actions and size. Safe from any thread. */
+    fun updatePipParams() {
+        val update = Runnable {
+            if (isDestroyed || isFinishing) return@Runnable
+            runCatching { setPictureInPictureParams(createPipParams()) }
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            update.run()
+        } else {
+            mainHandler.post(update)
+        }
+    }
+    // FOX <--
 
     // A bunch of observers
 
@@ -1542,6 +1588,10 @@ class PlayerActivity : BaseActivity() {
         if (player.isExiting) return
         if (video == null) return
         if (mpv.ifInitialized() == null) return
+        // FOX --> every load gets a number; a newer load cancels older requests before they
+        // reach mpv, so the last one always wins on a quick episode or server switch
+        val generation = loadFileSequence.incrementAndGet()
+        // FOX <--
         httpServer?.stop()
         httpServer = null
 
@@ -1560,7 +1610,7 @@ class PlayerActivity : BaseActivity() {
             }
         } else {
             player.timePos?.let {
-                mpv.whenInitialized { command(arrayOf("set", "start", "${player.timePos}")) }
+                mpv.whenInitialized { command(arrayOf("set", "start", "$it")) }
             }
         }
 
@@ -1577,24 +1627,25 @@ class PlayerActivity : BaseActivity() {
             lifecycleScope.launchIO {
                 TorrentServerService.start()
                 try {
-                    torrentLinkHandler(video.videoUrl, video.videoTitle, videoOptions)
+                    torrentLinkHandler(video.videoUrl, video.videoTitle, videoOptions, generation)
                 } catch (e: Exception) {
                     // Without a message the episode would keep loading forever
-                    logcat(LogPriority.ERROR, e) { "Failed to load torrent" }
-                    launchUI { toast(e.message ?: e.toString()) }
+                    if (generation == loadFileSequence.get()) {
+                        logcat(LogPriority.ERROR, e) { "Failed to load torrent" }
+                        launchUI { toast(e.message ?: e.toString()) }
+                    }
                 }
             }
         } else {
             // FOX <--
             lifecycleScope.launchIO {
+                if (generation != loadFileSequence.get()) return@launchIO
                 if (mpv.ifInitialized() == null) return@launchIO
                 val httpSource = viewModel.currentSource.value as? AnimeHttpSource
                 var videoUrl: String = video.videoUrl
                 if (video.usesHttpServer() && httpSource != null) {
-                    val port = try {
-                        httpServer = httpSource.createHttpServer()
-                        httpServer?.start()
-                        httpServer?.listeningPort ?: 0
+                    val server = try {
+                        httpSource.createHttpServer()
                     } catch (e: Exception) {
                         logcat(LogPriority.ERROR, e) { "Failed to start http server" }
                         launchUI {
@@ -1602,13 +1653,30 @@ class PlayerActivity : BaseActivity() {
                         }
                         return@launchIO
                     }
+                    // FOX --> a newer load started while this one prepared its server
+                    if (generation != loadFileSequence.get()) {
+                        server?.stop()
+                        return@launchIO
+                    }
+                    val port = try {
+                        httpServer = server
+                        server?.start()
+                        server?.listeningPort ?: 0
+                    } catch (e: Exception) {
+                        logcat(LogPriority.ERROR, e) { "Failed to start http server" }
+                        launchUI {
+                            toast(AYMR.strings.http_server_start_failure)
+                        }
+                        return@launchIO
+                    }
+                    // FOX <--
 
                     val newVideo = video.copyHttpServer(port)
                     videoUrl = newVideo.videoUrl
                     viewModel.updateVideo(newVideo)
                 }
 
-                loadFile(parseVideoUrl(videoUrl) ?: videoUrl, videoOptions)
+                loadFile(parseVideoUrl(videoUrl) ?: videoUrl, videoOptions, generation)
             }
         }
     }
@@ -1616,37 +1684,62 @@ class PlayerActivity : BaseActivity() {
     // FOX --> mpv can create the video output (vo_mediacodec_embed, gpu) only after the
     // SurfaceView has attached its surface to mpv. A loadfile sent earlier asserts
     // "WinID != 0". Queue the latest loadfile and send it right after surfaceCreated.
-    private data class PendingLoadFile(val url: String, val videoOptions: String)
+    // Two loads can race (quick episode switch, server pick). Each load has a request number:
+    // the newest number wins, older requests are dropped before they reach mpv, and a loadfile
+    // that was already sent is replaced cleanly by the newer "loadfile ... replace" command.
+    private data class PendingLoadFile(val generation: Long, val url: String, val videoOptions: String)
 
     private val loadFileLock = Any()
     private var pendingLoadFile: PendingLoadFile? = null
+    private var loadFileRetries = 0
 
-    private fun loadFile(url: String, videoOptions: String) {
-        // FOX --> send loadfile on the main thread only, like mpv.close(), so an IO coroutine
-        // (initial load, torrent link) can never run a command on a closed mpv instance
+    private fun loadFile(url: String, videoOptions: String, generation: Long) {
         runOnUiThread {
             synchronized(loadFileLock) {
-                if (player.isExiting) return@runOnUiThread
-                if (!player.isSurfaceReady) {
-                    pendingLoadFile = PendingLoadFile(url, videoOptions)
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (generation != loadFileSequence.get()) {
+                    logcat(LogPriority.INFO) { "Drop an old file load request" }
+                    return@runOnUiThread
+                }
+                if (player.isExiting || !player.isSurfaceReady) {
+                    // keep the newest request; it runs when the surface is ready or on resume
+                    pendingLoadFile = PendingLoadFile(generation, url, videoOptions)
                     logcat(LogPriority.INFO) { "Surface not ready, queue the file load" }
                     return@runOnUiThread
                 }
                 pendingLoadFile = null
-                playerObserver.clearFailureDetails()
-                mpv.ifInitialized()?.command(arrayOf("loadfile", url, "replace", "0", videoOptions))
+                sendLoadFile(url, videoOptions)
             }
         }
     }
 
     private fun flushPendingLoadFile() {
-        synchronized(loadFileLock) {
-            val pending = pendingLoadFile ?: return
-            if (player.isExiting || !player.isSurfaceReady) return
-            pendingLoadFile = null
-            mpv.ifInitialized()?.command(arrayOf("loadfile", pending.url, "replace", "0", pending.videoOptions))
-            logcat(LogPriority.INFO) { "Surface ready, sent the queued file load" }
+        runOnUiThread {
+            synchronized(loadFileLock) {
+                val pending = pendingLoadFile ?: return@runOnUiThread
+                if (player.isExiting || !player.isSurfaceReady) return@runOnUiThread
+                pendingLoadFile = null
+                if (pending.generation != loadFileSequence.get()) return@runOnUiThread
+                sendLoadFile(pending.url, pending.videoOptions)
+                logcat(LogPriority.INFO) { "Surface ready, sent the queued file load" }
+            }
         }
+    }
+
+    private fun sendLoadFile(url: String, videoOptions: String) {
+        val m = mpv.ifInitialized()
+        if (m == null) {
+            // mpv is not ready yet: never drop the only load, else the screen stays black
+            if (!player.isExiting && !isFinishing && !isDestroyed && loadFileRetries < LOAD_RETRY_MAX) {
+                loadFileRetries++
+                pendingLoadFile = PendingLoadFile(loadFileSequence.get(), url, videoOptions)
+                mainHandler.postDelayed({ flushPendingLoadFile() }, LOAD_RETRY_DELAY_MS)
+            }
+            return
+        }
+        loadFileRetries = 0
+        playerObserver.clearFailureDetails()
+        m.command(arrayOf("loadfile", url, "replace", "0", videoOptions))
     }
     // FOX <--
 
@@ -1667,7 +1760,12 @@ class PlayerActivity : BaseActivity() {
         finish()
     }
 
-    private suspend fun torrentLinkHandler(videoUrl: String, title: String, videoOptions: String) {
+    private suspend fun torrentLinkHandler(
+        videoUrl: String,
+        title: String,
+        videoOptions: String,
+        generation: Long,
+    ) {
         // FOX --> 0-based file index, as in the magnet "index" from torrent extensions (Torrentio
         // fileIdx, e.g. 0 for the first file). getTorrentPlayLink adds 1 for the torrent server.
         var fileIndex = 0
@@ -1679,7 +1777,7 @@ class PlayerActivity : BaseActivity() {
             val torrent = torrentServerApi.uploadTorrent(videoInputStream!!, title, false)
             val torrentUrl = torrentServerUtils.getTorrentPlayLink(torrent, 0)
 
-            loadFile(torrentUrl, videoOptions)
+            loadFile(torrentUrl, videoOptions, generation)
             return
         }
 
@@ -1697,7 +1795,7 @@ class PlayerActivity : BaseActivity() {
         val currentTorrent = torrentServerApi.addTorrent(videoUrl, title, "", "", false)
         val videoTorrentUrl = torrentServerUtils.getTorrentPlayLink(currentTorrent, fileIndex)
 
-        loadFile(videoTorrentUrl, videoOptions)
+        loadFile(videoTorrentUrl, videoOptions, generation)
     }
 
     fun parseVideoUrl(videoUrl: String?): String? {

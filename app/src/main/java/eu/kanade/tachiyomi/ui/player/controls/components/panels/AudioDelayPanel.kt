@@ -39,8 +39,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.constraintlayout.compose.ConstraintLayout
+import eu.kanade.tachiyomi.ui.player.MpvHandle
 import eu.kanade.tachiyomi.ui.player.settings.AudioPreferences
-import `is`.xyz.mpv.MPV
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.i18n.aniyomi.player_sheets_audio_delay_title
 import tachiyomi.presentation.core.components.material.padding
@@ -50,7 +50,7 @@ import uy.kohesive.injekt.api.get
 
 @Composable
 fun AudioDelayPanel(
-    mpv: MPV,
+    mpv: MpvHandle,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
 ) {

@@ -41,12 +41,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.constraintlayout.compose.ConstraintLayout
 import eu.kanade.presentation.player.components.SliderItem
+import eu.kanade.tachiyomi.ui.player.MpvHandle
 import eu.kanade.tachiyomi.ui.player.VideoFilters
 import eu.kanade.tachiyomi.ui.player.controls.CARDS_MAX_WIDTH
 import eu.kanade.tachiyomi.ui.player.controls.components.ControlsButton
 import eu.kanade.tachiyomi.ui.player.controls.panelCardsColors
 import eu.kanade.tachiyomi.ui.player.settings.DecoderPreferences
-import `is`.xyz.mpv.MPV
 import tachiyomi.core.common.preference.deleteAndGet
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.action_reset
@@ -61,7 +61,7 @@ import uy.kohesive.injekt.api.get
 
 @Composable
 fun VideoFiltersPanel(
-    mpv: MPV,
+    mpv: MpvHandle,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -85,7 +85,7 @@ fun VideoFiltersPanel(
 
 @Composable
 fun FiltersCard(
-    mpv: MPV,
+    mpv: MpvHandle,
     modifier: Modifier = Modifier,
     onClose: () -> Unit,
 ) {

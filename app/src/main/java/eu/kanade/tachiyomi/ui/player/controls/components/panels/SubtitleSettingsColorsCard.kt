@@ -54,10 +54,10 @@ import androidx.core.graphics.red
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.presentation.player.components.ExpandableCard
 import eu.kanade.presentation.player.components.TintedSliderItem
+import eu.kanade.tachiyomi.ui.player.MpvHandle
 import eu.kanade.tachiyomi.ui.player.controls.CARDS_MAX_WIDTH
 import eu.kanade.tachiyomi.ui.player.controls.panelCardsColors
 import eu.kanade.tachiyomi.ui.player.settings.SubtitlePreferences
-import `is`.xyz.mpv.MPV
 import tachiyomi.core.common.preference.Preference
 import tachiyomi.core.common.preference.deleteAndGet
 import tachiyomi.i18n.MR
@@ -78,7 +78,7 @@ import uy.kohesive.injekt.api.get
 
 @Composable
 fun SubtitleSettingsColorsCard(
-    mpv: MPV,
+    mpv: MpvHandle,
     modifier: Modifier = Modifier,
 ) {
     val preferences = remember { Injekt.get<SubtitlePreferences>() }
@@ -187,7 +187,7 @@ enum class SubColorType(
     ),
 }
 
-fun resetColors(preferences: SubtitlePreferences, type: SubColorType, mpv: MPV) {
+fun resetColors(preferences: SubtitlePreferences, type: SubColorType, mpv: MpvHandle) {
     when (type) {
         SubColorType.Text -> {
             mpv.setPropertyString("sub-color", preferences.textColorSubtitles().deleteAndGet().toColorHexString())
@@ -209,7 +209,7 @@ fun resetColors(preferences: SubtitlePreferences, type: SubColorType, mpv: MPV) 
     }
 }
 
-val getCurrentMPVColor: (SubColorType, MPV) -> Int = { colorType, mpv ->
+val getCurrentMPVColor: (SubColorType, MpvHandle) -> Int = { colorType, mpv ->
     mpv.getPropertyString(colorType.property)?.let {
         android.graphics.Color.parseColor(it.uppercase())
     }!!
