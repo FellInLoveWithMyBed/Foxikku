@@ -112,7 +112,10 @@ class ReaderViewModel @JvmOverloads constructor(
     )
     val state = mutableState.asStateFlow()
 
-    private val eventChannel = Channel<Event>()
+    // FOX --> buffered, so trySend never drops an event (for example SetOrientation then ReloadViewerChapters)
+    private val eventChannel = Channel<Event>(Channel.UNLIMITED)
+
+    // FOX <--
     val eventFlow = eventChannel.receiveAsFlow()
 
     /**

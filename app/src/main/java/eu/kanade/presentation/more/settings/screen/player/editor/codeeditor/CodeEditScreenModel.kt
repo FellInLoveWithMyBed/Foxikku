@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.update
 import logcat.LogPriority
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
+import tachiyomi.core.common.util.lang.launchNonCancellable
 import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.storage.service.StorageManager
@@ -120,8 +121,8 @@ class CodeEditScreenModel(
             return
         }
 
-        // FOX --> the file write runs on IO; the toast shows on main
-        screenModelScope.launchIO {
+        // FOX --> the file write runs on IO and is not cancelled when the screen closes; the toast shows on main
+        screenModelScope.launchNonCancellable {
             try {
                 file.openOutputStream()
                     .also { (it as? FileOutputStream)?.channel?.truncate(0) }

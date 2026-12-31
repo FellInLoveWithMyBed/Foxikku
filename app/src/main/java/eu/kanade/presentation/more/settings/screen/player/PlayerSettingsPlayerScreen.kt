@@ -356,15 +356,18 @@ object PlayerSettingsPlayerScreen : SearchableSettings {
         val externalPlayerPreference = playerPreferences.externalPlayerPreference()
 
         // FOX --> query installed packages once, off the main thread and not on every recomposition
-        val packageNamesMap by produceState<Map<String, String>>(initialValue = emptyMap()) {
+        // "None" is always in the list, also before the lookup ends and when no player is installed
+        val noneEntry = mapOf("" to "None")
+        val packageNamesMap by produceState<Map<String, String>>(initialValue = noneEntry) {
             value = withIOContext {
                 val pm = basePreferences.context.packageManager
                 val installedPackages = pm.getInstalledPackages(0)
                 val supportedPlayers = installedPackages.filter { it.packageName in externalPlayers }
 
-                supportedPlayers.associate { pkg ->
+                val installed = supportedPlayers.associate { pkg ->
                     pkg.packageName to pm.getApplicationLabel(pkg.applicationInfo!!).toString()
                 }
+                noneEntry + installed
             }
         }
         // FOX <--
