@@ -94,6 +94,7 @@ import eu.kanade.tachiyomi.util.storage.cacheImageDir
 import eu.kanade.tachiyomi.util.system.toast
 import `is`.xyz.mpv.Utils
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -107,6 +108,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import logcat.LogPriority
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
@@ -483,16 +485,24 @@ class PlayerViewModel @JvmOverloads constructor(
                 VideoTrack(-1, activity.stringResource(MR.strings.off), null),
             )
             try {
-                val tracksCount = mpv.ifInitialized()?.getPropertyInt("track-list/count") ?: 0
-                for (i in 0..<tracksCount) {
-                    val type = getTrackType(i)
-                    if (!possibleTrackTypes.contains(type) || type == null) continue
-                    when (type) {
-                        "sub" -> subTracks.add(VideoTrack(getTrackMPVId(i), getTrackTitle(i), getTrackLanguage(i)))
-                        "audio" -> audioTracks.add(VideoTrack(getTrackMPVId(i), getTrackTitle(i), getTrackLanguage(i)))
-                        else -> error("Unrecognized track type")
+                // FOX --> mpv reads block on the mpv thread, so they run on IO, never on main
+                withContext(Dispatchers.IO) {
+                    val tracksCount = mpv.ifInitialized()?.getPropertyInt("track-list/count") ?: 0
+                    for (i in 0..<tracksCount) {
+                        val type = getTrackType(i)
+                        if (!possibleTrackTypes.contains(type) || type == null) continue
+                        when (type) {
+                            "sub" -> subTracks.add(VideoTrack(getTrackMPVId(i), getTrackTitle(i), getTrackLanguage(i)))
+
+                            "audio" -> audioTracks.add(
+                                VideoTrack(getTrackMPVId(i), getTrackTitle(i), getTrackLanguage(i)),
+                            )
+
+                            else -> error("Unrecognized track type")
+                        }
                     }
                 }
+                // FOX <--
             } catch (e: NullPointerException) {
                 logcat(LogPriority.ERROR) { "Couldn't load tracks, probably cause mpv was destroyed" }
                 return@launch
@@ -576,20 +586,27 @@ class PlayerViewModel @JvmOverloads constructor(
 
     fun loadChapters() {
         if (mpv.ifInitialized() == null) return
-        val chapters = mutableListOf<IndexedSegment>()
-        val count = mpv.ifInitialized()?.getPropertyInt("chapter-list/count") ?: return
-        for (i in 0 until count) {
-            val title = mpv.ifInitialized()?.getPropertyString("chapter-list/$i/title")
-            val time = mpv.ifInitialized()?.getPropertyInt("chapter-list/$i/time") ?: return
-            chapters.add(
-                IndexedSegment(
-                    name = title ?: "",
-                    start = time.toFloat(),
-                    index = 0,
-                ),
-            )
+        // FOX --> mpv reads block on the mpv thread, so they run on IO, never on main
+        viewModelScope.launch {
+            val chapters = withContext(Dispatchers.IO) {
+                val count = mpv.ifInitialized()?.getPropertyInt("chapter-list/count") ?: return@withContext null
+                val list = mutableListOf<IndexedSegment>()
+                for (i in 0 until count) {
+                    val title = mpv.ifInitialized()?.getPropertyString("chapter-list/$i/title")
+                    val time = mpv.ifInitialized()?.getPropertyInt("chapter-list/$i/time") ?: return@withContext null
+                    list.add(
+                        IndexedSegment(
+                            name = title ?: "",
+                            start = time.toFloat(),
+                            index = 0,
+                        ),
+                    )
+                }
+                list
+            } ?: return@launch
+            updateChapters(chapters.sortedBy { it.start })
         }
-        updateChapters(chapters.sortedBy { it.start })
+        // FOX <--
     }
 
     fun updateChapters(chapters: List<IndexedSegment>) {

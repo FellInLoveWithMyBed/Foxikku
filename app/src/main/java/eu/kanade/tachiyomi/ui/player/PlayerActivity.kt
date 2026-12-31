@@ -729,31 +729,35 @@ class PlayerActivity : BaseActivity() {
         player.onSurfaceReady = { flushPendingLoadFile() }
         // FOX <--
         player.init(mpv)
-        // FOX --> player.init applies the hwdec option without a property event; read it back so
-        // the decoder chip shows the real requested mode (Auto) instead of the mpv default (SW)
-        viewModel.getDecoder()
-        // FOX <--
 
         val fontsDirectory = mpvDir.createDirectory(MPV_FONTS_DIR)!!
-        mpv.setPropertyString("sub-fonts-dir", fontsDirectory.filePath!!)
-        mpv.setPropertyString("osd-fonts-dir", fontsDirectory.filePath!!)
-        // FOX --> keep subtitles inside the video picture: "yes" put them in the black bar at the
-        // bottom/top of the screen (under the controls, or cut off) when the video is letterboxed
-        mpv.setOptionString("sub-ass-force-margins", "no")
-        mpv.setOptionString("sub-use-margins", "no")
-        // plain text size follows the video height, not the window height: in portrait the
-        // letterboxed video is much shorter than the window, so the default size 55 was ~4x too big
-        mpv.setOptionString("sub-scale-with-window", "no")
-        // FOX <--
         // FOX --> no readable font file at all: drop ASS styling so plain text has the best chance
-        if (fontSetup.fontCount == 0 && !subtitlePreferences.overrideSubsASS().get()) {
-            fontFallbackApplied = true
-            mpv.setPropertyString("sub-ass-override", "strip")
-            logcat(LogPriority.WARN) { "Subtitle fonts: no font files found; set sub-ass-override=strip" }
+        val applyFontFallback = fontSetup.fontCount == 0 && !subtitlePreferences.overrideSubsASS().get()
+        if (applyFontFallback) fontFallbackApplied = true
+        // FOX <--
+        // FOX --> all of this is queued on the mpv thread right behind the init block, so the
+        // main thread never waits for the mpv options to be applied
+        mpv.runOnMpvThread {
+            // player.init applies the hwdec option without a property event; read it back so
+            // the decoder chip shows the real requested mode (Auto) instead of the default (SW)
+            viewModel.getDecoder()
+            mpv.setPropertyString("sub-fonts-dir", fontsDirectory.filePath!!)
+            mpv.setPropertyString("osd-fonts-dir", fontsDirectory.filePath!!)
+            // keep subtitles inside the video picture: "yes" put them in the black bar at the
+            // bottom/top of the screen (under the controls, or cut off) when the video is letterboxed
+            mpv.setOptionString("sub-ass-force-margins", "no")
+            mpv.setOptionString("sub-use-margins", "no")
+            // plain text size follows the video height, not the window height: in portrait the
+            // letterboxed video is much shorter than the window, so the default size 55 was ~4x too big
+            mpv.setOptionString("sub-scale-with-window", "no")
+            if (applyFontFallback) {
+                mpv.setPropertyString("sub-ass-override", "strip")
+                logcat(LogPriority.WARN) { "Subtitle fonts: no font files found; set sub-ass-override=strip" }
+            }
+            mpv.addLogObserver(playerObserver)
+            mpv.addObserver(playerObserver)
         }
         // FOX <--
-        mpv.addLogObserver(playerObserver)
-        mpv.addObserver(playerObserver)
     }
 
     fun setupCustomButtons(buttons: List<CustomButton>) {
@@ -1069,65 +1073,77 @@ class PlayerActivity : BaseActivity() {
     // above the bottom controls and below the top controls.
     internal fun updateSubtitlePlacement() {
         if (player.isExiting) return
-        val m = mpv.ifInitialized() ?: return
-        val windowHeight = m.getPropertyInt("osd-dimensions/h") ?: return
-        val top = m.getPropertyInt("osd-dimensions/mt") ?: 0
-        val bottom = m.getPropertyInt("osd-dimensions/mb") ?: 0
-        val pictureHeight = windowHeight - top - bottom
-        if (pictureHeight <= 0) return
-        val fontSize = m.getPropertyInt("sub-font-size")
-            ?: subtitlePreferences.effectiveSubtitleFontSize()
-        val fontScale = (
-            m.getPropertyDouble("sub-scale")
-                ?: subtitlePreferences.subtitleFontScale().get().toDouble()
-            ).toFloat()
-        val controlsShown = viewModel.controlsShown.value
-        val margins = SubtitlePlacement.margins(
-            pictureHeightPx = pictureHeight,
-            topLetterboxPx = top,
-            bottomLetterboxPx = bottom,
-            density = resources.displayMetrics.density,
-            controlsShown = controlsShown,
-        )
-        val marginY = SubtitlePlacement.subMarginY(pictureHeight, margins.bottomPx)
-        val bottomPx = SubtitlePlacement.marginPx(pictureHeight, marginY)
-        val secondaryPos = SubtitlePlacement.secondarySubPos(
-            pictureHeightPx = pictureHeight,
-            bottomMarginPx = bottomPx,
-            topMarginPx = margins.topPx,
-            fontSize = fontSize,
-            fontScale = fontScale,
-        )
-        val clampedScale = SubtitlePlacement.clampFontScale(fontScale)
-        m.setPropertyInt("sub-margin-y", marginY)
-        m.setPropertyDouble("secondary-sub-scale", clampedScale.toDouble())
-        m.setPropertyDouble("secondary-sub-pos", secondaryPos.toDouble())
-        logcat(LogPriority.INFO) {
-            "Subtitle placement: picture=${pictureHeight}px letterbox=$top/$bottom window=${windowHeight}px " +
-                "controls=$controlsShown bottomMargin=${margins.bottomPx}px topMargin=${margins.topPx}px " +
-                "sub-margin-y=$marginY secondary-sub-pos=${(secondaryPos * 10).roundToInt() / 10f}"
+        if (mpv.ifInitialized() == null) return
+        val density = resources.displayMetrics.density
+        // FOX --> run the whole read+set block on the mpv thread: the main thread never waits
+        mpv.runOnMpvThread {
+            if (player.isExiting) return@runOnMpvThread
+            val m = mpv.ifInitialized() ?: return@runOnMpvThread
+            val windowHeight = m.getPropertyInt("osd-dimensions/h") ?: return@runOnMpvThread
+            val top = m.getPropertyInt("osd-dimensions/mt") ?: 0
+            val bottom = m.getPropertyInt("osd-dimensions/mb") ?: 0
+            val pictureHeight = windowHeight - top - bottom
+            if (pictureHeight <= 0) return@runOnMpvThread
+            val fontSize = m.getPropertyInt("sub-font-size")
+                ?: subtitlePreferences.effectiveSubtitleFontSize()
+            val fontScale = (
+                m.getPropertyDouble("sub-scale")
+                    ?: subtitlePreferences.subtitleFontScale().get().toDouble()
+                ).toFloat()
+            val controlsShown = viewModel.controlsShown.value
+            val margins = SubtitlePlacement.margins(
+                pictureHeightPx = pictureHeight,
+                topLetterboxPx = top,
+                bottomLetterboxPx = bottom,
+                density = density,
+                controlsShown = controlsShown,
+            )
+            val marginY = SubtitlePlacement.subMarginY(pictureHeight, margins.bottomPx)
+            val bottomPx = SubtitlePlacement.marginPx(pictureHeight, marginY)
+            val secondaryPos = SubtitlePlacement.secondarySubPos(
+                pictureHeightPx = pictureHeight,
+                bottomMarginPx = bottomPx,
+                topMarginPx = margins.topPx,
+                fontSize = fontSize,
+                fontScale = fontScale,
+            )
+            val clampedScale = SubtitlePlacement.clampFontScale(fontScale)
+            m.setPropertyInt("sub-margin-y", marginY)
+            m.setPropertyDouble("secondary-sub-scale", clampedScale.toDouble())
+            m.setPropertyDouble("secondary-sub-pos", secondaryPos.toDouble())
+            logcat(LogPriority.INFO) {
+                "Subtitle placement: picture=${pictureHeight}px letterbox=$top/$bottom window=${windowHeight}px " +
+                    "controls=$controlsShown bottomMargin=${margins.bottomPx}px topMargin=${margins.topPx}px " +
+                    "sub-margin-y=$marginY secondary-sub-pos=${(secondaryPos * 10).roundToInt() / 10f}"
+            }
         }
+        // FOX <--
     }
     // FOX <--
 
     // FOX --> one log line per subtitle/decoder change: enough to see on a phone why no text
     // is drawn (no subtitle visible, ASS override, hardware decoder, font family)
     private fun logSubtitleState(sid: String) {
-        val m = mpv.ifInitialized() ?: return
-        val subLang = m.getPropertyString("current-tracks/sub/lang").orEmpty()
-        val subTitle = m.getPropertyString("current-tracks/sub/title").orEmpty()
-        val hwdec = m.getPropertyString("hwdec")
-        val hwdecCurrent = m.getPropertyString("hwdec-current")
-        // FOX --> keep the decoder line in the More sheet in sync with the real decoder
-        if (hwdecCurrent != null) viewModel.updateActiveDecoder(hwdecCurrent)
-        val subVisibility = m.getPropertyBoolean("sub-visibility")
-        val subOverride = m.getPropertyString("sub-ass-override")
-        val subFont = m.getPropertyString("sub-font")
-        logcat(LogPriority.INFO) {
-            "Subtitle state: sid=$sid sub-lang=$subLang sub-title=$subTitle " +
-                "hwdec=$hwdec hwdec-current=$hwdecCurrent " +
-                "sub-visibility=$subVisibility sub-ass-override=$subOverride sub-font=$subFont"
+        if (mpv.ifInitialized() == null) return
+        // FOX --> read the properties on the mpv thread; the main thread only posts the block
+        mpv.runOnMpvThread {
+            val m = mpv.ifInitialized() ?: return@runOnMpvThread
+            val subLang = m.getPropertyString("current-tracks/sub/lang").orEmpty()
+            val subTitle = m.getPropertyString("current-tracks/sub/title").orEmpty()
+            val hwdec = m.getPropertyString("hwdec")
+            val hwdecCurrent = m.getPropertyString("hwdec-current")
+            // FOX --> keep the decoder line in the More sheet in sync with the real decoder
+            if (hwdecCurrent != null) viewModel.updateActiveDecoder(hwdecCurrent)
+            val subVisibility = m.getPropertyBoolean("sub-visibility")
+            val subOverride = m.getPropertyString("sub-ass-override")
+            val subFont = m.getPropertyString("sub-font")
+            logcat(LogPriority.INFO) {
+                "Subtitle state: sid=$sid sub-lang=$subLang sub-title=$subTitle " +
+                    "hwdec=$hwdec hwdec-current=$hwdecCurrent " +
+                    "sub-visibility=$subVisibility sub-ass-override=$subOverride sub-font=$subFont"
+            }
         }
+        // FOX <--
     }
 
     /**

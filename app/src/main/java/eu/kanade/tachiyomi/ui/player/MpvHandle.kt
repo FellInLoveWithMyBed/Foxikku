@@ -10,6 +10,7 @@ import android.view.Surface
 import `is`.xyz.mpv.MPV
 import `is`.xyz.mpv.MPVNode
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -40,6 +41,24 @@ internal object MpvThread {
         done.await()
         return result.get()!!.getOrThrow()
     }
+
+    /**
+     * Like [call], but the wait is capped at [timeoutMs] and [default] is returned on timeout.
+     * The posted block still runs on the mpv thread later, so a command is not lost; only a slow
+     * read gives up its answer. Used for main-thread callers so a busy mpv thread (surface
+     * attach, file load) can never freeze the UI or cause an ANR.
+     */
+    fun <T> callOrDefault(default: T, timeoutMs: Long, block: () -> T): T {
+        if (isCurrentThread) return block()
+        val result = AtomicReference<Result<T>?>(null)
+        val done = CountDownLatch(1)
+        handler.post {
+            result.set(runCatching(block))
+            done.countDown()
+        }
+        if (timeoutMs > 0 && !done.await(timeoutMs, TimeUnit.MILLISECONDS)) return default
+        return result.get()?.getOrNull() ?: default
+    }
 }
 
 /**
@@ -47,6 +66,10 @@ internal object MpvThread {
  * [isInitialized] is a cached flag that only the mpv thread writes (after the handle is created
  * in the constructor and before it is closed in [close]), so other threads never read the native
  * handle state.
+ *
+ * Main-thread rule: the main thread never waits long for the mpv thread. Commands are queued
+ * without waiting, and value reads wait at most [MAIN_CALL_TIMEOUT_MS] and return their default
+ * when the mpv thread is busy. Threads that may block (IO, mpv itself) wait for the real answer.
  */
 class MpvHandle(context: Context, options: (MPV) -> Unit) {
     private val appContext = context.applicationContext
@@ -63,10 +86,26 @@ class MpvHandle(context: Context, options: (MPV) -> Unit) {
     /** The raw handle. Only use it on the mpv thread. */
     fun rawForMpvThread(): MPV = raw
 
-    /** Runs [block] on the mpv thread now (inline when already there), if the handle is alive. */
+    private fun isMainThread(): Boolean = Looper.myLooper() === Looper.getMainLooper()
+
+    /**
+     * Runs [block] on the mpv thread now (inline when already there), if the handle is alive.
+     * From the main thread the block is queued and the caller returns at once; calls stay in
+     * the order the main thread made them.
+     */
     fun runOnMpvThread(block: () -> Unit) {
-        MpvThread.call {
+        if (MpvThread.isCurrentThread) {
             if (initialized) block()
+            return
+        }
+        if (isMainThread()) {
+            MpvThread.post {
+                if (initialized) block()
+            }
+        } else {
+            MpvThread.call {
+                if (initialized) block()
+            }
         }
     }
 
@@ -79,12 +118,34 @@ class MpvHandle(context: Context, options: (MPV) -> Unit) {
     }
 
     private fun <T> onMpv(default: T, block: (MPV) -> T): T {
+        if (isMainThread()) {
+            return MpvThread.callOrDefault(default, MAIN_CALL_TIMEOUT_MS) {
+                if (initialized) block(raw) else default
+            }
+        }
         return MpvThread.call {
             if (initialized) block(raw) else default
         }
     }
 
-    fun command(vararg args: String) = onMpv(Unit) { it.command(*args) }
+    /** Commands and setters: queued when called from the main thread, run on the mpv thread. */
+    private fun onMpvCommand(block: (MPV) -> Unit) {
+        if (MpvThread.isCurrentThread) {
+            if (initialized) block(raw)
+            return
+        }
+        if (isMainThread()) {
+            MpvThread.post {
+                if (initialized) block(raw)
+            }
+            return
+        }
+        MpvThread.call {
+            if (initialized) block(raw)
+        }
+    }
+
+    fun command(vararg args: String) = onMpvCommand { it.command(*args) }
 
     fun commandNode(vararg args: String): MPVNode? = onMpv(null) { it.commandNode(*args) }
 
@@ -92,34 +153,40 @@ class MpvHandle(context: Context, options: (MPV) -> Unit) {
 
     fun getPropertyInt(name: String): Int? = onMpv(null) { it.getPropertyInt(name) }
 
-    fun setPropertyInt(name: String, value: Int) = onMpv(Unit) { it.setPropertyInt(name, value) }
+    fun setPropertyInt(name: String, value: Int) = onMpvCommand { it.setPropertyInt(name, value) }
 
     fun getPropertyDouble(name: String): Double? = onMpv(null) { it.getPropertyDouble(name) }
 
-    fun setPropertyDouble(name: String, value: Double) = onMpv(Unit) { it.setPropertyDouble(name, value) }
+    fun setPropertyDouble(name: String, value: Double) = onMpvCommand { it.setPropertyDouble(name, value) }
 
     fun getPropertyBoolean(name: String): Boolean? = onMpv(null) { it.getPropertyBoolean(name) }
 
-    fun setPropertyBoolean(name: String, value: Boolean) = onMpv(Unit) { it.setPropertyBoolean(name, value) }
+    fun setPropertyBoolean(name: String, value: Boolean) = onMpvCommand { it.setPropertyBoolean(name, value) }
 
     fun getPropertyString(name: String): String? = onMpv(null) { it.getPropertyString(name) }
 
-    fun setPropertyString(name: String, value: String) = onMpv(Unit) { it.setPropertyString(name, value) }
+    fun setPropertyString(name: String, value: String) = onMpvCommand { it.setPropertyString(name, value) }
 
-    fun observeProperty(name: String, format: Int) = onMpv(Unit) { it.observeProperty(name, format) }
+    fun observeProperty(name: String, format: Int) = onMpvCommand { it.observeProperty(name, format) }
 
-    fun addObserver(observer: MPV.EventObserver) = onMpv(Unit) { it.addObserver(observer) }
+    fun addObserver(observer: MPV.EventObserver) = onMpvCommand { it.addObserver(observer) }
 
-    fun removeObserver(observer: MPV.EventObserver) = onMpv(Unit) { it.removeObserver(observer) }
+    fun removeObserver(observer: MPV.EventObserver) = onMpvCommand { it.removeObserver(observer) }
 
-    fun addLogObserver(observer: MPV.LogObserver) = onMpv(Unit) { it.addLogObserver(observer) }
+    fun addLogObserver(observer: MPV.LogObserver) = onMpvCommand { it.addLogObserver(observer) }
 
-    fun removeLogObserver(observer: MPV.LogObserver) = onMpv(Unit) { it.removeLogObserver(observer) }
+    fun removeLogObserver(observer: MPV.LogObserver) = onMpvCommand { it.removeLogObserver(observer) }
 
-    fun attachSurface(surface: Surface) = onMpv(Unit) { it.attachSurface(surface) }
+    fun attachSurface(surface: Surface) = onMpvCommand { it.attachSurface(surface) }
 
-    fun detachSurface() = onMpv(Unit) { it.detachSurface() }
+    fun detachSurface() = onMpvCommand { it.detachSurface() }
 
     fun grabThumbnail(width: Int): Bitmap? = onMpv(null) { it.grabThumbnail(width) }
+
+    private companion object {
+        // A healthy mpv thread answers a property read in a few ms. A longer wait means it is
+        // busy with a slow call (surface attach, loadfile): give up the read, keep the UI live.
+        const val MAIN_CALL_TIMEOUT_MS = 150L
+    }
 }
 // FOX <--
