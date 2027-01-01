@@ -48,7 +48,10 @@ class MpvConfig(
     private val playerSessions = AtomicInteger(0)
     private val copyPending = AtomicBoolean(false)
 
+    // FOX --> written on the main thread, read on the mpv thread by awaitCopy()
+    @Volatile
     private var copyJob: Job? = null
+    // FOX <--
 
     fun copyFiles() {
         // Copying wipes the scripts/script-opts/shaders/fonts directories first, which must never
