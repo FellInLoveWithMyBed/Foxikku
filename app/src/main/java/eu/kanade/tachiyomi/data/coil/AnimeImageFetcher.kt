@@ -3,15 +3,18 @@ package eu.kanade.tachiyomi.data.coil
 import androidx.core.net.toUri
 import coil3.Extras
 import coil3.ImageLoader
+import coil3.asImage
 import coil3.decode.DataSource
 import coil3.decode.ImageSource
 import coil3.disk.DiskCache
 import coil3.fetch.FetchResult
 import coil3.fetch.Fetcher
+import coil3.fetch.ImageFetchResult
 import coil3.fetch.SourceFetchResult
 import coil3.getOrDefault
 import coil3.request.Options
 import com.hippo.unifile.UniFile
+import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.data.cache.AnimeBackgroundCache
 import eu.kanade.tachiyomi.data.cache.AnimeCoverCache
@@ -72,7 +75,13 @@ class AnimeImageFetcher(
         }
 
         // diskCacheKey is thumbnail_url
-        if (url == null) error("No cover specified")
+        if (url == null) {
+            return ImageFetchResult(
+                image = requireNotNull(options.context.getDrawable(R.drawable.cover_error)).asImage(),
+                isSampled = false,
+                dataSource = DataSource.DISK,
+            )
+        }
         return when (getResourceType(url)) {
             Type.URL -> httpLoader()
             Type.File -> fileLoader(File(url.substringAfter("file://")))
