@@ -72,6 +72,18 @@ class DownloadFilesTest {
     }
 
     @Test
+    fun `a missing download child returns null without probing a missing file`() {
+        val child = io.mockk.mockk<com.hippo.unifile.UniFile>()
+        io.mockk.every { child.name } returns "existing"
+        val parent = io.mockk.mockk<com.hippo.unifile.UniFile>()
+        io.mockk.every { parent.listFiles() } returns arrayOf(child)
+
+        findDownloadChild(parent, "existing") shouldBe child
+        findDownloadChild(parent, "missing") shouldBe null
+        findDownloadChild(null, "missing") shouldBe null
+    }
+
+    @Test
     fun `a probe duration accepts a positive number only`() {
         parseProbeDuration("1420.370000\n") shouldBe 1420.37f
         parseProbeDuration("0") shouldBe null

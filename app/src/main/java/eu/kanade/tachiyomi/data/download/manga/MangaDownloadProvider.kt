@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.data.download.manga
 import android.content.Context
 import com.hippo.unifile.UniFile
 import eu.kanade.tachiyomi.data.download.downloadDirNamesWithTmp
+import eu.kanade.tachiyomi.data.download.findDownloadChild
 import eu.kanade.tachiyomi.source.MangaSource
 import eu.kanade.tachiyomi.util.storage.DiskUtil
 import logcat.LogPriority
@@ -59,7 +60,7 @@ class MangaDownloadProvider(
      * @param source the source to query.
      */
     fun findSourceDir(source: MangaSource): UniFile? {
-        return downloadsDir?.findFile(getSourceDirName(source))
+        return findDownloadChild(downloadsDir, getSourceDirName(source))
     }
 
     /**
@@ -70,7 +71,7 @@ class MangaDownloadProvider(
      */
     fun findMangaDir(mangaTitle: String, source: MangaSource): UniFile? {
         val sourceDir = findSourceDir(source)
-        return sourceDir?.findFile(getMangaDirName(mangaTitle))
+        return findDownloadChild(sourceDir, getMangaDirName(mangaTitle))
     }
 
     /**
@@ -89,7 +90,7 @@ class MangaDownloadProvider(
     ): UniFile? {
         val mangaDir = findMangaDir(mangaTitle, source)
         return getValidChapterDirNames(chapterName, chapterScanlator).asSequence()
-            .mapNotNull { mangaDir?.findFile(it) }
+            .mapNotNull { findDownloadChild(mangaDir, it) }
             .firstOrNull()
     }
 
@@ -107,7 +108,7 @@ class MangaDownloadProvider(
                 getValidChapterDirNames(chapter.name, chapter.scanlator),
                 MangaDownloader.TMP_DIR_SUFFIX,
             )
-            names.mapNotNull { mangaDir.findFile(it) }
+            names.mapNotNull { findDownloadChild(mangaDir, it) }
         }
     }
 

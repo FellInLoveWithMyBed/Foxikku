@@ -58,6 +58,14 @@ internal fun downloadDirNamesWithTmp(names: List<String>, tmpSuffix: String): Li
 }
 
 /**
+ * Finds a child by listing the parent. A direct findFile query on a missing SAF child makes
+ * MediaProvider log an IllegalArgumentException for every level of a missing download folder.
+ */
+internal fun findDownloadChild(parent: UniFile?, name: String): UniFile? {
+    return parent?.listFiles()?.firstOrNull { it.name == name }
+}
+
+/**
  * Fails with a message the user can act on when a chapter or episode folder cannot be created.
  * A missing folder returns null from UniFile.createDirectory, which must not turn into a crash.
  */
