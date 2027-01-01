@@ -86,3 +86,10 @@ Several agents can edit the same working tree at the same time. On 30 Dec a `git
 3. If you must edit a file another agent is working on, write a note in their outbox first and wait. Prefer your own file or a new file.
 4. For big shared files (`PlayerActivity.kt`, `PlayerViewModel.kt`, `AniyomiMPVView.kt`, `BrowseTab.kt`), write the owner of the file in the outbox entry: `[HH:MM] <from> -> <to>: <change>; file owner: <agent>`.
 5. After each agent finishes, check its files for conflicts: review `git show --stat` of its commits and `git diff` for files with other agents' edits.
+
+## Emulator checks after a fix (Buffy, 1 Jan 2027)
+- Install the new APK with the baseline package id and signing key (`app.foxikku` release) so the baseline library, extensions and storage grants stay. A debug package (`app.foxikku.dev`) starts empty and needs onboarding.
+- A `Worker result SUCCESS` only says the job ended. For backup restore, query the restored database rows and check the screen. For a player fix, open the screenshot and confirm the subtitle is drawn. For a missing cover, open the library screenshot and confirm the placeholder is visible.
+- For `NotificationReceiver` broadcasts from adb, use the full component class: `app.foxikku/eu.kanade.tachiyomi.data.notification.NotificationReceiver`.
+- Before an "Update all with search filter" check, open Extensions and confirm at least one update is available. If none is available, mark it SKIP and rely on the JVM test.
+- Use the Fixer JDK 21 and `ANDROID_HOME` (`Fixer Home/android-sdk`) for Gradle, and keep the standard `~/.gradle` cache for offline builds.
