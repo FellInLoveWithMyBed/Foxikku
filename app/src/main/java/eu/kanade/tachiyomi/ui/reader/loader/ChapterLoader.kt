@@ -83,7 +83,7 @@ class ChapterLoader(
      */
     private fun getPageLoader(chapter: ReaderChapter): PageLoader {
         val dbChapter = chapter.chapter
-        val isDownloaded = downloadManager.isChapterDownloaded(
+        val isDownloaded = source !is LocalMangaSource && downloadManager.isChapterDownloaded(
             dbChapter.name,
             dbChapter.scanlator,
             manga.title,
