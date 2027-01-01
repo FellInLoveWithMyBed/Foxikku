@@ -154,7 +154,7 @@ class SyncYomiSyncService(
             syncPreferences.lastSyncEtag().set(newETag)
             true
         } else if (response.code == HTTP_PRECONDITION_FAILED) {
-            // Another client updated the remote data, try again next time
+            notifier.showSyncError("Sync data changed on another device. Please sync again.")
             false
         } else {
             val responseBody = response.body.string()

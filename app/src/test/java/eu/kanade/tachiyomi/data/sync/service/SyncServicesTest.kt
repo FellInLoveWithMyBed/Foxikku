@@ -56,7 +56,7 @@ class SyncServicesTest {
     }
 
     @Test
-    fun `sync yomi returns null when the upload conflicts`() = withServer({ request ->
+    fun `sync yomi shows an error when the upload conflicts`() = withServer({ request ->
         when (request.method) {
             "GET" -> LocalHttpServer.Response(404)
             else -> LocalHttpServer.Response(412)
@@ -68,6 +68,7 @@ class SyncServicesTest {
         service.doSync(syncData(localBackup())) shouldBe null
 
         preferences.lastSyncEtag().get() shouldBe ""
+        verify(exactly = 1) { notifier.showSyncError("Sync data changed on another device. Please sync again.") }
     }
 
     @Test
