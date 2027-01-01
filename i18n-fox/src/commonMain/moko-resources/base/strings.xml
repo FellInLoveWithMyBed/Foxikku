@@ -177,6 +177,7 @@
     <string name="webdav_username">Username</string>
     <string name="webdav_password">Password</string>
     <string name="webdav_folder">Folder name</string>
+    <string name="webdav_invalid_settings">WebDAV settings are incomplete or invalid</string>
     <string name="sync_complete">Sync complete</string>
     <string name="sync_error">Sync error</string>
     <string name="watching">Watching</string>

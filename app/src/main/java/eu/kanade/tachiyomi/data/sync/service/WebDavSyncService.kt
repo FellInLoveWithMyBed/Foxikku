@@ -2,6 +2,7 @@
 package eu.kanade.tachiyomi.data.sync.service
 
 import android.content.Context
+import dev.icerock.moko.resources.StringResource
 import eu.kanade.domain.sync.SyncPreferences
 import eu.kanade.tachiyomi.data.backup.BackupDetector
 import eu.kanade.tachiyomi.data.backup.models.Backup
@@ -25,7 +26,8 @@ import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.empty_backup_error
-import tachiyomi.i18n.invalid_backup_file_unknown
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.webdav_invalid_settings
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.util.concurrent.TimeUnit
@@ -33,6 +35,14 @@ import java.util.concurrent.TimeUnit
 private const val HTTP_NOT_MODIFIED = 304
 private const val HTTP_NOT_FOUND = 404
 private const val HTTP_PRECONDITION_FAILED = 412
+
+// FOX --> a missing or malformed WebDAV setting names the WebDAV settings, not the backup file
+internal fun webDavSettingsError(url: String, username: String, password: String): StringResource? =
+    when {
+        url.isEmpty() || !url.startsWith("http") -> FXMR.strings.webdav_invalid_settings
+        username.isBlank() || password.isBlank() -> FXMR.strings.webdav_invalid_settings
+        else -> null
+    }
 
 class WebDavSyncService(
     context: Context,
@@ -65,15 +75,11 @@ class WebDavSyncService(
     }
 
     private fun validateSettings(): Boolean {
-        if (url.isEmpty() || !url.startsWith("http")) {
-            notifier.showSyncError(context.stringResource(MR.strings.invalid_backup_file_unknown))
-            return false
-        }
-        if (username.isBlank() || password.isBlank()) {
-            notifier.showSyncError(context.stringResource(MR.strings.invalid_backup_file_unknown))
-            return false
-        }
-        return true
+        // FOX --> show the real WebDAV settings error
+        val error = webDavSettingsError(url, username, password) ?: return true
+        notifier.showSyncError(context.stringResource(error))
+        return false
+        // FOX <--
     }
 
     private suspend fun ensureFolderExists() {
