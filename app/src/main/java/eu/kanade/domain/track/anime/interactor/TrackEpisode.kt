@@ -35,18 +35,22 @@ class TrackEpisode(
 
                 async {
                     runCatching {
-                        if (context.isOnline()) {
+                        try {
+                            if (!context.isOnline()) {
+                                error("Offline")
+                            }
                             val updatedTrack = service.animeService.refresh(track.toDbTrack())
                                 .toDomainTrack(idRequired = true)!!
                                 .copy(lastEpisodeSeen = episodeNumber)
                             service.animeService.update(updatedTrack.toDbTrack(), true)
                             insertTrack.await(updatedTrack)
                             delayedTrackingStore.removeAnimeItem(track.id)
-                        } else {
+                        } catch (e: Exception) {
                             delayedTrackingStore.addAnime(track.id, episodeNumber)
                             if (setupJobOnFailure) {
                                 DelayedAnimeTrackingUpdateJob.setupTask(context)
                             }
+                            throw e
                         }
                     }
                 }
