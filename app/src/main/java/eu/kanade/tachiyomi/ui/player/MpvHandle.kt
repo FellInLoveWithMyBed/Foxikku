@@ -193,10 +193,15 @@ class MpvHandle(context: Context, beforeCreate: (() -> Unit)? = null, options: (
     init {
         MpvThread.acquire()
         MpvThread.post {
+            // FOX --> close() may run during the config wait; skip libmpv creation then
+            if (closed.get()) return@post
+            // FOX <--
             try {
                 // FOX --> optional gate that runs on the mpv thread before libmpv is created, so a
                 // short wait (for example the app-resume config copy) never blocks the main thread
                 runCatching { beforeCreate?.invoke() }
+                // FOX --> a handle closed during the wait does not create libmpv either
+                if (closed.get()) return@post
                 // FOX <--
                 val handle = MPV(appContext) { options(it) }
                 raw = handle
