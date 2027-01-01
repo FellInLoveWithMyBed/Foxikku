@@ -550,12 +550,17 @@ class AnimeScreenModel(
     }
 
     fun moveAnimeToCategoriesAndAddToLibrary(anime: Anime, categories: List<Long>) {
-        moveAnimeToCategory(categories)
-        if (anime.favorite) return
-
+        // FOX --> set the categories and add to the library in one job, in that order
         screenModelScope.launchIO {
-            updateAnime.awaitUpdateFavorite(anime.id, true)
+            val saved = setAnimeCategories.await(animeId, categories)
+            if (!saved) {
+                withUIContext { context.toast(MR.strings.internal_error) }
+            }
+            if (!anime.favorite) {
+                updateAnime.awaitUpdateFavorite(anime.id, true)
+            }
         }
+        // FOX <--
     }
 
     /**

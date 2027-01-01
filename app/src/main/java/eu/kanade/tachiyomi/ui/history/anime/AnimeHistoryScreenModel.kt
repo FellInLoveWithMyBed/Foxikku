@@ -167,12 +167,14 @@ class AnimeHistoryScreenModel(
     }
 
     fun moveAnimeToCategoriesAndAddToLibrary(anime: Anime, categories: List<Long>) {
-        moveAnimeToCategory(anime.id, categories)
-        if (anime.favorite) return
-
+        // FOX --> set the categories and add to the library in one job, in that order
         screenModelScope.launchIO {
-            updateAnime.awaitUpdateFavorite(anime.id, true)
+            setAnimeCategories.await(anime.id, categories)
+            if (!anime.favorite) {
+                updateAnime.awaitUpdateFavorite(anime.id, true)
+            }
         }
+        // FOX <--
     }
 
     private suspend fun getAnimeCategoryIds(anime: Anime): List<Long> {

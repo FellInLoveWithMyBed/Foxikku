@@ -171,13 +171,14 @@ class MangaHistoryScreenModel(
     }
 
     fun moveMangaToCategoriesAndAddToLibrary(manga: Manga, categories: List<Long>) {
-        moveMangaToCategory(manga.id, categories)
-
-        if (manga.favorite) return
-
+        // FOX --> set the categories and add to the library in one job, in that order
         screenModelScope.launchIO {
-            updateManga.awaitUpdateFavorite(manga.id, true)
+            setMangaCategories.await(manga.id, categories)
+            if (!manga.favorite) {
+                updateManga.awaitUpdateFavorite(manga.id, true)
+            }
         }
+        // FOX <--
     }
 
     private suspend fun getMangaCategoryIds(manga: Manga): List<Long> {

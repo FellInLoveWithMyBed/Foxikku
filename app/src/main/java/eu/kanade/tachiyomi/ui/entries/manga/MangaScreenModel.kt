@@ -539,12 +539,17 @@ class MangaScreenModel(
     }
 
     fun moveMangaToCategoriesAndAddToLibrary(manga: Manga, categories: List<Long>) {
-        moveMangaToCategory(categories)
-        if (manga.favorite) return
-
+        // FOX --> set the categories and add to the library in one job, in that order
         screenModelScope.launchIO {
-            updateManga.awaitUpdateFavorite(manga.id, true)
+            val saved = setMangaCategories.await(mangaId, categories)
+            if (!saved) {
+                withUIContext { context.toast(MR.strings.internal_error) }
+            }
+            if (!manga.favorite) {
+                updateManga.awaitUpdateFavorite(manga.id, true)
+            }
         }
+        // FOX <--
     }
 
     /**

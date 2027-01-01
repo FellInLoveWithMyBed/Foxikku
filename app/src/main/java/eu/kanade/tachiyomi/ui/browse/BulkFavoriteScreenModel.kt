@@ -252,24 +252,27 @@ abstract class BulkFavoriteScreenModel<T : Any>(
         toggleSelectionMode(false)
     }
 
-    private fun moveToCategoriesAndAddToLibrary(entry: T, categories: List<Long>) {
+    // FOX --> await the category change, then the add, inside the running bulk job. Detached
+    // child jobs were cancelled when the screen closed and could run in the wrong order.
+    private suspend fun moveToCategoriesAndAddToLibrary(entry: T, categories: List<Long>) {
         moveToCategories(entry, categories)
         if (isInLibrary(entry)) return
 
-        screenModelScope.launchIO {
-            try {
-                addToLibrary(entry)
-            } catch (e: Exception) {
-                logcat(LogPriority.ERROR, e)
-            }
+        try {
+            addToLibrary(entry)
+        } catch (e: Exception) {
+            logcat(LogPriority.ERROR, e)
         }
     }
 
-    private fun moveToCategories(entry: T, categoryIds: List<Long>) {
-        screenModelScope.launchIO {
+    private suspend fun moveToCategories(entry: T, categoryIds: List<Long>) {
+        try {
             setCategoriesOf(idOf(entry), categoryIds)
+        } catch (e: Exception) {
+            logcat(LogPriority.ERROR, e)
         }
     }
+    // FOX <--
 
     /**
      * Ticks the categories that every entry already shares, and marks the others as mixed.
