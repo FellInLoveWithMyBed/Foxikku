@@ -18,6 +18,7 @@ import tachiyomi.i18n.MR
 import tachiyomi.i18n.action_search_hint
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
+import tachiyomi.presentation.core.screens.EmptyScreen
 import tachiyomi.presentation.core.screens.LoadingScreen
 
 class DeepLinkAnimeScreen(
@@ -49,6 +50,11 @@ class DeepLinkAnimeScreen(
 
                 is DeepLinkAnimeScreenModel.State.NoResults -> {
                     navigator.replace(GlobalAnimeSearchScreen(query))
+                }
+
+                is DeepLinkAnimeScreenModel.State.Error -> {
+                    val errorState = state as DeepLinkAnimeScreenModel.State.Error
+                    EmptyScreen(message = errorState.throwable.message ?: "Unknown exception")
                 }
 
                 is DeepLinkAnimeScreenModel.State.Result -> {

@@ -9,9 +9,12 @@ import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.online.ResolvableAnimeSource
 import eu.kanade.tachiyomi.animesource.online.UriType
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.update
+import logcat.LogPriority
 import mihon.domain.source.interactor.UpdateAnimeFromRemote
 import tachiyomi.core.common.util.lang.launchIO
+import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.entries.anime.interactor.GetAnimeByUrlAndSourceId
 import tachiyomi.domain.entries.anime.interactor.NetworkToLocalAnime
 import tachiyomi.domain.entries.anime.model.Anime
@@ -32,30 +35,35 @@ class DeepLinkAnimeScreenModel(
 
     init {
         screenModelScope.launchIO {
-            val source = sourceManager.getAll()
-                .filterIsInstance<ResolvableAnimeSource>()
-                .firstOrNull { it.getUriType(query) != UriType.Unknown }
+            try {
+                val source = sourceManager.getAll()
+                    .filterIsInstance<ResolvableAnimeSource>()
+                    .firstOrNull { it.getUriType(query) != UriType.Unknown }
 
-            val anime = source?.getAnime(query)?.let {
-                getAnimeFromSAnime(it, source.id)
-            }
+                val anime = source?.getAnime(query)?.let {
+                    getAnimeFromSAnime(it, source.id)
+                }
 
-            val episode = if (source?.getUriType(query) == UriType.Episode && anime != null) {
-                source.getEpisode(query)?.let { getEpisodeFromSEpisode(it, anime, source) }
-            } else {
-                null
-            }
-
-            mutableState.update {
-                if (anime == null) {
-                    State.NoResults
+                val episode = if (source?.getUriType(query) == UriType.Episode && anime != null) {
+                    source.getEpisode(query)?.let { getEpisodeFromSEpisode(it, anime, source) }
                 } else {
-                    if (episode == null) {
+                    null
+                }
+
+                mutableState.update {
+                    if (anime == null) {
+                        State.NoResults
+                    } else if (episode == null) {
                         State.Result(anime)
                     } else {
                         State.Result(anime, episode.id)
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logcat(LogPriority.ERROR, e)
+                mutableState.update { State.Error(e) }
             }
         }
     }
@@ -65,7 +73,7 @@ class DeepLinkAnimeScreenModel(
 
         return localEpisode
             ?: updateAnimeFromRemote.awaitEpisodesUpdate(anime, fetchEpisodes = true)
-                .getOrElse { return null }
+                .getOrThrow()
                 .newEpisodes
                 .find { it.url == sEpisode.url }
     }
@@ -84,5 +92,8 @@ class DeepLinkAnimeScreenModel(
 
         @Immutable
         data class Result(val anime: Anime, val episodeId: Long? = null) : State
+
+        @Immutable
+        data class Error(val throwable: Throwable) : State
     }
 }
