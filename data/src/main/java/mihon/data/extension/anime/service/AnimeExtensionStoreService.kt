@@ -102,7 +102,7 @@ class AnimeExtensionStoreService(
                         .extensionList
                         ?.toAvailableExtensions(store)
                         .orEmpty()
-                        // FOX <--
+                    // FOX <--
                 }
             } else {
                 val storeBaseUrl = store.indexUrl.removeSuffix("/repo.json")
