@@ -32,6 +32,12 @@ import uy.kohesive.injekt.injectLazy
 import java.io.File
 import kotlin.coroutines.cancellation.CancellationException
 
+// FOX --> without a content length, no progress value can be computed
+internal fun downloadProgressPercent(bytesRead: Long, contentLength: Long): Int? {
+    if (contentLength <= 0L) return null
+    return (100 * (bytesRead.toFloat() / contentLength)).toInt().coerceIn(0, 100)
+}
+
 class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerParameters) :
     CoroutineWorker(context, workerParams) {
 
@@ -88,7 +94,8 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
             var lastTick = 0L
 
             override fun update(bytesRead: Long, contentLength: Long, done: Boolean) {
-                val progress = (100 * (bytesRead.toFloat() / contentLength)).toInt()
+                // FOX --> keep the progress in 0..100 and skip it when the length is unknown
+                val progress = downloadProgressPercent(bytesRead, contentLength) ?: return
                 val currentTime = System.currentTimeMillis()
                 if (progress > savedProgress && currentTime - 200 > lastTick) {
                     savedProgress = progress
@@ -103,8 +110,8 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
             val response = network.client.newCachelessCallWithProgress(GET(url), progressListener)
                 .await()
 
-            // File where the apk will be saved.
-            val apkFile = File(context.externalCacheDir, "update.apk")
+            // File where the apk will be saved. FOX --> externalCacheDir can be null, use the internal cache then.
+            val apkFile = File(context.externalCacheDir ?: context.cacheDir, "update.apk")
 
             if (response.isSuccessful) {
                 response.body.source().saveTo(apkFile)
