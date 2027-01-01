@@ -531,7 +531,6 @@ class PlayerViewModel @JvmOverloads constructor(
             // event that arrives before that finishes track loading with no subtitle track, so
             // when subtitle tracks show up later and no subtitle is chosen yet, select again
             val lateSubtitles = _subtitleTracks.value.isEmpty() && subTracks.isNotEmpty() &&
-                selectedSubtitles.value.first == -1 && selectedSubtitles.value.second == -1 &&
                 manualSubName == null
             // FOX <--
             _subtitleTracks.update { subTracks }
