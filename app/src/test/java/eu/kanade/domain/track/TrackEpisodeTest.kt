@@ -4,7 +4,7 @@ import android.content.Context
 import eu.kanade.domain.track.anime.interactor.TrackEpisode
 import eu.kanade.domain.track.anime.store.DelayedAnimeTrackingStore
 import eu.kanade.tachiyomi.data.track.AnimeTracker
-import eu.kanade.tachiyomi.data.track.Tracker
+import eu.kanade.tachiyomi.data.track.BaseTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.util.system.isOnline
 import io.mockk.coEvery
@@ -27,7 +27,7 @@ class TrackEpisodeTest {
             val context = mockk<Context>()
             val getTracks = mockk<GetAnimeTracks>()
             val trackerManager = mockk<TrackerManager>()
-            val tracker = mockk<Tracker>()
+            val tracker = mockk<BaseTracker>()
             val animeService = mockk<AnimeTracker>()
             val insertTrack = mockk<InsertAnimeTrack>()
             val store = mockk<DelayedAnimeTrackingStore>(relaxed = true)
