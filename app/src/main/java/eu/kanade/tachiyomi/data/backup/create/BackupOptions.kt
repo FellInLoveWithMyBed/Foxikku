@@ -47,12 +47,15 @@ data class BackupOptions(
         extensions,
     )
 
+    // FOX --> include every top-level option, so an extension-only backup can be created
     fun canCreate() = libraryEntries ||
         categories ||
         appSettings ||
         extensionStores ||
         customButton ||
-        sourceSettings
+        sourceSettings ||
+        privateSettings ||
+        extensions
 
     companion object {
         val libraryOptions = persistentListOf(
