@@ -52,5 +52,7 @@ val migrations: List<Migration>
         DiscordAccountsPrivateKeyMigration(),
         // FOX --> add the default anime and manga extension repos on a fresh setup
         DefaultExtensionReposMigration(),
+        // FOX --> recover legacy tracking updates only when the media type is unambiguous
+        RecoverLegacyTrackingQueueMigration(),
         // FOX <--
     )
