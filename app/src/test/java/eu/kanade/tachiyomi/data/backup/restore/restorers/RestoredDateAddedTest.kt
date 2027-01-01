@@ -8,6 +8,13 @@ import tachiyomi.domain.entries.manga.model.Manga
 class RestoredDateAddedTest {
 
     @Test
+    fun `restoring a season never uses its backup database parent id`() {
+        restoredTopLevelParentId(100L, 42L) shouldBe 42L
+        restoredTopLevelParentId(100L, null) shouldBe null
+        restoredTopLevelParentId(null, 42L) shouldBe null
+    }
+
+    @Test
     fun `manga date added stays when either side is in the library`() {
         restoredDateAdded(manga(favorite = false, dateAdded = 0), manga(favorite = true, dateAdded = 42_000)) shouldBe
             42_000L

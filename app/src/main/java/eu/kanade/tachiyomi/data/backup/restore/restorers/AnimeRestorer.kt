@@ -59,7 +59,11 @@ class AnimeRestorer(
     ) {
         handler.await(inTransaction = true) {
             val dbAnime = findExistingAnime(backupAnime)
-            val anime = backupAnime.getAnimeImpl()
+            // Backup parent IDs refer to the old database. The parent pass links seasons
+            // using its local ID, regardless of which entry is restored first.
+            val anime = backupAnime.getAnimeImpl().copy(
+                parentId = restoredTopLevelParentId(backupAnime.parentId, dbAnime?.parentId),
+            )
             val restoredAnime = if (dbAnime == null) {
                 restoreNewAnime(anime)
             } else {
@@ -453,6 +457,9 @@ class AnimeRestorer(
 
     private fun AnimeTrack.forComparison() = this.copy(id = 0L, animeId = 0L)
 }
+
+internal fun restoredTopLevelParentId(backupParentId: Long?, localParentId: Long?): Long? =
+    if (backupParentId != null) localParentId else null
 
 // FOX --> keep the date added when a restore merges an existing entry (same rule as MangaRestorer)
 internal fun restoredDateAdded(base: Anime, newer: Anime): Long {

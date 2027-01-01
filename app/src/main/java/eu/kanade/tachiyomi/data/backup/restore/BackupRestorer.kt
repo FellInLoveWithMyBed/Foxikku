@@ -199,7 +199,7 @@ class BackupRestorer(
             .forEach {
                 ensureActive()
 
-                val seasons = backupAnimes.filter { s -> s.parentId == it.id }
+                val seasons = it.id?.let { id -> backupAnimes.filter { s -> s.parentId == id } }.orEmpty()
                 try {
                     animeRestorer.restore(it, backupAnimeCategories, seasons)
                 } catch (e: Exception) {
