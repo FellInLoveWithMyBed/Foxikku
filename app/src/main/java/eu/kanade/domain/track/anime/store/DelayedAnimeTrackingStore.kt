@@ -10,7 +10,7 @@ class DelayedAnimeTrackingStore(context: Context) {
     /**
      * Preference file where queued tracking updates are stored.
      */
-    private val preferences = context.getSharedPreferences("tracking_queue", Context.MODE_PRIVATE)
+    private val preferences = context.getSharedPreferences("tracking_queue_anime", Context.MODE_PRIVATE)
 
     fun addAnime(trackId: Long, lastEpisodeSeen: Double) {
         val previousLastEpisodeSeen = preferences.getFloat(trackId.toString(), 0f)
