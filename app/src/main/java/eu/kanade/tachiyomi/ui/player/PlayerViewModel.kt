@@ -529,9 +529,9 @@ class PlayerViewModel @JvmOverloads constructor(
             }
             // FOX --> external subtitles are added after the file load (sub-add). A track-list
             // event that arrives before that finishes track loading with no subtitle track, so
-            // when subtitle tracks show up later and no subtitle is chosen yet, select again
-            val lateSubtitles = _subtitleTracks.value.isEmpty() && subTracks.isNotEmpty() &&
-                manualSubName == null
+            // when subtitle tracks show up later, select again. A manual name from the previous
+            // episode is restored too, and a manual Off keeps the subtitles off.
+            val lateSubtitles = _subtitleTracks.value.isEmpty() && subTracks.isNotEmpty()
             // FOX <--
             _subtitleTracks.update { subTracks }
             _audioTracks.update { audioTracks }
