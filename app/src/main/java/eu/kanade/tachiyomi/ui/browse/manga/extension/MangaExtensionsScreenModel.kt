@@ -47,6 +47,10 @@ class MangaExtensionsScreenModel(
 
     private val currentDownloads = MutableStateFlow<Map<String, InstallStep>>(hashMapOf())
 
+    // FOX --> every extension with an update, before the search filter
+    @Volatile
+    private var extensionsWithUpdates: List<MangaExtension.Installed> = emptyList()
+
     init {
         val extensionMapper: (Map<String, InstallStep>) -> ((MangaExtension) -> MangaExtensionUiModel.Item) = { map ->
             {
@@ -103,6 +107,8 @@ class MangaExtensionsScreenModel(
                 val searchQuery = query ?: ""
 
                 val itemsGroups: ItemGroups = mutableMapOf()
+
+                extensionsWithUpdates = _updates
 
                 val updates = _updates.filter(queryFilter(searchQuery)).map(
                     extensionMapper(downloads),
@@ -171,13 +177,11 @@ class MangaExtensionsScreenModel(
     }
 
     fun updateAllExtensions() {
+        // FOX --> update every extension with an update, also the ones hidden by the search filter
         screenModelScope.launchIO {
-            state.value.items.values.flatten()
-                .map { it.extension }
-                .filterIsInstance<MangaExtension.Installed>()
-                .filter { it.hasUpdate }
-                .forEach(::updateExtension)
+            extensionsWithUpdates.forEach(::updateExtension)
         }
+        // FOX <--
     }
 
     fun installExtension(extension: MangaExtension.Available) {

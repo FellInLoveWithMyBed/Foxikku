@@ -47,6 +47,10 @@ class AnimeExtensionsScreenModel(
 
     private val currentDownloads = MutableStateFlow<Map<String, InstallStep>>(hashMapOf())
 
+    // FOX --> every extension with an update, before the search filter
+    @Volatile
+    private var extensionsWithUpdates: List<AnimeExtension.Installed> = emptyList()
+
     init {
         val extensionMapper: (Map<String, InstallStep>) -> ((AnimeExtension) -> AnimeExtensionUiModel.Item) = { map ->
             {
@@ -103,6 +107,8 @@ class AnimeExtensionsScreenModel(
                 val searchQuery = query ?: ""
 
                 val itemsGroups: ItemGroups = mutableMapOf()
+
+                extensionsWithUpdates = _updates
 
                 val updates = _updates.filter(queryFilter(searchQuery)).map(
                     extensionMapper(downloads),
@@ -170,13 +176,11 @@ class AnimeExtensionsScreenModel(
     }
 
     fun updateAllExtensions() {
+        // FOX --> update every extension with an update, also the ones hidden by the search filter
         screenModelScope.launchIO {
-            state.value.items.values.flatten()
-                .map { it.extension }
-                .filterIsInstance<AnimeExtension.Installed>()
-                .filter { it.hasUpdate }
-                .forEach(::updateExtension)
+            extensionsWithUpdates.forEach(::updateExtension)
         }
+        // FOX <--
     }
 
     fun installExtension(extension: AnimeExtension.Available) {
