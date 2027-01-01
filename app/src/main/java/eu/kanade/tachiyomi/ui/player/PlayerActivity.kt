@@ -121,6 +121,7 @@ import tachiyomi.i18n.aniyomi.http_server_start_failure
 import tachiyomi.i18n.aniyomi.mpv_media_title
 import tachiyomi.i18n.aniyomi.no_hosters
 import tachiyomi.i18n.aniyomi.no_next_episode
+import tachiyomi.i18n.aniyomi.player_hoster_failed
 import tachiyomi.i18n.aniyomi.share_screenshot_info
 import tachiyomi.i18n.aniyomi.thumbnail_updated
 import tachiyomi.i18n.cover_updated
@@ -1773,6 +1774,7 @@ class PlayerActivity : BaseActivity() {
     private val loadFileLock = Any()
     private var pendingLoadFile: PendingLoadFile? = null
     private var loadRetryScheduled = false
+    private var mpvFailureShown = false
 
     private fun loadFile(url: String, videoOptions: String, generation: Long) {
         runOnUiThread {
@@ -1817,7 +1819,13 @@ class PlayerActivity : BaseActivity() {
             if (mpv.hasFailed) {
                 pendingLoadFile = null
                 logcat(LogPriority.ERROR) { "mpv could not be created, file load stopped" }
+                // FOX --> a silent creation failure left a black player with no message
+                if (!mpvFailureShown) {
+                    mpvFailureShown = true
+                    showToast(stringResource(AYMR.strings.player_hoster_failed))
+                }
                 return
+                // FOX <--
             }
             pendingLoadFile = PendingLoadFile(generation, url, videoOptions)
             if (!loadRetryScheduled) {

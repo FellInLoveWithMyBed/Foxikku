@@ -14,6 +14,7 @@ import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 
 /**
@@ -57,15 +58,20 @@ internal object MpvThread {
                 thread.start()
                 worker = thread
                 workerHandler = Handler(thread.looper)
+                if (old != null) {
+                    // FOX --> wait for the retiring thread on the new mpv thread, not on the caller
+                    // (main), so a fast close and reopen of the player never freezes the screen
+                    workerHandler?.post {
+                        try {
+                            old.join(2000)
+                        } catch (_: InterruptedException) {
+                            // the old thread only drains no-op blocks at this point
+                        }
+                    }
+                    // FOX <--
+                }
             }
             handles++
-        }
-        if (old != null) {
-            try {
-                old.join(2000)
-            } catch (_: InterruptedException) {
-                // the old thread only drains no-op blocks at this point
-            }
         }
     }
 
@@ -86,9 +92,7 @@ internal object MpvThread {
 
     private fun handlerOrNull(): Handler? = synchronized(lock) { workerHandler }
 
-    fun post(block: () -> Unit) {
-        handlerOrNull()?.post(block)
-    }
+    fun post(block: () -> Unit): Boolean = handlerOrNull()?.post(block) ?: false
 
     /**
      * Runs [block] on the mpv thread and returns its result. When the caller is already on the
@@ -101,10 +105,13 @@ internal object MpvThread {
         val handler = handlerOrNull() ?: return block()
         val result = AtomicReference<Result<T>?>(null)
         val done = CountDownLatch(1)
-        handler.post {
+        // FOX --> a refused post must not leave the caller waiting on the latch forever
+        val posted = handler.post {
             result.set(runCatching(block))
             done.countDown()
         }
+        if (!posted) return block()
+        // FOX <--
         done.await()
         return result.get()!!.getOrThrow()
     }
@@ -120,10 +127,13 @@ internal object MpvThread {
         val handler = handlerOrNull() ?: return default
         val result = AtomicReference<Result<T>?>(null)
         val done = CountDownLatch(1)
-        handler.post {
+        // FOX --> a refused post returns the default at once
+        val posted = handler.post {
             result.set(runCatching(block))
             done.countDown()
         }
+        if (!posted) return default
+        // FOX <--
         val waitMs = mainReadWaitMs()
         if (waitMs <= 0L) return default
         val start = SystemClock.elapsedRealtime()
@@ -176,6 +186,10 @@ class MpvHandle(context: Context, beforeCreate: (() -> Unit)? = null, options: (
     @Volatile
     private var raw: MPV? = null
 
+    // FOX --> close() runs its work once; later calls and calls after close are no-ops
+    private val closed = AtomicBoolean(false)
+    // FOX <--
+
     init {
         MpvThread.acquire()
         MpvThread.post {
@@ -211,6 +225,7 @@ class MpvHandle(context: Context, beforeCreate: (() -> Unit)? = null, options: (
      * the order the main thread made them.
      */
     fun runOnMpvThread(block: () -> Unit) {
+        if (closed.get()) return
         if (MpvThread.isCurrentThread) {
             if (initialized) block()
             return
@@ -227,7 +242,8 @@ class MpvHandle(context: Context, beforeCreate: (() -> Unit)? = null, options: (
     }
 
     fun close() {
-        MpvThread.post {
+        if (!closed.compareAndSet(false, true)) return
+        val posted = MpvThread.post {
             val m = raw
             val wasInitialized = initialized
             raw = null
@@ -235,9 +251,17 @@ class MpvHandle(context: Context, beforeCreate: (() -> Unit)? = null, options: (
             if (wasInitialized && m != null) m.close()
             MpvThread.releaseOnMpvThread()
         }
+        if (!posted) {
+            // the mpv thread is already gone: release the handle here so the next handle can start one
+            raw = null
+            initialized = false
+            MpvThread.releaseOnMpvThread()
+            logcat(LogPriority.WARN) { "mpv thread was gone at close" }
+        }
     }
 
     private fun <T> onMpv(default: T, block: (MPV) -> T): T {
+        if (closed.get()) return default
         if (isMainThread()) {
             return MpvThread.callOrDefault(default) {
                 val m = raw
@@ -252,6 +276,7 @@ class MpvHandle(context: Context, beforeCreate: (() -> Unit)? = null, options: (
 
     /** Commands and setters: queued when called from the main thread, run on the mpv thread. */
     private fun onMpvCommand(block: (MPV) -> Unit) {
+        if (closed.get()) return
         if (MpvThread.isCurrentThread) {
             val m = raw
             if (initialized && m != null) block(m)
