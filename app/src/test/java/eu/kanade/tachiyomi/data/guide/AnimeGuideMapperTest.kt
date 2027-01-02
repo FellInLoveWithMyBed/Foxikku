@@ -135,11 +135,11 @@ class AnimeGuideMapperTest {
     fun `match returns null when the title is ambiguous without a year`() {
         val candidates = listOf(
             ImdbTitle("tt1", "tvSeries", "Attack on Titan", null, 2013, 2023),
-            ImdbTitle("tt2", "movie", "Attack on Titan", null, 2015, null),
+            ImdbTitle("tt2", "movie", "Attack on Titan", null, 2024, null),
         )
 
         matchImdbId("Attack on Titan", null, candidates) shouldBe null
-        matchImdbId("Attack on Titan", 2015, candidates) shouldBe "tt2"
+        matchImdbId("Attack on Titan", 2024, candidates) shouldBe "tt2"
     }
 
     @Test

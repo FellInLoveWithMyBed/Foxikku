@@ -14,6 +14,7 @@ package eu.kanade.tachiyomi.data.guide
 
 import java.time.Instant
 import java.time.ZoneOffset
+import kotlin.math.abs
 
 private val nonAlphanumeric = Regex("[^a-z0-9]+")
 private val allowedTitleTypes = setOf("tvseries", "tvminiseries", "movie", "tvmovie", "tvspecial")
@@ -118,8 +119,12 @@ internal fun matchImdbId(
 
 private fun ImdbTitle.matchesYear(year: Int): Boolean {
     val start = startYear ?: return false
-    val end = endYear ?: start
-    return year >= start - 1 && year <= end + 1
+    val end = endYear
+    return if (end != null && end > start) {
+        year in start..end
+    } else {
+        abs(year - start) <= 1
+    }
 }
 
 /** Year hint from an episode upload date. Handles seconds and milliseconds. */
