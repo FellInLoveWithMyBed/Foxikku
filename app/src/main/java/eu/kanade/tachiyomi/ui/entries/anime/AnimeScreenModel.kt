@@ -369,9 +369,24 @@ class AnimeScreenModel(
         try {
             // FOX --> run the merge on IO, not on the main thread
             withIOContext {
-                // FOX --> merged entries fetch the episodes of every entry in the merge
-                if (state.source is MergedAnimeSource) {
-                    state.source.fetchEpisodesAndSync(state.anime, fetchWindow = Pair(0, 0))
+                // FOX --> merged entries refresh the info entry and fetch the episodes of every entry
+                val source = state.source
+                if (source is MergedAnimeSource) {
+                    refreshMergedAnime(
+                        fetchDetails = fetchDetails,
+                        updateDetails = {
+                            updateAnimeFromRemote.awaitEpisodesUpdate(
+                                source = source,
+                                anime = state.anime,
+                                fetchDetails = true,
+                                fetchEpisodes = false,
+                                manualFetch = manualFetch,
+                            ).getOrThrow()
+                        },
+                        fetchEpisodes = {
+                            source.fetchEpisodesAndSync(state.anime, fetchWindow = Pair(0, 0))
+                        },
+                    )
                     return@withIOContext
                 }
                 // FOX <--
@@ -2088,6 +2103,19 @@ class AnimeScreenModel(
         }
     }
 }
+
+// FOX --> merged entries: a refresh also fetches the details of the info entry
+internal suspend fun refreshMergedAnime(
+    fetchDetails: Boolean,
+    updateDetails: suspend () -> Unit,
+    fetchEpisodes: suspend () -> Unit,
+) {
+    if (fetchDetails) {
+        updateDetails()
+    }
+    fetchEpisodes()
+}
+// FOX <--
 
 // FOX --> merged entries: downloads live under the folder of the episode's own entry
 internal fun animeDownloadOwner(
