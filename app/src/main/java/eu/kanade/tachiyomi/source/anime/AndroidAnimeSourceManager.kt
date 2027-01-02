@@ -5,6 +5,7 @@ import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
 import eu.kanade.tachiyomi.data.download.anime.AnimeDownloadManager
 import eu.kanade.tachiyomi.extension.anime.AnimeExtensionManager
+import exh.source.MERGED_SOURCE_ID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -42,7 +43,10 @@ class AndroidAnimeSourceManager(
 
     private val stubSourcesMap = ConcurrentHashMap<Long, StubAnimeSource>()
 
-    override val sources: Flow<List<AnimeSource>> = sourcesMapFlow.map { it.values.toList() }
+    // FOX --> hide the merged entries source from the source lists
+    override val sources: Flow<List<AnimeSource>> = sourcesMapFlow.map {
+        it.values.filterNot { source -> source.id == MERGED_SOURCE_ID }
+    }
 
     init {
         scope.launch {
@@ -58,6 +62,9 @@ class AndroidAnimeSourceManager(
                                 Injekt.get(),
                                 Injekt.get(),
                             ),
+                            // FOX --> merged entries source
+                            MERGED_SOURCE_ID to MergedAnimeSource(),
+                            // FOX <--
                         ),
                     )
                     extensions.forEach { extension ->
@@ -92,10 +99,10 @@ class AndroidAnimeSourceManager(
         }
     }
 
-    override fun getAll(): List<AnimeSource> = sourcesMapFlow.value.values.toList()
+    override fun getAll(): List<AnimeSource> = sourcesMapFlow.value.values.filterNot { it.id == MERGED_SOURCE_ID }
 
     override fun getOnlineSources(): List<AnimeHttpSource> {
-        return sourcesMapFlow.value.values.filterIsInstance<AnimeHttpSource>()
+        return sourcesMapFlow.value.values.filterIsInstance<AnimeHttpSource>().filterNot { it.id == MERGED_SOURCE_ID }
     }
 
     override fun getStubSources(): List<StubAnimeSource> {

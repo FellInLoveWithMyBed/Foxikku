@@ -6,6 +6,7 @@ import eu.kanade.tachiyomi.source.model.SManga
 import tachiyomi.domain.entries.manga.interactor.MangaFetchInterval
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.entries.manga.model.MangaUpdate
+import tachiyomi.domain.entries.manga.repository.MangaMergeRepository
 import tachiyomi.domain.entries.manga.repository.MangaRepository
 import tachiyomi.source.local.entries.manga.isLocal
 import uy.kohesive.injekt.Injekt
@@ -16,6 +17,9 @@ import java.time.ZonedDateTime
 class UpdateManga(
     private val mangaRepository: MangaRepository,
     private val mangaFetchInterval: MangaFetchInterval,
+    // FOX --> merged entries
+    private val mangaMergeRepository: MangaMergeRepository,
+    // FOX <--
 ) {
 
     suspend fun await(mangaUpdate: MangaUpdate): Boolean {
@@ -103,6 +107,11 @@ class UpdateManga(
             true -> Instant.now().toEpochMilli()
             false -> 0
         }
+        // FOX --> removing a merged entry from the library releases the entries in the merge
+        if (!favorite) {
+            mangaMergeRepository.deleteByMergeId(mangaId)
+        }
+        // FOX <--
         return mangaRepository.updateManga(
             MangaUpdate(id = mangaId, favorite = favorite, dateAdded = dateAdded),
         )

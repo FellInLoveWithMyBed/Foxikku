@@ -6,6 +6,7 @@ import eu.kanade.tachiyomi.extension.manga.MangaExtensionManager
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.MangaSource
 import eu.kanade.tachiyomi.source.online.HttpSource
+import exh.source.MERGED_SOURCE_ID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -44,7 +45,9 @@ class AndroidMangaSourceManager(
     private val stubSourcesMap = ConcurrentHashMap<Long, StubMangaSource>()
 
     override val catalogueSources: Flow<List<CatalogueSource>> = sourcesMapFlow.map {
-        it.values.filterIsInstance<CatalogueSource>()
+        // FOX --> merged entries are not a browse source
+        it.values.filterIsInstance<CatalogueSource>().filterNot { source -> source.id == MERGED_SOURCE_ID }
+        // FOX <--
     }
 
     init {
@@ -58,6 +61,9 @@ class AndroidMangaSourceManager(
                                 Injekt.get(),
                                 Injekt.get(),
                             ),
+                            // FOX --> merged entries source
+                            MERGED_SOURCE_ID to MergedMangaSource(),
+                            // FOX <--
                         ),
                     )
                     extensions.forEach { extension ->
@@ -92,9 +98,15 @@ class AndroidMangaSourceManager(
         }
     }
 
-    override fun getOnlineSources() = sourcesMapFlow.value.values.filterIsInstance<HttpSource>()
+    // FOX --> hide the merged entries source from the browse lists
+    override fun getOnlineSources() = sourcesMapFlow.value.values
+        .filterIsInstance<HttpSource>()
+        .filterNot { it.id == MERGED_SOURCE_ID }
 
-    override fun getCatalogueSources() = sourcesMapFlow.value.values.filterIsInstance<CatalogueSource>()
+    override fun getCatalogueSources() = sourcesMapFlow.value.values
+        .filterIsInstance<CatalogueSource>()
+        .filterNot { it.id == MERGED_SOURCE_ID }
+    // FOX <--
 
     override fun getStubSources(): List<StubMangaSource> {
         val onlineSourceIds = getOnlineSources().map { it.id }

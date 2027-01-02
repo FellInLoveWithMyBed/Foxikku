@@ -3,6 +3,7 @@ package eu.kanade.domain.entries.anime.interactor
 import tachiyomi.domain.entries.anime.interactor.AnimeFetchInterval
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.anime.model.AnimeUpdate
+import tachiyomi.domain.entries.anime.repository.AnimeMergeRepository
 import tachiyomi.domain.entries.anime.repository.AnimeRepository
 import java.time.Instant
 import java.time.ZonedDateTime
@@ -10,6 +11,9 @@ import java.time.ZonedDateTime
 class UpdateAnime(
     private val animeRepository: AnimeRepository,
     private val animeFetchInterval: AnimeFetchInterval,
+    // FOX --> merged entries
+    private val animeMergeRepository: AnimeMergeRepository,
+    // FOX <--
 ) {
 
     suspend fun await(animeUpdate: AnimeUpdate): Boolean {
@@ -51,6 +55,11 @@ class UpdateAnime(
             true -> Instant.now().toEpochMilli()
             false -> 0
         }
+        // FOX --> removing a merged entry from the library releases the entries in the merge
+        if (!favorite) {
+            animeMergeRepository.deleteByMergeId(animeId)
+        }
+        // FOX <--
         return animeRepository.updateAnime(
             AnimeUpdate(id = animeId, favorite = favorite, dateAdded = dateAdded),
         )
