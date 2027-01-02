@@ -455,7 +455,7 @@ fun PlayerControls(
                 // FOX --> parents guide overlay, ported from Nuvio
                 val showParentsGuide by playerPreferences.showParentsGuide().collectAsState()
                 val guideYearHint = remember(currentEpisode?.id) {
-                    yearFromTimestamp(currentEpisode?.dateUpload)
+                    yearFromTimestamp(currentEpisode?.date_upload)
                 }
                 AnimatedVisibility(
                     visible = controlsShown && !areControlsLocked && showParentsGuide,
