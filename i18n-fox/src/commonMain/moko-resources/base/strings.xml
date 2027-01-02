@@ -255,5 +255,26 @@
     <string name="rating_severe">Severe</string>
     <string name="pref_player_show_parents_guide">Show parents guide</string>
     <string name="pref_player_show_parents_guide_summary">Show content ratings during playback. Off by default.</string>
+    <!-- Merge entries (manga and anime), requested by Courier. -->
+    <string name="action_merge">Merge</string>
+    <string name="action_merge_with_another">Merge with another</string>
+    <string name="action_merge_selected">Merge selected</string>
+    <string name="merge_unknown_entry">Unknown entry %d</string>
+    <string name="merged_entry">Merged</string>
+    <string name="merged_entries">Merged entries</string>
+    <string name="merged_info_entry">Entry with info</string>
+    <string name="merged_download_new">Download new</string>
+    <string name="merged_get_updates">Get updates</string>
+    <string name="merged_sort_mode">Chapter sort mode</string>
+    <string name="merged_sort_mode_none">No dedupe</string>
+    <string name="merged_sort_mode_priority">Priority</string>
+    <string name="merged_sort_mode_most">Most chapters</string>
+    <string name="merged_sort_mode_highest">Highest chapter number</string>
+    <string name="merged_sort_mode_most_episodes">Most episodes</string>
+    <string name="merged_sort_mode_highest_episode">Highest episode number</string>
+    <string name="merged_priority">Priority</string>
+    <string name="merged_edit_settings">Edit merge settings</string>
+    <string name="merged_delete">Remove from merge</string>
+    <string name="action_delete_merge">Remove entry from merge</string>
     <!-- FOX <-->
 </resources>
