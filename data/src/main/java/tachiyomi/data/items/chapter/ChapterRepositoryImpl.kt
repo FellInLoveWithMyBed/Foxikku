@@ -140,6 +140,23 @@ class ChapterRepositoryImpl(
         }
     }
 
+    // FOX --> merged entries
+    override suspend fun getMergedChapterByMangaId(mangaId: Long, applyScanlatorFilter: Boolean): List<Chapter> {
+        return handler.awaitList {
+            mergedQueries.selectChaptersByMergedId(mangaId, applyScanlatorFilter.toLong(), ::mapChapter)
+        }
+    }
+
+    override suspend fun getMergedChapterByMangaIdAsFlow(
+        mangaId: Long,
+        applyScanlatorFilter: Boolean,
+    ): Flow<List<Chapter>> {
+        return handler.subscribeToList {
+            mergedQueries.selectChaptersByMergedId(mangaId, applyScanlatorFilter.toLong(), ::mapChapter)
+        }
+    }
+    // FOX <--
+
     override suspend fun getChapterByUrlAndMangaId(url: String, mangaId: Long): Chapter? {
         return handler.awaitOneOrNull {
             chaptersQueries.getChapterByUrlAndMangaId(

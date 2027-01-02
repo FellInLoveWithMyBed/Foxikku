@@ -1,0 +1,127 @@
+-- FOX --> merged entries, ported from Komikku (merged.sq)
+import kotlin.Boolean;
+
+CREATE TABLE merged(
+    _id INTEGER NOT NULL PRIMARY KEY,
+    info_manga INTEGER AS Boolean NOT NULL,
+    get_chapter_updates INTEGER AS Boolean NOT NULL,
+    chapter_sort_mode INTEGER NOT NULL,
+    chapter_priority INTEGER NOT NULL,
+    download_chapters INTEGER AS Boolean NOT NULL,
+    merge_id INTEGER NOT NULL, -- the library entry that holds the merge
+    merge_url TEXT NOT NULL,
+    manga_id INTEGER, -- one entry that is part of this merge
+    manga_url TEXT NOT NULL,
+    manga_source INTEGER NOT NULL,
+    FOREIGN KEY(manga_id) REFERENCES mangas (_id)
+    ON DELETE SET NULL,
+    FOREIGN KEY(merge_id) REFERENCES mangas (_id)
+    ON DELETE CASCADE
+);
+
+CREATE INDEX merged_merge_id_index ON merged(merge_id);
+
+selectByMergeId:
+SELECT * FROM merged WHERE merge_id = ?;
+
+deleteByMergeId:
+DELETE FROM merged WHERE merge_id = ?;
+
+selectMergedMangasById:
+SELECT M.*,
+    CMI.title AS custom_title,
+    CMI.author AS custom_author,
+    CMI.artist AS custom_artist,
+    CMI.thumbnail_url AS custom_thumbnail_url,
+    CMI.description AS custom_description,
+    CMI.genre AS custom_genre,
+    CMI.status AS custom_status
+FROM (
+    SELECT manga_id FROM merged WHERE merge_id = ?
+) AS ME
+JOIN mangas M ON M._id = ME.manga_id
+LEFT JOIN custom_manga_info AS CMI ON CMI.manga_id = M._id;
+
+selectMergedMangasForDownloadingById:
+SELECT M.*,
+    CMI.title AS custom_title,
+    CMI.author AS custom_author,
+    CMI.artist AS custom_artist,
+    CMI.thumbnail_url AS custom_thumbnail_url,
+    CMI.description AS custom_description,
+    CMI.genre AS custom_genre,
+    CMI.status AS custom_status
+FROM (
+    SELECT manga_id FROM merged WHERE merge_id = ? AND download_chapters = 1
+) AS ME
+JOIN mangas M ON M._id = ME.manga_id
+LEFT JOIN custom_manga_info AS CMI ON CMI.manga_id = M._id;
+
+selectAll:
+SELECT * FROM merged;
+
+selectChaptersByMergedId:
+SELECT C.*
+FROM (
+    SELECT manga_id, merge_id FROM merged WHERE merge_id = :mangaId
+) AS ME
+JOIN chapters C ON C.manga_id = ME.manga_id
+LEFT JOIN excluded_scanlators ES
+ON ME.merge_id = ES.manga_id
+AND C.scanlator = ES.scanlator
+WHERE ME.merge_id = :mangaId
+AND (
+    :applyFilter = 0
+    OR ES.scanlator IS NULL
+)
+ORDER BY C.manga_id, C.source_order;
+
+selectScanlatorsByMergeId:
+SELECT scanlator
+FROM (
+    SELECT manga_id FROM merged WHERE merge_id = ?
+) AS ME
+JOIN chapters ON chapters.manga_id = ME.manga_id;
+
+insert:
+INSERT INTO merged(
+    info_manga,
+    get_chapter_updates,
+    chapter_sort_mode,
+    chapter_priority,
+    download_chapters,
+    merge_id,
+    merge_url,
+    manga_id,
+    manga_url,
+    manga_source
+)
+VALUES (
+    :infoManga,
+    :getChapterUpdates,
+    :chapterSortMode,
+    :chapterPriority,
+    :downloadChapters,
+    :mergeId,
+    :mergeUrl,
+    :mangaId,
+    :mangaUrl,
+    :mangaSource
+);
+
+updateSettingsById:
+UPDATE merged
+SET
+    get_chapter_updates = coalesce(:getChapterUpdates, get_chapter_updates),
+    download_chapters = coalesce(:downloadChapters, download_chapters),
+    info_manga = coalesce(:infoManga, info_manga),
+    chapter_priority = coalesce(:chapterPriority, chapter_priority),
+    chapter_sort_mode = coalesce(:chapterSortMode, chapter_sort_mode)
+WHERE _id = :id;
+
+deleteById:
+DELETE FROM merged WHERE _id = ?;
+
+selectLastInsertedRowId:
+SELECT last_insert_rowid();
+-- FOX <--

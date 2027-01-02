@@ -5,3 +5,15 @@ SELECT
 FROM episodes
 LEFT JOIN animehistory AS ah ON episodes._id = ah.episode_id
 GROUP BY episodes.anime_id;
+
+-- FOX --> last seen time of a merged entry, from all entries in the merge
+CREATE VIEW animehistorymergestatsView AS
+SELECT
+    merged.merge_id,
+    max(ah.last_seen) AS lastSeen
+FROM episodes
+LEFT JOIN animehistory AS ah ON episodes._id = ah.episode_id
+LEFT JOIN merged ON merged.anime_id = episodes.anime_id
+WHERE merged.merge_id IS NOT NULL
+GROUP BY merged.merge_id;
+-- FOX <--

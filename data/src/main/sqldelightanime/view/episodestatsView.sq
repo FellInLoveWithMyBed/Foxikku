@@ -9,3 +9,19 @@ SELECT
     sum(episodes.fillermark) AS fillermarkCount
 FROM episodes
 GROUP BY episodes.anime_id;
+
+-- FOX --> stats of a merged entry, summed over all entries in the merge
+CREATE VIEW episodemergestatsView AS
+SELECT
+    merged.merge_id,
+    count(*) AS total,
+    sum(seen) AS seenCount,
+    coalesce(max(episodes.date_upload), 0) AS latestUpload,
+    coalesce(max(episodes.date_fetch), 0) AS fetchedAt,
+    sum(episodes.bookmark) AS bookmarkCount,
+    sum(episodes.fillermark) AS fillermarkCount
+FROM episodes
+LEFT JOIN merged ON merged.anime_id = episodes.anime_id
+WHERE merged.merge_id IS NOT NULL
+GROUP BY merged.merge_id;
+-- FOX <--

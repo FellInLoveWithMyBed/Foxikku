@@ -19,6 +19,17 @@ class GetAnime(
         }
     }
 
+    // FOX --> merged entries
+    suspend fun await(url: String, sourceId: Long): Anime? {
+        return try {
+            animeRepository.getAnimeByUrlAndSourceId(url, sourceId)
+        } catch (e: Exception) {
+            logcat(LogPriority.ERROR, e)
+            null
+        }
+    }
+    // FOX <--
+
     suspend fun subscribe(id: Long): Flow<Anime> {
         return animeRepository.getAnimeByIdAsFlow(id)
     }

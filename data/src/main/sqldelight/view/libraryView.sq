@@ -1,3 +1,5 @@
+-- FOX --> merged entries, ported from Komikku
+-- NOTE: keep MERGED_SOURCE_ID (6969) in sync with exh.source.SourceIds
 CREATE VIEW libraryView AS
 SELECT
     M.*,
@@ -39,7 +41,57 @@ LEFT JOIN mangas_categories AS MC
 ON MC.manga_id = M._id
 LEFT JOIN custom_manga_info AS CMI
 ON CMI.manga_id = M._id
-WHERE M.favorite = 1;
+WHERE M.favorite = 1
+AND M.source <> 6969
+AND M._id NOT IN (
+    SELECT DISTINCT manga_id FROM merged WHERE manga_id != merge_id
+)
+UNION ALL
+SELECT
+    M.*,
+    coalesce(C.total, 0) AS totalCount,
+    coalesce(C.readCount, 0) AS readCount,
+    coalesce(C.latestUpload, 0) AS latestUpload,
+    coalesce(C.fetchedAt, 0) AS chapterFetchedAt,
+    coalesce(C.lastRead, 0) AS lastRead,
+    coalesce(C.bookmarkCount, 0) AS bookmarkCount,
+    coalesce(MC.category_id, 0) AS category,
+    CMI.title AS custom_title,
+    CMI.author AS custom_author,
+    CMI.artist AS custom_artist,
+    CMI.thumbnail_url AS custom_thumbnail_url,
+    CMI.description AS custom_description,
+    CMI.genre AS custom_genre,
+    CMI.status AS custom_status
+FROM mangas M
+LEFT JOIN(
+    SELECT
+        ME.merge_id,
+        count(*) AS total,
+        sum(chapters.read) AS readCount,
+        coalesce(max(chapters.date_upload), 0) AS latestUpload,
+        coalesce(max(history.last_read), 0) AS lastRead,
+        coalesce(max(chapters.date_fetch), 0) AS fetchedAt,
+        sum(chapters.bookmark) AS bookmarkCount
+    FROM chapters
+    LEFT JOIN history
+    ON chapters._id = history.chapter_id
+    JOIN merged ME
+    ON ME.manga_id = chapters.manga_id
+    LEFT JOIN excluded_scanlators
+    ON ME.merge_id = excluded_scanlators.manga_id
+    AND chapters.scanlator = excluded_scanlators.scanlator
+    WHERE excluded_scanlators.scanlator IS NULL
+    GROUP BY ME.merge_id
+) AS C
+ON M._id = C.merge_id
+LEFT JOIN mangas_categories AS MC
+ON MC.manga_id = M._id
+LEFT JOIN custom_manga_info AS CMI
+ON CMI.manga_id = M._id
+WHERE M.favorite = 1
+AND M.source = 6969;
+-- FOX <--
 
 library:
 SELECT *

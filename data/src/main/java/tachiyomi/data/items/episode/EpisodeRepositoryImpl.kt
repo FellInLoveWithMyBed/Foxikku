@@ -139,6 +139,16 @@ class EpisodeRepositoryImpl(
         }
     }
 
+    // FOX --> merged entries
+    override suspend fun getMergedEpisodeByAnimeId(animeId: Long): List<Episode> {
+        return handler.awaitList { mergedQueries.selectEpisodesByMergedId(animeId, ::mapEpisode) }
+    }
+
+    override suspend fun getMergedEpisodeByAnimeIdAsFlow(animeId: Long): Flow<List<Episode>> {
+        return handler.subscribeToList { mergedQueries.selectEpisodesByMergedId(animeId, ::mapEpisode) }
+    }
+    // FOX <--
+
     override suspend fun getEpisodeByUrlAndAnimeId(url: String, animeId: Long): Episode? {
         return handler.awaitOneOrNull {
             episodesQueries.getEpisodeByUrlAndAnimeId(

@@ -1,3 +1,5 @@
+-- FOX --> merged entries, ported from Komikku
+-- NOTE: keep MERGED_SOURCE_ID (6969) in sync with exh.source.SourceIds
 CREATE VIEW updatesView AS
 SELECT
     mangas._id AS mangaId,
@@ -17,8 +19,41 @@ SELECT
 FROM mangas JOIN chapters
 ON mangas._id = chapters.manga_id
 WHERE favorite = 1
+AND mangas.source <> 6969
 AND date_fetch > date_added
-ORDER BY date_fetch DESC;
+AND mangas._id NOT IN (
+    SELECT DISTINCT manga_id FROM merged WHERE manga_id != merge_id
+)
+UNION ALL
+SELECT
+    mangas._id AS mangaId,
+    mangas.title AS mangaTitle,
+    chapters._id AS chapterId,
+    chapters.name AS chapterName,
+    chapters.scanlator,
+    chapters.read,
+    chapters.bookmark,
+    chapters.last_page_read,
+    mangas.source,
+    mangas.favorite,
+    mangas.thumbnail_url AS thumbnailUrl,
+    mangas.cover_last_modified AS coverLastModified,
+    chapters.date_upload AS dateUpload,
+    chapters.date_fetch AS datefetch
+FROM mangas
+LEFT JOIN (
+    SELECT merged.manga_id, merged.merge_id
+    FROM merged
+    GROUP BY merged.merge_id
+) AS ME
+ON ME.merge_id = mangas._id
+JOIN chapters
+ON ME.manga_id = chapters.manga_id
+WHERE favorite = 1
+AND mangas.source = 6969
+AND date_fetch > date_added
+ORDER BY datefetch DESC;
+-- FOX <--
 
 getRecentUpdates:
 SELECT *
@@ -31,5 +66,4 @@ SELECT *
 FROM updatesView
 WHERE read = :read
 AND dateUpload > :after
-
 LIMIT :limit;

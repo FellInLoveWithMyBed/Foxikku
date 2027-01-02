@@ -1,0 +1,95 @@
+-- FOX --> merged entries, ported from Anikku/Komikku (merged.sq)
+import kotlin.Boolean;
+
+CREATE TABLE merged(
+    _id INTEGER NOT NULL PRIMARY KEY,
+    info_anime INTEGER AS Boolean NOT NULL,
+    get_episode_updates INTEGER AS Boolean NOT NULL,
+    episode_sort_mode INTEGER NOT NULL,
+    episode_priority INTEGER NOT NULL,
+    download_episodes INTEGER AS Boolean NOT NULL,
+    merge_id INTEGER NOT NULL, -- the library entry that holds the merge
+    merge_url TEXT NOT NULL,
+    anime_id INTEGER, -- one entry that is part of this merge
+    anime_url TEXT NOT NULL,
+    anime_source INTEGER NOT NULL,
+    FOREIGN KEY(anime_id) REFERENCES animes (_id)
+    ON DELETE SET NULL,
+    FOREIGN KEY(merge_id) REFERENCES animes (_id)
+    ON DELETE CASCADE
+);
+
+CREATE INDEX merged_merge_id_index ON merged(merge_id);
+
+selectByMergeId:
+SELECT * FROM merged WHERE merge_id = ?;
+
+deleteByMergeId:
+DELETE FROM merged WHERE merge_id = ?;
+
+selectMergedAnimesById:
+SELECT animes.*
+FROM (
+    SELECT anime_id FROM merged WHERE merge_id = ?
+) AS ME
+JOIN animes ON animes._id = ME.anime_id;
+
+selectMergedAnimesForDownloadingById:
+SELECT animes.*
+FROM (
+    SELECT anime_id FROM merged WHERE merge_id = ? AND download_episodes = 1
+) AS ME
+JOIN animes ON animes._id = ME.anime_id;
+
+selectAll:
+SELECT * FROM merged;
+
+selectEpisodesByMergedId:
+SELECT episodes.*
+FROM (
+    SELECT anime_id, merge_id FROM merged WHERE merge_id = ?
+) AS ME
+JOIN episodes ON episodes.anime_id = ME.anime_id;
+
+insert:
+INSERT INTO merged(
+    info_anime,
+    get_episode_updates,
+    episode_sort_mode,
+    episode_priority,
+    download_episodes,
+    merge_id,
+    merge_url,
+    anime_id,
+    anime_url,
+    anime_source
+)
+VALUES (
+    :infoAnime,
+    :getEpisodeUpdates,
+    :episodeSortMode,
+    :episodePriority,
+    :downloadEpisodes,
+    :mergeId,
+    :mergeUrl,
+    :animeId,
+    :animeUrl,
+    :animeSource
+);
+
+updateSettingsById:
+UPDATE merged
+SET
+    get_episode_updates = coalesce(:getEpisodeUpdates, get_episode_updates),
+    download_episodes = coalesce(:downloadEpisodes, download_episodes),
+    info_anime = coalesce(:infoAnime, info_anime),
+    episode_priority = coalesce(:episodePriority, episode_priority),
+    episode_sort_mode = coalesce(:episodeSortMode, episode_sort_mode)
+WHERE _id = :id;
+
+deleteById:
+DELETE FROM merged WHERE _id = ?;
+
+selectLastInsertedRowId:
+SELECT last_insert_rowid();
+-- FOX <--

@@ -13,7 +13,7 @@ class DatabaseMigrationTest {
         try {
             createOldDatabase(driver)
 
-            Database.Schema.version shouldBe 38L
+            Database.Schema.version shouldBe 39L
             Database.Schema.migrate(driver, oldVersion = 34L, newVersion = Database.Schema.version)
 
             driver.execute(null, "INSERT INTO mangas (_id, favorite) VALUES (1, 1)", 0)
@@ -46,7 +46,7 @@ class DatabaseMigrationTest {
 
     private fun createOldDatabase(driver: JdbcSqliteDriver) {
         listOf(
-            "CREATE TABLE mangas (_id INTEGER NOT NULL PRIMARY KEY, favorite INTEGER NOT NULL DEFAULT 0)",
+            "CREATE TABLE mangas (_id INTEGER NOT NULL PRIMARY KEY, source INTEGER NOT NULL DEFAULT 0, favorite INTEGER NOT NULL DEFAULT 0)",
             "CREATE TABLE chapters (" +
                 "_id INTEGER NOT NULL PRIMARY KEY, manga_id INTEGER NOT NULL, read INTEGER NOT NULL DEFAULT 0, " +
                 "bookmark INTEGER NOT NULL DEFAULT 0, date_fetch INTEGER NOT NULL DEFAULT 0, " +
