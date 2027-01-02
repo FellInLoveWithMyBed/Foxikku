@@ -80,6 +80,9 @@ import tachiyomi.i18n.aniyomi.pref_waiting_time_aniskip_6
 import tachiyomi.i18n.aniyomi.pref_waiting_time_aniskip_7
 import tachiyomi.i18n.aniyomi.pref_waiting_time_aniskip_8
 import tachiyomi.i18n.aniyomi.pref_waiting_time_aniskip_9
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.pref_player_show_parents_guide
+import tachiyomi.i18n.fox.pref_player_show_parents_guide_summary
 import tachiyomi.i18n.pref_category_display
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.util.collectAsState
@@ -200,6 +203,7 @@ object PlayerSettingsPlayerScreen : SearchableSettings {
         val showSystemBar = playerPreferences.showSystemStatusBar()
         val reduceMotion = playerPreferences.reduceMotion()
         val hideTime = playerPreferences.playerTimeToDisappear()
+        val showParentsGuide = playerPreferences.showParentsGuide()
 
         val panelOpacityPref = playerPreferences.panelOpacity()
         val panelOpacity by panelOpacityPref.collectAsState()
@@ -229,6 +233,13 @@ object PlayerSettingsPlayerScreen : SearchableSettings {
                     preference = reduceMotion,
                     title = stringResource(AYMR.strings.pref_reduce_motion),
                 ),
+                // FOX --> parents guide overlay, ported from Nuvio
+                Preference.PreferenceItem.SwitchPreference(
+                    preference = showParentsGuide,
+                    title = stringResource(FXMR.strings.pref_player_show_parents_guide),
+                    subtitle = stringResource(FXMR.strings.pref_player_show_parents_guide_summary),
+                ),
+                // FOX <--
                 Preference.PreferenceItem.ListPreference(
                     preference = hideTime,
                     entries = listOf(500, 1000, 1500, 2000, 2500, 3000, 3500, 4000, 4500, 5000).associateWith {

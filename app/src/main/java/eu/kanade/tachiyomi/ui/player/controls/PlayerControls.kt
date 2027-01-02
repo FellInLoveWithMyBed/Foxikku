@@ -58,6 +58,7 @@ import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.constraintlayout.compose.Dimension
 import eu.kanade.presentation.more.settings.screen.player.custombutton.getButtons
 import eu.kanade.presentation.theme.playerRippleConfiguration
+import eu.kanade.tachiyomi.data.guide.yearFromTimestamp
 import eu.kanade.tachiyomi.ui.player.CastManager
 import eu.kanade.tachiyomi.ui.player.Dialogs
 import eu.kanade.tachiyomi.ui.player.Panels
@@ -69,6 +70,7 @@ import eu.kanade.tachiyomi.ui.player.VideoAspect
 import eu.kanade.tachiyomi.ui.player.controls.components.BrightnessOverlay
 import eu.kanade.tachiyomi.ui.player.controls.components.BrightnessSlider
 import eu.kanade.tachiyomi.ui.player.controls.components.ControlsButton
+import eu.kanade.tachiyomi.ui.player.controls.components.PlayerParentsGuideOverlay
 import eu.kanade.tachiyomi.ui.player.controls.components.SeekbarWithTimers
 import eu.kanade.tachiyomi.ui.player.controls.components.TextPlayerUpdate
 import eu.kanade.tachiyomi.ui.player.controls.components.ThumbnailPreview
@@ -124,6 +126,8 @@ fun PlayerControls(
     val currentChapter by viewModel.currentChapter.collectAsState()
     val indexedChapters by viewModel.chapters.collectAsState()
     val currentBrightness by viewModel.currentBrightness.collectAsState()
+    val animeTitle by viewModel.animeTitle.collectAsState()
+    val currentEpisode by viewModel.currentEpisode.collectAsState()
 
     val playerTimeToDisappear by playerPreferences.playerTimeToDisappear().collectAsState()
     var resetControls by remember { mutableStateOf(true) }
@@ -188,6 +192,7 @@ fun PlayerControls(
                 val thumbnail = createRef()
                 val seekbar = createRef()
                 val (playerUpdates) = createRefs()
+                val parentsGuideOverlay = createRef()
 
                 val hasPreviousEpisode by viewModel.hasPreviousEpisode.collectAsState()
                 val hasNextEpisode by viewModel.hasNextEpisode.collectAsState()
@@ -419,7 +424,6 @@ fun PlayerControls(
                 }
 
                 val mediaTitle by viewModel.mediaTitle.collectAsState()
-                val animeTitle by viewModel.animeTitle.collectAsState()
                 AnimatedVisibility(
                     controlsShown && !areControlsLocked,
                     enter = if (!reduceMotion) {
@@ -448,6 +452,26 @@ fun PlayerControls(
                         onBackClick = onBackPress,
                     )
                 }
+                // FOX --> parents guide overlay, ported from Nuvio
+                val showParentsGuide by playerPreferences.showParentsGuide().collectAsState()
+                val guideYearHint = remember(currentEpisode?.id) {
+                    yearFromTimestamp(currentEpisode?.dateUpload)
+                }
+                AnimatedVisibility(
+                    visible = controlsShown && !areControlsLocked && showParentsGuide,
+                    enter = fadeIn(playerControlsEnterAnimationSpec()),
+                    exit = fadeOut(playerControlsExitAnimationSpec()),
+                    modifier = Modifier.constrainAs(parentsGuideOverlay) {
+                        top.linkTo(topLeftControls.bottom, spacing.small)
+                        start.linkTo(parent.start, spacing.medium)
+                    },
+                ) {
+                    PlayerParentsGuideOverlay(
+                        animeTitle = animeTitle,
+                        yearHint = guideYearHint,
+                    )
+                }
+                // FOX <--
                 // Top right controls
                 val autoPlayEnabled by playerPreferences.autoplayEnabled().collectAsState()
                 val isEpisodeOnline by viewModel.isEpisodeOnline.collectAsState()
