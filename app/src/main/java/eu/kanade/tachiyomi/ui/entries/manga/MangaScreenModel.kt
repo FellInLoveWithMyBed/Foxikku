@@ -541,9 +541,14 @@ class MangaScreenModel(
     /**
      * Returns true if the manga has any downloads.
      */
-    private fun hasDownloads(): Boolean {
+    private suspend fun hasDownloads(): Boolean {
         val manga = successState?.manga ?: return false
-        return downloadManager.getDownloadCount(manga) > 0
+        val children = if (manga.source == MERGED_SOURCE_ID) {
+            getMergedMangaById.await(manga.id)
+        } else {
+            emptyList()
+        }
+        return hasMergedDownloads(manga, children) { downloadManager.getDownloadCount(it) }
     }
 
     /**
@@ -821,7 +826,7 @@ class MangaScreenModel(
     private fun observeDownloads() {
         screenModelScope.launchIO {
             downloadManager.statusFlow()
-                .filter { it.manga.id == successState?.manga?.id }
+                .filter { isDownloadOfScreenEntry(it.manga.id) }
                 .catch { error -> logcat(LogPriority.ERROR, error) }
                 .flowWithLifecycle(lifecycle)
                 .collect {
@@ -833,7 +838,7 @@ class MangaScreenModel(
 
         screenModelScope.launchIO {
             downloadManager.progressFlow()
-                .filter { it.manga.id == successState?.manga?.id }
+                .filter { isDownloadOfScreenEntry(it.manga.id) }
                 .catch { error -> logcat(LogPriority.ERROR, error) }
                 .flowWithLifecycle(lifecycle)
                 .collect {
@@ -858,9 +863,23 @@ class MangaScreenModel(
         }
     }
 
-    private fun List<Chapter>.toChapterListItems(manga: Manga): List<ChapterList.Item> {
-        val isLocal = manga.isLocal()
+    private fun isDownloadOfScreenEntry(mangaId: Long): Boolean {
+        val manga = successState?.manga ?: return false
+        // FOX --> merged entries: downloads of the child entries belong to this screen
+        return mangaId == manga.id || manga.source == MERGED_SOURCE_ID
+        // FOX <--
+    }
+
+    private suspend fun List<Chapter>.toChapterListItems(manga: Manga): List<ChapterList.Item> {
+        // FOX --> merged entries: files are stored under the folder of each chapter's own entry
+        val children = if (manga.source == MERGED_SOURCE_ID) {
+            getMergedMangaById.await(manga.id).associateBy { it.id }
+        } else {
+            emptyMap()
+        }
         return map { chapter ->
+            val owner = mangaDownloadOwner(manga, children, chapter.mangaId)
+            val isLocal = owner.isLocal()
             val activeDownload = if (isLocal) {
                 null
             } else {
@@ -872,10 +891,11 @@ class MangaScreenModel(
                 downloadManager.isChapterDownloaded(
                     chapter.name,
                     chapter.scanlator,
-                    manga.title,
-                    manga.source,
+                    owner.title,
+                    owner.source,
                 )
             }
+            // FOX <--
             val downloadState = when {
                 activeDownload != null -> activeDownload.status
                 downloaded -> MangaDownload.State.DOWNLOADED
@@ -1870,6 +1890,24 @@ fun Palette.getBestColor(): Int? {
         else -> listOfNotNull(vibrantSwatch, lightVibrantSwatch, darkVibrantSwatch)
             .maxByOrNull { if (it === vibrantSwatch) vibPopulation * 3 else it.population }
     }?.rgb
+}
+// FOX <--
+
+// FOX --> merged entries: downloads live under the folder of the chapter's own entry
+internal fun mangaDownloadOwner(
+    manga: Manga,
+    children: Map<Long, Manga>,
+    chapterMangaId: Long,
+): Manga = if (manga.source == MERGED_SOURCE_ID) children[chapterMangaId] ?: manga else manga
+
+internal fun hasMergedDownloads(
+    manga: Manga,
+    children: List<Manga>,
+    downloadCount: (Manga) -> Int,
+): Boolean = if (manga.source == MERGED_SOURCE_ID) {
+    children.any { downloadCount(it) > 0 }
+} else {
+    downloadCount(manga) > 0
 }
 // FOX <--
 

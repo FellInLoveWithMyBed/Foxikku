@@ -562,9 +562,14 @@ class AnimeScreenModel(
     /**
      * Returns true if the anime has any downloads.
      */
-    private fun hasDownloads(): Boolean {
+    private suspend fun hasDownloads(): Boolean {
         val anime = successState?.anime ?: return false
-        return downloadManager.getDownloadCount(anime) > 0
+        val children = if (anime.source == MERGED_SOURCE_ID) {
+            getMergedAnimeById.await(anime.id)
+        } else {
+            emptyList()
+        }
+        return hasMergedDownloads(anime, children) { downloadManager.getDownloadCount(it) }
     }
 
     /**
@@ -653,10 +658,17 @@ class AnimeScreenModel(
 
     // Episodes list - start
 
+    private fun isDownloadOfScreenEntry(animeId: Long): Boolean {
+        val anime = successState?.anime ?: return false
+        // FOX --> merged entries: downloads of the child entries belong to this screen
+        return animeId == anime.id || anime.source == MERGED_SOURCE_ID
+        // FOX <--
+    }
+
     private fun observeDownloads() {
         screenModelScope.launchIO {
             downloadManager.statusFlow()
-                .filter { it.anime.id == successState?.anime?.id }
+                .filter { isDownloadOfScreenEntry(it.anime.id) }
                 .catch { error -> logcat(LogPriority.ERROR, error) }
                 .flowWithLifecycle(lifecycle)
                 .collect {
@@ -668,7 +680,7 @@ class AnimeScreenModel(
 
         screenModelScope.launchIO {
             downloadManager.progressFlow()
-                .filter { it.anime.id == successState?.anime?.id }
+                .filter { isDownloadOfScreenEntry(it.anime.id) }
                 .catch { error -> logcat(LogPriority.ERROR, error) }
                 .flowWithLifecycle(lifecycle)
                 .collect {
@@ -693,9 +705,16 @@ class AnimeScreenModel(
         }
     }
 
-    private fun List<Episode>.toEpisodeListItems(anime: Anime): List<EpisodeList.Item> {
-        val isLocal = anime.isLocal()
+    private suspend fun List<Episode>.toEpisodeListItems(anime: Anime): List<EpisodeList.Item> {
+        // FOX --> merged entries: files are stored under the folder of each episode's own entry
+        val children = if (anime.source == MERGED_SOURCE_ID) {
+            getMergedAnimeById.await(anime.id).associateBy { it.id }
+        } else {
+            emptyMap()
+        }
         return map { episode ->
+            val owner = animeDownloadOwner(anime, children, episode.animeId)
+            val isLocal = owner.isLocal()
             val activeDownload = if (isLocal) {
                 null
             } else {
@@ -707,10 +726,11 @@ class AnimeScreenModel(
                 downloadManager.isEpisodeDownloaded(
                     episode.name,
                     episode.scanlator,
-                    anime.title,
-                    anime.source,
+                    owner.title,
+                    owner.source,
                 )
             }
+            // FOX <--
             val downloadState = when {
                 activeDownload != null -> activeDownload.status
                 downloaded -> AnimeDownload.State.DOWNLOADED
@@ -2068,6 +2088,24 @@ class AnimeScreenModel(
         }
     }
 }
+
+// FOX --> merged entries: downloads live under the folder of the episode's own entry
+internal fun animeDownloadOwner(
+    anime: Anime,
+    children: Map<Long, Anime>,
+    episodeAnimeId: Long,
+): Anime = if (anime.source == MERGED_SOURCE_ID) children[episodeAnimeId] ?: anime else anime
+
+internal fun hasMergedDownloads(
+    anime: Anime,
+    children: List<Anime>,
+    downloadCount: (Anime) -> Int,
+): Boolean = if (anime.source == MERGED_SOURCE_ID) {
+    children.any { downloadCount(it) > 0 }
+} else {
+    downloadCount(anime) > 0
+}
+// FOX <--
 
 @Immutable
 sealed class EpisodeList {
