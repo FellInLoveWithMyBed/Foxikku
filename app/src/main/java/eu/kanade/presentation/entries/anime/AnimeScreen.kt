@@ -66,6 +66,7 @@ import eu.kanade.presentation.entries.DownloadAction
 import eu.kanade.presentation.entries.EntryScreenItem
 import eu.kanade.presentation.entries.anime.components.AnimeActionRow
 import eu.kanade.presentation.entries.anime.components.AnimeEpisodeListItem
+import eu.kanade.presentation.entries.anime.components.AnimeGuideSection
 import eu.kanade.presentation.entries.anime.components.AnimeInfoBox
 import eu.kanade.presentation.entries.anime.components.AnimeSeasonListItem
 import eu.kanade.presentation.entries.anime.components.EpisodeDownloadAction
@@ -80,6 +81,7 @@ import eu.kanade.tachiyomi.animesource.ConfigurableAnimeSource
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
+import eu.kanade.tachiyomi.data.guide.yearFromTimestamp
 import eu.kanade.tachiyomi.source.anime.getNameForAnimeInfo
 import eu.kanade.tachiyomi.ui.browse.anime.extension.details.AnimeSourcePreferencesScreen
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreenModel
@@ -541,6 +543,23 @@ private fun AnimeScreenSmallImpl(
                     }
 
                     item(
+                        key = EntryScreenItem.ANIME_GUIDE,
+                        contentType = EntryScreenItem.ANIME_GUIDE,
+                        span = { GridItemSpan(maxLineSpan) },
+                    ) {
+                        val yearHint = remember(state.episodes) {
+                            yearFromTimestamp(
+                                state.episodes.map { it.episode.dateUpload }.filter { it > 0 }.minOrNull(),
+                            )
+                        }
+                        AnimeGuideSection(
+                            animeTitle = state.anime.title,
+                            yearHint = yearHint,
+                            modifier = Modifier.ignorePadding(offsetGridPaddingPx),
+                        )
+                    }
+
+                    item(
                         key = EntryScreenItem.ITEM_HEADER,
                         contentType = EntryScreenItem.ITEM_HEADER,
                         span = { GridItemSpan(maxLineSpan) },
@@ -859,6 +878,15 @@ fun AnimeScreenLargeImpl(
                                 onRelatedClick = onRelatedAnimeClicked,
                                 onRelatedLongClick = onRelatedAnimeLongClicked,
                                 relatedDisplayMode = relatedAnimeDisplayMode,
+                            )
+                            val guideYearHint = remember(state.episodes) {
+                                yearFromTimestamp(
+                                    state.episodes.map { it.episode.dateUpload }.filter { it > 0 }.minOrNull(),
+                                )
+                            }
+                            AnimeGuideSection(
+                                animeTitle = state.anime.title,
+                                yearHint = guideYearHint,
                             )
                         }
                     },

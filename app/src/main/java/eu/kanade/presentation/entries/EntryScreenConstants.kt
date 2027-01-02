@@ -24,4 +24,8 @@ enum class EntryScreenItem {
     // FOX --> related manga suggestions, ported from Komikku/Anikku
     RELATED_MANGAS,
     // FOX <--
+
+    // FOX --> parents guide and cast, ported from Nuvio
+    ANIME_GUIDE,
+    // FOX <--
 }
