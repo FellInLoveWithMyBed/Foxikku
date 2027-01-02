@@ -22,6 +22,7 @@ import eu.kanade.core.util.addOrRemove
 import eu.kanade.core.util.insertSeparators
 import eu.kanade.domain.entries.manga.interactor.GetExcludedScanlators
 import eu.kanade.domain.entries.manga.interactor.SetExcludedScanlators
+import eu.kanade.domain.entries.manga.interactor.SmartSearchMerge
 import eu.kanade.domain.entries.manga.interactor.UpdateManga
 import eu.kanade.domain.entries.manga.model.chaptersFiltered
 import eu.kanade.domain.entries.manga.model.downloadedFilter
@@ -49,6 +50,7 @@ import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.source.CatalogueSource
 import eu.kanade.tachiyomi.source.MangaSource
+import eu.kanade.tachiyomi.source.manga.MergedMangaSource
 import eu.kanade.tachiyomi.source.manga.isLocalOrStub
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.ui.entries.manga.RelatedManga.Companion.isLoading
@@ -59,6 +61,7 @@ import eu.kanade.tachiyomi.util.MangaUpdateMutex
 import eu.kanade.tachiyomi.util.chapter.getNextUnread
 import eu.kanade.tachiyomi.util.removeCovers
 import eu.kanade.tachiyomi.util.system.toast
+import exh.source.MERGED_SOURCE_ID
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.async
@@ -90,6 +93,7 @@ import tachiyomi.domain.entries.applyFilter
 import tachiyomi.domain.entries.manga.interactor.GetDuplicateLibraryManga
 import tachiyomi.domain.entries.manga.interactor.GetManga
 import tachiyomi.domain.entries.manga.interactor.GetMangaWithChapters
+import tachiyomi.domain.entries.manga.interactor.GetMergedMangaById
 import tachiyomi.domain.entries.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.entries.manga.interactor.ResetCustomMangaInfo
 import tachiyomi.domain.entries.manga.interactor.SetCustomMangaInfo
@@ -100,6 +104,7 @@ import tachiyomi.domain.entries.manga.model.MangaCover
 import tachiyomi.domain.entries.manga.model.asMangaCover
 import tachiyomi.domain.entries.manga.repository.MangaRepository
 import tachiyomi.domain.items.chapter.interactor.GetChaptersByMangaId
+import tachiyomi.domain.items.chapter.interactor.GetMergedChaptersByMangaId
 import tachiyomi.domain.items.chapter.interactor.SetMangaDefaultChapterFlags
 import tachiyomi.domain.items.chapter.interactor.UpdateChapter
 import tachiyomi.domain.items.chapter.model.Chapter
@@ -151,6 +156,11 @@ class MangaScreenModel(
     private val updateChapter: UpdateChapter = Injekt.get(),
     private val updateManga: UpdateManga = Injekt.get(),
     private val getChaptersByMangaId: GetChaptersByMangaId = Injekt.get(),
+    // FOX --> merged entries
+    private val getMergedChaptersByMangaId: GetMergedChaptersByMangaId = Injekt.get(),
+    private val getMergedMangaById: GetMergedMangaById = Injekt.get(),
+    private val smartSearchMerge: SmartSearchMerge = Injekt.get(),
+    // FOX <--
     private val syncChaptersWithSource: SyncChaptersWithSource = Injekt.get(),
     private val getCategories: GetMangaCategories = Injekt.get(),
     private val getTracks: GetMangaTracks = Injekt.get(),
@@ -224,11 +234,18 @@ class MangaScreenModel(
 
     init {
         screenModelScope.launchIO {
-            combine(
-                getMangaAndChapters.subscribe(mangaId, applyScanlatorFilter = true).distinctUntilChanged(),
-                downloadCache.changes,
-                downloadManager.queueState,
-            ) { mangaAndChapters, _, _ -> mangaAndChapters }
+            getMangaAndChapters.subscribe(mangaId, applyScanlatorFilter = true)
+                // FOX --> merged entries: the chapter list contains all entries in the merge
+                .combine(
+                    getMergedChaptersByMangaId.subscribe(mangaId, dedupe = true, applyFilter = true),
+                ) { mangaAndChapters, mergedChapters ->
+                    val (manga, chapters) = mangaAndChapters
+                    if (manga.source == MERGED_SOURCE_ID) manga to mergedChapters else manga to chapters
+                }
+                .distinctUntilChanged()
+                // FOX <--
+                .combine(downloadCache.changes) { mangaAndChapters, _ -> mangaAndChapters }
+                .combine(downloadManager.queueState) { mangaAndChapters, _ -> mangaAndChapters }
                 .flowWithLifecycle(lifecycle)
                 .collectLatest { (manga, chapters) ->
                     updateSuccessState {
@@ -266,8 +283,15 @@ class MangaScreenModel(
 
         screenModelScope.launchIO {
             val manga = getMangaAndChapters.awaitManga(mangaId)
-            val chapters = getMangaAndChapters.awaitChapters(mangaId, applyScanlatorFilter = true)
-                .toChapterListItems(manga)
+            // FOX --> merged entries
+            val chapters = (
+                if (manga.source == MERGED_SOURCE_ID) {
+                    getMergedChaptersByMangaId.await(mangaId, dedupe = true, applyFilter = true)
+                } else {
+                    getMangaAndChapters.awaitChapters(mangaId, applyScanlatorFilter = true)
+                }
+                ).toChapterListItems(manga)
+            // FOX <--
 
             if (!manga.favorite) {
                 setMangaDefaultChapterFlags.await(manga)
@@ -515,8 +539,24 @@ class MangaScreenModel(
      */
     private fun deleteDownloads() {
         val state = successState ?: return
-        downloadManager.deleteManga(state.manga, state.source)
+        // FOX --> merged entries delete the downloads of each entry in the merge
+        if (state.manga.source == MERGED_SOURCE_ID) {
+            screenModelScope.launchIO {
+                getMergedMangaById.await(state.manga.id).forEach { child ->
+                    downloadManager.deleteManga(child, Injekt.get<MangaSourceManager>().getOrStub(child.source))
+                }
+            }
+        } else {
+            downloadManager.deleteManga(state.manga, state.source)
+        }
+        // FOX <--
     }
+
+    // FOX --> merged entries, ported from Komikku
+    suspend fun smartSearchMerge(manga: Manga, originalMangaId: Long): Manga {
+        return smartSearchMerge.smartSearchMerge(manga, originalMangaId)
+    }
+    // FOX <--
 
     /**
      * Get user categories.
@@ -665,6 +705,17 @@ class MangaScreenModel(
     private suspend fun fetchChaptersFromSource(manualFetch: Boolean = false) {
         val state = successState ?: return
         try {
+            // FOX --> merged entries fetch the chapters of every entry in the merge
+            if (state.source is MergedMangaSource) {
+                val newChapters = withIOContext {
+                    state.source.fetchChaptersAndSync(state.manga, fetchWindow = Pair(0, 0)).newChapters
+                }
+                if (manualFetch) {
+                    downloadNewChapters(newChapters)
+                }
+                return
+            }
+            // FOX <--
             withIOContext {
                 // FOX --> one combined call, so extensions built for extensions-lib 1.6 work
                 val knownChapters = getChaptersByMangaId.await(state.manga.id)
@@ -938,7 +989,19 @@ class MangaScreenModel(
      */
     private fun downloadChapters(chapters: List<Chapter>) {
         val manga = successState?.manga ?: return
-        downloadManager.downloadChapters(manga, chapters)
+        // FOX --> merged entries download each chapter into the folder of its own entry
+        if (manga.source == MERGED_SOURCE_ID) {
+            screenModelScope.launchIO {
+                val children = getMergedMangaById.await(manga.id).associateBy { it.id }
+                chapters.groupBy { it.mangaId }.forEach { (mangaId, childChapters) ->
+                    val child = children[mangaId] ?: return@forEach
+                    downloadManager.downloadChapters(child, childChapters)
+                }
+            }
+        } else {
+            downloadManager.downloadChapters(manga, chapters)
+        }
+        // FOX <--
         toggleAllSelection(false)
     }
 
@@ -965,11 +1028,25 @@ class MangaScreenModel(
         screenModelScope.launchNonCancellable {
             try {
                 successState?.let { state ->
-                    downloadManager.deleteChapters(
-                        chapters,
-                        state.manga,
-                        state.source,
-                    )
+                    // FOX --> merged entries delete from the folder of each chapter's own entry
+                    if (state.manga.source == MERGED_SOURCE_ID) {
+                        val children = getMergedMangaById.await(state.manga.id).associateBy { it.id }
+                        chapters.groupBy { it.mangaId }.forEach { (mangaId, childChapters) ->
+                            val child = children[mangaId] ?: return@forEach
+                            downloadManager.deleteChapters(
+                                childChapters,
+                                child,
+                                Injekt.get<MangaSourceManager>().getOrStub(child.source),
+                            )
+                        }
+                    } else {
+                        downloadManager.deleteChapters(
+                            chapters,
+                            state.manga,
+                            state.source,
+                        )
+                    }
+                    // FOX <--
                 }
             } catch (e: Throwable) {
                 logcat(LogPriority.ERROR, e)

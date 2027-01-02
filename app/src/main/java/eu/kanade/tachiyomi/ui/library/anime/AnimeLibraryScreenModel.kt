@@ -15,6 +15,7 @@ import eu.kanade.core.preference.asState
 import eu.kanade.core.util.fastFilterNot
 import eu.kanade.core.util.fastPartition
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.domain.entries.anime.interactor.SmartSearchMerge
 import eu.kanade.domain.entries.anime.interactor.UpdateAnime
 import eu.kanade.domain.items.episode.interactor.SetSeenStatus
 import eu.kanade.presentation.components.SEARCH_DEBOUNCE_MILLIS
@@ -31,6 +32,7 @@ import eu.kanade.tachiyomi.ui.library.hasActiveLibraryFilters
 import eu.kanade.tachiyomi.util.episode.getNextUnseen
 import eu.kanade.tachiyomi.util.removeBackgrounds
 import eu.kanade.tachiyomi.util.removeCovers
+import exh.source.MERGED_SOURCE_ID
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.mutate
@@ -59,11 +61,13 @@ import tachiyomi.domain.category.anime.interactor.GetVisibleAnimeCategories
 import tachiyomi.domain.category.anime.interactor.SetAnimeCategories
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.entries.anime.interactor.GetLibraryAnime
+import tachiyomi.domain.entries.anime.interactor.GetMergedAnimeById
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.anime.model.AnimeUpdate
 import tachiyomi.domain.entries.applyFilter
 import tachiyomi.domain.history.anime.interactor.GetNextEpisodes
 import tachiyomi.domain.items.episode.interactor.GetEpisodesByAnimeId
+import tachiyomi.domain.items.episode.interactor.GetMergedEpisodesByAnimeId
 import tachiyomi.domain.items.episode.model.Episode
 import tachiyomi.domain.library.anime.LibraryAnime
 import tachiyomi.domain.library.anime.model.AnimeLibrarySort
@@ -89,6 +93,12 @@ class AnimeLibraryScreenModel(
     private val getCategories: GetVisibleAnimeCategories = Injekt.get(),
     private val getTracksPerAnime: GetTracksPerAnime = Injekt.get(),
     private val getNextEpisodes: GetNextEpisodes = Injekt.get(),
+    // FOX --> merged entries
+    private val getMergedEpisodesByAnimeId: GetMergedEpisodesByAnimeId = Injekt.get(),
+    private val getMergedAnimeById: GetMergedAnimeById = Injekt.get(),
+    private val smartSearchMerge: SmartSearchMerge = Injekt.get(),
+    private val deleteAnimeByMergeId: tachiyomi.domain.entries.anime.interactor.DeleteAnimeByMergeId = Injekt.get(),
+    // FOX <--
     private val getEpisodesByAnimeId: GetEpisodesByAnimeId = Injekt.get(),
     private val setSeenStatus: SetSeenStatus = Injekt.get(),
     private val updateAnime: UpdateAnime = Injekt.get(),
@@ -525,22 +535,69 @@ class AnimeLibraryScreenModel(
     private fun downloadUnseenEpisodes(animes: List<Anime>, amount: Int?) {
         screenModelScope.launchNonCancellable {
             animes.forEach { anime ->
-                val episodes = getNextEpisodes.await(anime.id)
-                    .fastFilterNot { episode ->
-                        downloadManager.getQueuedDownloadOrNull(episode.id) != null ||
-                            downloadManager.isEpisodeDownloaded(
-                                episode.name,
-                                episode.scanlator,
-                                anime.title,
-                                anime.source,
-                            )
-                    }
-                    .let { if (amount != null) it.take(amount) else it }
+                // FOX --> merged entries download each episode into the folder of its own entry
+                if (anime.source == MERGED_SOURCE_ID) {
+                    val children = getMergedAnimeById.await(anime.id).associateBy { it.id }
+                    getMergedEpisodesByAnimeId.await(anime.id)
+                        .filterNot { it.seen }
+                        .sortedByDescending { it.sourceOrder }
+                        .fastFilterNot { episode ->
+                            val child = children[episode.animeId]
+                            child == null ||
+                                downloadManager.getQueuedDownloadOrNull(episode.id) != null ||
+                                downloadManager.isEpisodeDownloaded(
+                                    episode.name,
+                                    episode.scanlator,
+                                    child.title,
+                                    child.source,
+                                )
+                        }
+                        .let { if (amount != null) it.take(amount) else it }
+                        .groupBy { it.animeId }
+                        .forEach { (animeId, childEpisodes) ->
+                            val child = children[animeId] ?: return@forEach
+                            downloadManager.downloadEpisodes(child, childEpisodes)
+                        }
+                } else {
+                    val episodes = getNextEpisodes.await(anime.id)
+                        .fastFilterNot { episode ->
+                            downloadManager.getQueuedDownloadOrNull(episode.id) != null ||
+                                downloadManager.isEpisodeDownloaded(
+                                    episode.name,
+                                    episode.scanlator,
+                                    anime.title,
+                                    anime.source,
+                                )
+                        }
+                        .let { if (amount != null) it.take(amount) else it }
 
-                downloadManager.downloadEpisodes(anime, episodes)
+                    downloadManager.downloadEpisodes(anime, episodes)
+                }
+                // FOX <--
             }
         }
     }
+
+    // FOX --> merged entries, ported from Komikku
+
+    /**
+     * Merges the selected entries: the first merged entry in the selection is the target, or the
+     * first selected entry starts a new merged entry.
+     */
+    suspend fun smartSearchMerge(selectedAnimes: List<Anime>): Long? {
+        val mergedAnime = selectedAnimes.firstOrNull { it.source == MERGED_SOURCE_ID }?.let { listOf(it) }
+            ?: emptyList()
+        val mergingAnimes = selectedAnimes.fastFilterNot { it.source == MERGED_SOURCE_ID }
+        val toMergeAnimes = mergedAnime + mergingAnimes
+        if (toMergeAnimes.size <= 1) return null
+
+        var mergingAnimeId = toMergeAnimes.first().id
+        for (anime in toMergeAnimes.drop(1)) {
+            mergingAnimeId = smartSearchMerge.smartSearchMerge(anime, mergingAnimeId).id
+        }
+        return mergingAnimeId
+    }
+    // FOX <--
 
     /**
      * Marks animes' episodes seen status.
@@ -570,6 +627,11 @@ class AnimeLibraryScreenModel(
             val animeToDelete = animeList.distinctBy { it.id }
 
             if (deleteFromLibrary) {
+                // FOX --> removing a merged entry from the library releases the entries in the merge
+                animeToDelete
+                    .filter { it.source == MERGED_SOURCE_ID }
+                    .forEach { deleteAnimeByMergeId.await(it.id) }
+                // FOX <--
                 val toDelete = animeToDelete.map {
                     it.removeCovers(coverCache)
                     it.removeBackgrounds(backgroundCache)

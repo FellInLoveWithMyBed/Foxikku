@@ -28,11 +28,13 @@ import eu.kanade.tachiyomi.data.library.UpdateErrorStores
 import eu.kanade.tachiyomi.data.library.decideAutoLibraryJob
 import eu.kanade.tachiyomi.data.library.updateEntriesCatching
 import eu.kanade.tachiyomi.data.notification.Notifications
+import eu.kanade.tachiyomi.source.anime.MergedAnimeSource
 import eu.kanade.tachiyomi.util.storage.getUriCompat
 import eu.kanade.tachiyomi.util.system.createFileInCacheDir
 import eu.kanade.tachiyomi.util.system.isConnectedToWifi
 import eu.kanade.tachiyomi.util.system.isRunning
 import eu.kanade.tachiyomi.util.system.workManager
+import exh.source.MERGED_SOURCE_ID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -308,16 +310,31 @@ class AnimeLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
                                             progressCount,
                                             anime,
                                         ) {
-                                            val newEpisodes = updateAnime(anime, fetchWindow)
-                                                .sortedByDescending { it.sourceOrder }
+                                            // FOX --> merged entries update each entry in the merge
+                                            val mergedResult = if (anime.source == MERGED_SOURCE_ID) {
+                                                (sourceManager.getOrStub(anime.source) as? MergedAnimeSource)
+                                                    ?.fetchEpisodesAndSync(anime, fetchWindow)
+                                            } else {
+                                                null
+                                            }
+                                            val newEpisodes =
+                                                (mergedResult?.newEpisodes ?: updateAnime(anime, fetchWindow))
+                                                    .sortedByDescending { it.sourceOrder }
 
                                             if (newEpisodes.isNotEmpty()) {
-                                                val episodesToDownload =
-                                                    filterEpisodesForDownload.await(anime, newEpisodes)
+                                                if (mergedResult != null) {
+                                                    if (mergedResult.hasDownloads) {
+                                                        hasDownloads.set(true)
+                                                    }
+                                                } else {
+                                                    val episodesToDownload =
+                                                        filterEpisodesForDownload.await(anime, newEpisodes)
 
-                                                if (episodesToDownload.isNotEmpty()) {
-                                                    hasDownloads.set(true)
+                                                    if (episodesToDownload.isNotEmpty()) {
+                                                        hasDownloads.set(true)
+                                                    }
                                                 }
+                                                // FOX <--
 
                                                 libraryPreferences.newAnimeUpdatesCount()
                                                     .getAndSet { it + newEpisodes.size }

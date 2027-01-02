@@ -30,6 +30,7 @@ import eu.kanade.tachiyomi.data.library.UpdateErrorStores
 import eu.kanade.tachiyomi.data.library.decideAutoLibraryJob
 import eu.kanade.tachiyomi.data.library.updateEntriesCatching
 import eu.kanade.tachiyomi.data.notification.Notifications
+import eu.kanade.tachiyomi.source.manga.MergedMangaSource
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import eu.kanade.tachiyomi.util.MangaUpdateMutex
@@ -38,6 +39,7 @@ import eu.kanade.tachiyomi.util.system.createFileInCacheDir
 import eu.kanade.tachiyomi.util.system.isConnectedToWifi
 import eu.kanade.tachiyomi.util.system.isRunning
 import eu.kanade.tachiyomi.util.system.workManager
+import exh.source.MERGED_SOURCE_ID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -291,16 +293,31 @@ class MangaLibraryUpdateJob(private val context: Context, workerParams: WorkerPa
                                             progressCount,
                                             manga,
                                         ) {
-                                            val newChapters = updateManga(manga, fetchWindow)
-                                                .sortedByDescending { it.sourceOrder }
+                                            // FOX --> merged entries update each entry in the merge
+                                            val mergedResult = if (manga.source == MERGED_SOURCE_ID) {
+                                                (sourceManager.getOrStub(manga.source) as? MergedMangaSource)
+                                                    ?.fetchChaptersAndSync(manga, fetchWindow)
+                                            } else {
+                                                null
+                                            }
+                                            val newChapters =
+                                                (mergedResult?.newChapters ?: updateManga(manga, fetchWindow))
+                                                    .sortedByDescending { it.sourceOrder }
 
                                             if (newChapters.isNotEmpty()) {
-                                                val chaptersToDownload =
-                                                    filterChaptersForDownload.await(manga, newChapters)
-                                                if (chaptersToDownload.isNotEmpty()) {
-                                                    downloadChapters(manga, chaptersToDownload)
-                                                    hasDownloads.set(true)
+                                                if (mergedResult != null) {
+                                                    if (mergedResult.hasDownloads) {
+                                                        hasDownloads.set(true)
+                                                    }
+                                                } else {
+                                                    val chaptersToDownload =
+                                                        filterChaptersForDownload.await(manga, newChapters)
+                                                    if (chaptersToDownload.isNotEmpty()) {
+                                                        downloadChapters(manga, chaptersToDownload)
+                                                        hasDownloads.set(true)
+                                                    }
                                                 }
+                                                // FOX <--
                                                 libraryPreferences.newMangaUpdatesCount()
                                                     .getAndSet { it + newChapters.size }
 

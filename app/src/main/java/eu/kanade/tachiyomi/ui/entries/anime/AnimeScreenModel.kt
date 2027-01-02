@@ -15,6 +15,7 @@ import cafe.adriel.voyager.core.model.screenModelScope
 import eu.kanade.core.util.addOrRemove
 import eu.kanade.core.util.insertSeparators
 import eu.kanade.domain.entries.anime.interactor.SetAnimeViewerFlags
+import eu.kanade.domain.entries.anime.interactor.SmartSearchMerge
 import eu.kanade.domain.entries.anime.interactor.SyncRelatedAnimeWithSource
 import eu.kanade.domain.entries.anime.interactor.UpdateAnime
 import eu.kanade.domain.entries.anime.model.downloadedFilter
@@ -40,6 +41,7 @@ import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
 import eu.kanade.tachiyomi.data.torrent.service.TorrentServerService
 import eu.kanade.tachiyomi.data.track.EnhancedAnimeTracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
+import eu.kanade.tachiyomi.source.anime.MergedAnimeSource
 import eu.kanade.tachiyomi.source.anime.isSourceForTorrents
 import eu.kanade.tachiyomi.ui.entries.anime.track.AnimeTrackItem
 import eu.kanade.tachiyomi.ui.player.settings.GesturePreferences
@@ -48,6 +50,7 @@ import eu.kanade.tachiyomi.util.AniChartApi
 import eu.kanade.tachiyomi.util.episode.getNextUnseen
 import eu.kanade.tachiyomi.util.removeCovers
 import eu.kanade.tachiyomi.util.system.toast
+import exh.source.MERGED_SOURCE_ID
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException
@@ -82,6 +85,7 @@ import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.download.service.DownloadPreferences
 import tachiyomi.domain.entries.anime.interactor.GetAnimeWithEpisodesAndSeasons
 import tachiyomi.domain.entries.anime.interactor.GetDuplicateLibraryAnime
+import tachiyomi.domain.entries.anime.interactor.GetMergedAnimeById
 import tachiyomi.domain.entries.anime.interactor.GetRelatedAnime
 import tachiyomi.domain.entries.anime.interactor.SetAnimeEpisodeFlags
 import tachiyomi.domain.entries.anime.interactor.SetAnimeSeasonFlags
@@ -91,6 +95,7 @@ import tachiyomi.domain.entries.anime.model.NoSeasonsException
 import tachiyomi.domain.entries.anime.repository.AnimeRepository
 import tachiyomi.domain.entries.applyFilter
 import tachiyomi.domain.items.episode.interactor.GetEpisodesByAnimeId
+import tachiyomi.domain.items.episode.interactor.GetMergedEpisodesByAnimeId
 import tachiyomi.domain.items.episode.interactor.SetAnimeDefaultEpisodeFlags
 import tachiyomi.domain.items.episode.interactor.UpdateEpisode
 import tachiyomi.domain.items.episode.model.Episode
@@ -158,6 +163,11 @@ class AnimeScreenModel(
     private val setAnimeCategories: SetAnimeCategories = Injekt.get(),
     private val animeRepository: AnimeRepository = Injekt.get(),
     private val getEpisodesByAnimeId: GetEpisodesByAnimeId = Injekt.get(),
+    // FOX --> merged entries
+    private val getMergedEpisodesByAnimeId: GetMergedEpisodesByAnimeId = Injekt.get(),
+    private val getMergedAnimeById: GetMergedAnimeById = Injekt.get(),
+    private val smartSearchMerge: SmartSearchMerge = Injekt.get(),
+    // FOX <--
     private val filterEpisodesForDownload: FilterEpisodesForDownload = Injekt.get(),
     private val updateAnimeFromRemote: UpdateAnimeFromRemote = Injekt.get(),
     private val torrentServerUtils: TorrentServerUtils = Injekt.get(),
@@ -215,11 +225,22 @@ class AnimeScreenModel(
 
     init {
         screenModelScope.launchIO {
-            combine(
-                getAnimeAndEpisodesAndSeasons.subscribe(animeId).distinctUntilChanged(),
-                downloadCache.changes,
-                downloadManager.queueState,
-            ) { animeAndEpisodesAndSeasons, _, _ -> animeAndEpisodesAndSeasons }
+            getAnimeAndEpisodesAndSeasons.subscribe(animeId)
+                // FOX --> merged entries: the episode list contains all entries in the merge
+                .combine(
+                    getMergedEpisodesByAnimeId.subscribe(animeId),
+                ) { animeAndEpisodesAndSeasons, mergedEpisodes ->
+                    val (anime, _, seasons) = animeAndEpisodesAndSeasons
+                    if (anime.source == MERGED_SOURCE_ID) {
+                        Triple(anime, mergedEpisodes, seasons)
+                    } else {
+                        animeAndEpisodesAndSeasons
+                    }
+                }
+                .distinctUntilChanged()
+                // FOX <--
+                .combine(downloadCache.changes) { animeAndEpisodesAndSeasons, _ -> animeAndEpisodesAndSeasons }
+                .combine(downloadManager.queueState) { animeAndEpisodesAndSeasons, _ -> animeAndEpisodesAndSeasons }
                 .flowWithLifecycle(lifecycle)
                 .collectLatest { (anime, episodes, seasons) ->
                     updateSuccessState {
@@ -241,8 +262,15 @@ class AnimeScreenModel(
             val episodes = if (anime.fetchType == FetchType.Seasons) {
                 emptyList()
             } else {
-                getAnimeAndEpisodesAndSeasons.awaitEpisodes(animeId)
-                    .toEpisodeListItems(anime)
+                // FOX --> merged entries
+                (
+                    if (anime.source == MERGED_SOURCE_ID) {
+                        getMergedEpisodesByAnimeId.await(animeId)
+                    } else {
+                        getAnimeAndEpisodesAndSeasons.awaitEpisodes(animeId)
+                    }
+                    ).toEpisodeListItems(anime)
+                // FOX <--
             }
 
             val seasons = if (anime.fetchType == FetchType.Episodes) {
@@ -329,6 +357,12 @@ class AnimeScreenModel(
         try {
             // FOX --> run the merge on IO, not on the main thread
             withIOContext {
+                // FOX --> merged entries fetch the episodes of every entry in the merge
+                if (state.source is MergedAnimeSource) {
+                    state.source.fetchEpisodesAndSync(state.anime, fetchWindow = Pair(0, 0))
+                    return@withIOContext
+                }
+                // FOX <--
                 when (state.anime.fetchType) {
                     FetchType.Episodes -> {
                         val update = updateAnimeFromRemote.awaitEpisodesUpdate(
@@ -526,7 +560,17 @@ class AnimeScreenModel(
      */
     private fun deleteDownloads() {
         val state = successState ?: return
-        downloadManager.deleteAnime(state.anime, state.source)
+        // FOX --> merged entries delete the downloads of each entry in the merge
+        if (state.anime.source == MERGED_SOURCE_ID) {
+            screenModelScope.launchIO {
+                getMergedAnimeById.await(state.anime.id).forEach { child ->
+                    downloadManager.deleteAnime(child, sourceManager.getOrStub(child.source))
+                }
+            }
+        } else {
+            downloadManager.deleteAnime(state.anime, state.source)
+        }
+        // FOX <--
     }
 
     /**
@@ -783,7 +827,14 @@ class AnimeScreenModel(
     }
 
     suspend fun getNextUnseenEpisode(anime: Anime): Episode? {
-        return getEpisodesByAnimeId.await(anime.id).getNextUnseen(anime, downloadManager)
+        // FOX --> merged entries
+        val episodes = if (anime.source == MERGED_SOURCE_ID) {
+            getMergedEpisodesByAnimeId.await(anime.id)
+        } else {
+            getEpisodesByAnimeId.await(anime.id)
+        }
+        return episodes.getNextUnseen(anime, downloadManager)
+        // FOX <--
     }
 
     /**
@@ -988,9 +1039,27 @@ class AnimeScreenModel(
         video: Video? = null,
     ) {
         val anime = successState?.anime ?: return
-        downloadManager.downloadEpisodes(anime, episodes, true, alt, video)
+        // FOX --> merged entries download each episode into the folder of its own entry
+        if (anime.source == MERGED_SOURCE_ID) {
+            screenModelScope.launchIO {
+                val children = getMergedAnimeById.await(anime.id).associateBy { it.id }
+                episodes.groupBy { it.animeId }.forEach { (animeId, childEpisodes) ->
+                    val child = children[animeId] ?: return@forEach
+                    downloadManager.downloadEpisodes(child, childEpisodes, true, alt, video)
+                }
+            }
+        } else {
+            downloadManager.downloadEpisodes(anime, episodes, true, alt, video)
+        }
+        // FOX <--
         toggleAllSelection(false)
     }
+
+    // FOX --> merged entries, ported from Komikku
+    suspend fun smartSearchMerge(anime: Anime, originalAnimeId: Long): Anime {
+        return smartSearchMerge.smartSearchMerge(anime, originalAnimeId)
+    }
+    // FOX <--
 
     /**
      * Bookmarks the given list of episodes.
@@ -1029,11 +1098,25 @@ class AnimeScreenModel(
         screenModelScope.launchNonCancellable {
             try {
                 successState?.let { state ->
-                    downloadManager.deleteEpisodes(
-                        episodes,
-                        state.anime,
-                        state.source,
-                    )
+                    // FOX --> merged entries delete from the folder of each episode's own entry
+                    if (state.anime.source == MERGED_SOURCE_ID) {
+                        val children = getMergedAnimeById.await(state.anime.id).associateBy { it.id }
+                        episodes.groupBy { it.animeId }.forEach { (animeId, childEpisodes) ->
+                            val child = children[animeId] ?: return@forEach
+                            downloadManager.deleteEpisodes(
+                                childEpisodes,
+                                child,
+                                sourceManager.getOrStub(child.source),
+                            )
+                        }
+                    } else {
+                        downloadManager.deleteEpisodes(
+                            episodes,
+                            state.anime,
+                            state.source,
+                        )
+                    }
+                    // FOX <--
                 }
             } catch (e: Throwable) {
                 logcat(LogPriority.ERROR, e)
