@@ -35,6 +35,7 @@ import tachiyomi.i18n.fox.action_delete_merge
 import tachiyomi.i18n.fox.merged_download_new
 import tachiyomi.i18n.fox.merged_edit_settings
 import tachiyomi.i18n.fox.merged_get_updates
+import tachiyomi.i18n.fox.merged_info_entry
 import tachiyomi.i18n.fox.merged_priority
 import tachiyomi.i18n.fox.merged_sort_mode
 import tachiyomi.i18n.fox.merged_sort_mode_highest_episode
@@ -79,6 +80,11 @@ fun MergedSettingsDialog(
         title = { Text(text = stringResource(FXMR.strings.merged_edit_settings)) },
         text = {
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    text = stringResource(FXMR.strings.merged_info_entry),
+                    style = MaterialTheme.typography.titleSmall,
+                    modifier = Modifier.padding(bottom = 4.dp),
+                )
                 entries.forEachIndexed { index, entry ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),

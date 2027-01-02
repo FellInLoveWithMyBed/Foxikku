@@ -260,8 +260,6 @@
     <string name="action_merge_with_another">Merge with another</string>
     <string name="action_merge_selected">Merge selected</string>
     <string name="merge_unknown_entry">Unknown entry %d</string>
-    <string name="merged_entry">Merged</string>
-    <string name="merged_entries">Merged entries</string>
     <string name="merged_info_entry">Entry with info</string>
     <string name="merged_download_new">Download new</string>
     <string name="merged_get_updates">Get updates</string>
@@ -274,7 +272,6 @@
     <string name="merged_sort_mode_highest_episode">Highest episode number</string>
     <string name="merged_priority">Priority</string>
     <string name="merged_edit_settings">Edit merge settings</string>
-    <string name="merged_delete">Remove from merge</string>
     <string name="action_delete_merge">Remove entry from merge</string>
     <!-- FOX <-->
 </resources>
