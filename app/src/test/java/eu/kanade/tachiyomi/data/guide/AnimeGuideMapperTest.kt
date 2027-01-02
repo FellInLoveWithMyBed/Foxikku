@@ -116,7 +116,14 @@ class AnimeGuideMapperTest {
         val candidates = listOf(
             ImdbTitle("tt2560140", "tvSeries", "Attack on Titan", "Shingeki no kyojin", 2013, 2023),
             ImdbTitle("tt6450560", "movie", "Attack on Titan", "Attack on Titan", null, null),
-            ImdbTitle("tt33175825", "movie", "Attack on Titan: The Last Attack", "Shingeki no Kyojin: The Last Attack", 2024, null),
+            ImdbTitle(
+                "tt33175825",
+                "movie",
+                "Attack on Titan: The Last Attack",
+                "Shingeki no Kyojin: The Last Attack",
+                2024,
+                null,
+            ),
         )
 
         matchImdbId("Attack on Titan", 2013, candidates) shouldBe "tt2560140"

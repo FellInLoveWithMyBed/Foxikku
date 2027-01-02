@@ -26,6 +26,7 @@ class PlayerPreferences(
 
     // FOX --> parents guide overlay, ported from Nuvio
     fun showParentsGuide() = preferenceStore.getBoolean("pref_player_show_parents_guide", false)
+
     // FOX <--
     fun rememberPlayerBrightness() = preferenceStore.getBoolean("pref_remember_brightness", false)
     fun playerBrightnessValue() = preferenceStore.getFloat("player_brightness_value", -1.0F)

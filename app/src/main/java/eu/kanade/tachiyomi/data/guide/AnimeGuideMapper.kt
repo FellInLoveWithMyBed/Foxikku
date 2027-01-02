@@ -128,4 +128,3 @@ internal fun yearFromTimestamp(timestamp: Long?): Int? {
     val millis = if (value < 100_000_000_000L) value * 1000L else value
     return Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).year
 }
-
