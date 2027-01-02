@@ -28,6 +28,8 @@ import eu.kanade.domain.track.anime.interactor.TrackEpisode
 import eu.kanade.domain.track.model.AutoTrackState
 import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.presentation.entries.DownloadAction
+import eu.kanade.presentation.entries.anime.MergeAnimeCandidate
+import eu.kanade.presentation.entries.anime.MergedSettingsEntry
 import eu.kanade.presentation.entries.anime.components.EpisodeDownloadAction
 import eu.kanade.presentation.util.formattedMessage
 import eu.kanade.tachiyomi.animesource.AnimeSource
@@ -83,14 +85,19 @@ import tachiyomi.domain.category.anime.interactor.GetAnimeCategories
 import tachiyomi.domain.category.anime.interactor.SetAnimeCategories
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.download.service.DownloadPreferences
+import tachiyomi.domain.entries.anime.interactor.DeleteAnimeMergeById
 import tachiyomi.domain.entries.anime.interactor.GetAnimeWithEpisodesAndSeasons
 import tachiyomi.domain.entries.anime.interactor.GetDuplicateLibraryAnime
 import tachiyomi.domain.entries.anime.interactor.GetMergedAnimeById
+import tachiyomi.domain.entries.anime.interactor.GetMergedAnimeReferencesById
 import tachiyomi.domain.entries.anime.interactor.GetRelatedAnime
 import tachiyomi.domain.entries.anime.interactor.SetAnimeEpisodeFlags
 import tachiyomi.domain.entries.anime.interactor.SetAnimeSeasonFlags
+import tachiyomi.domain.entries.anime.interactor.UpdateMergedAnimeSettings
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.entries.anime.model.AnimeRelationGroup
+import tachiyomi.domain.entries.anime.model.MergeAnimeSettingsUpdate
+import tachiyomi.domain.entries.anime.model.MergedAnimeReference
 import tachiyomi.domain.entries.anime.model.NoSeasonsException
 import tachiyomi.domain.entries.anime.repository.AnimeRepository
 import tachiyomi.domain.entries.applyFilter
@@ -122,6 +129,8 @@ import tachiyomi.i18n.aniyomi.no_seasons_error
 import tachiyomi.i18n.aniyomi.season_settings_updated
 import tachiyomi.i18n.aniyomi.snack_add_to_anime_library
 import tachiyomi.i18n.aniyomi.trackers_updated_summary_anime
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.merge_unknown_entry
 import tachiyomi.i18n.internal_error
 import tachiyomi.i18n.track_error
 import tachiyomi.source.local.entries.anime.isLocal
@@ -166,6 +175,9 @@ class AnimeScreenModel(
     // FOX --> merged entries
     private val getMergedEpisodesByAnimeId: GetMergedEpisodesByAnimeId = Injekt.get(),
     private val getMergedAnimeById: GetMergedAnimeById = Injekt.get(),
+    private val getMergedAnimeReferencesById: GetMergedAnimeReferencesById = Injekt.get(),
+    private val updateMergedAnimeSettings: UpdateMergedAnimeSettings = Injekt.get(),
+    private val deleteAnimeMergeById: DeleteAnimeMergeById = Injekt.get(),
     private val smartSearchMerge: SmartSearchMerge = Injekt.get(),
     // FOX <--
     private val filterEpisodesForDownload: FilterEpisodesForDownload = Injekt.get(),
@@ -1059,6 +1071,184 @@ class AnimeScreenModel(
     suspend fun smartSearchMerge(anime: Anime, originalAnimeId: Long): Anime {
         return smartSearchMerge.smartSearchMerge(anime, originalAnimeId)
     }
+
+    fun showMergeDialog() {
+        val state = successState ?: return
+        if (state.anime.source == MERGED_SOURCE_ID) {
+            updateSuccessState { it.copy(dialog = Dialog.MergedSettings()) }
+            screenModelScope.launchIO {
+                reloadMergedSettings(state.anime.id)
+            }
+        } else {
+            screenModelScope.launchIO {
+                val candidates = getDuplicateLibraryAnime.await(state.anime)
+                    .filterNot { it.id == state.anime.id || it.source == MERGED_SOURCE_ID }
+                    .map { MergeAnimeCandidate(it, sourceManager.getOrStub(it.source).toString()) }
+                updateSuccessState { it.copy(dialog = Dialog.MergeAnime(state.anime, candidates)) }
+            }
+        }
+    }
+
+    fun mergeWith(anime: Anime, duplicate: Anime, onMerged: (Anime) -> Unit) {
+        screenModelScope.launchIO {
+            val merged = smartSearchMerge.smartSearchMerge(duplicate, anime.id)
+            updateSuccessState { it.copy(dialog = null) }
+            withUIContext { onMerged(merged) }
+        }
+    }
+
+    fun setMergedInfoEntry(entryId: Long) {
+        val state = successState ?: return
+        val dialog = state.dialog as? Dialog.MergedSettings ?: return
+        screenModelScope.launchIO {
+            updateMergedAnimeSettings.awaitAll(
+                dialog.entries.map { entry ->
+                    MergeAnimeSettingsUpdate(
+                        id = entry.id,
+                        isInfoAnime = entry.id == entryId,
+                        getEpisodeUpdates = null,
+                        episodePriority = null,
+                        downloadEpisodes = null,
+                        episodeSortMode = null,
+                    )
+                },
+            )
+            reloadMergedSettings(state.anime.id)
+        }
+    }
+
+    fun setMergedGetUpdates(entryId: Long, enabled: Boolean) {
+        val state = successState ?: return
+        screenModelScope.launchIO {
+            updateMergedAnimeSettings.await(
+                MergeAnimeSettingsUpdate(
+                    id = entryId,
+                    isInfoAnime = null,
+                    getEpisodeUpdates = enabled,
+                    episodePriority = null,
+                    downloadEpisodes = null,
+                    episodeSortMode = null,
+                ),
+            )
+            reloadMergedSettings(state.anime.id)
+        }
+    }
+
+    fun setMergedDownloadNew(entryId: Long, enabled: Boolean) {
+        val state = successState ?: return
+        screenModelScope.launchIO {
+            updateMergedAnimeSettings.await(
+                MergeAnimeSettingsUpdate(
+                    id = entryId,
+                    isInfoAnime = null,
+                    getEpisodeUpdates = null,
+                    episodePriority = null,
+                    downloadEpisodes = enabled,
+                    episodeSortMode = null,
+                ),
+            )
+            reloadMergedSettings(state.anime.id)
+        }
+    }
+
+    fun setMergedSortMode(sortMode: Int) {
+        val state = successState ?: return
+        screenModelScope.launchIO {
+            val marker = getMergedAnimeReferencesById.await(state.anime.id)
+                .firstOrNull { it.animeSourceId == MERGED_SOURCE_ID } ?: return@launchIO
+            updateMergedAnimeSettings.await(
+                MergeAnimeSettingsUpdate(
+                    id = marker.id,
+                    isInfoAnime = null,
+                    getEpisodeUpdates = null,
+                    episodePriority = null,
+                    downloadEpisodes = null,
+                    episodeSortMode = sortMode,
+                ),
+            )
+            reloadMergedSettings(state.anime.id)
+        }
+    }
+
+    fun moveMergedEntryPriority(entryId: Long, up: Boolean) {
+        val state = successState ?: return
+        val dialog = state.dialog as? Dialog.MergedSettings ?: return
+        val index = dialog.entries.indexOfFirst { it.id == entryId }
+        val target = if (up) index - 1 else index + 1
+        if (index == -1 || target !in dialog.entries.indices) return
+        val reordered = dialog.entries.toMutableList().apply { add(target, removeAt(index)) }
+        screenModelScope.launchIO {
+            updateMergedAnimeSettings.awaitAll(
+                reordered.mapIndexed { priority, entry ->
+                    MergeAnimeSettingsUpdate(
+                        id = entry.id,
+                        isInfoAnime = null,
+                        getEpisodeUpdates = null,
+                        episodePriority = priority,
+                        downloadEpisodes = null,
+                        episodeSortMode = null,
+                    )
+                },
+            )
+            reloadMergedSettings(state.anime.id)
+        }
+    }
+
+    fun removeMergedEntry(entryId: Long) {
+        val state = successState ?: return
+        val dialog = state.dialog as? Dialog.MergedSettings ?: return
+        val wasInfo = dialog.entries.firstOrNull { it.id == entryId }?.isInfo == true
+        screenModelScope.launchIO {
+            deleteAnimeMergeById.await(entryId)
+            if (wasInfo) {
+                val next = getMergedAnimeReferencesById.await(state.anime.id)
+                    .filterNot { it.animeSourceId == MERGED_SOURCE_ID }
+                    .minByOrNull { it.episodePriority }
+                if (next != null) {
+                    updateMergedAnimeSettings.await(
+                        MergeAnimeSettingsUpdate(
+                            id = next.id,
+                            isInfoAnime = true,
+                            getEpisodeUpdates = null,
+                            episodePriority = null,
+                            downloadEpisodes = null,
+                            episodeSortMode = null,
+                        ),
+                    )
+                }
+            }
+            reloadMergedSettings(state.anime.id)
+        }
+    }
+
+    private suspend fun loadMergedSettings(animeId: Long): Dialog.MergedSettings {
+        val references = getMergedAnimeReferencesById.await(animeId)
+        val animes = getMergedAnimeById.await(animeId).associateBy { it.id }
+        val sortMode = references.firstOrNull { it.animeSourceId == MERGED_SOURCE_ID }?.episodeSortMode
+            ?: MergedAnimeReference.EPISODE_SORT_NONE
+        val entries = references
+            .filterNot { it.animeSourceId == MERGED_SOURCE_ID }
+            .sortedWith(compareBy({ it.episodePriority }, { it.id }))
+            .map { reference ->
+                MergedSettingsEntry(
+                    id = reference.id,
+                    title = reference.animeId?.let { animes[it]?.title }
+                        ?: context.stringResource(FXMR.strings.merge_unknown_entry, reference.animeId ?: 0L),
+                    sourceName = sourceManager.getOrStub(reference.animeSourceId).toString(),
+                    isInfo = reference.isInfoAnime,
+                    getUpdates = reference.getEpisodeUpdates,
+                    downloadNew = reference.downloadEpisodes,
+                )
+            }
+        return Dialog.MergedSettings(entries = entries, sortMode = sortMode)
+    }
+
+    private suspend fun reloadMergedSettings(animeId: Long) {
+        val dialog = loadMergedSettings(animeId)
+        updateSuccessState {
+            if (it.dialog is Dialog.MergedSettings) it.copy(dialog = dialog) else it
+        }
+    }
     // FOX <--
 
     /**
@@ -1682,6 +1872,15 @@ class AnimeScreenModel(
         ) : Dialog
         data class DeleteEpisodes(val episodes: List<Episode>) : Dialog
         data class DuplicateAnime(val anime: Anime, val duplicate: Anime) : Dialog
+
+        // FOX --> merged entries
+        data class MergeAnime(val anime: Anime, val candidates: List<MergeAnimeCandidate>) : Dialog
+        data class MergedSettings(
+            val entries: List<MergedSettingsEntry> = emptyList(),
+            val sortMode: Int = MergedAnimeReference.EPISODE_SORT_NONE,
+        ) : Dialog
+
+        // FOX <--
         data class Migrate(val newAnime: Anime, val oldAnime: Anime) : Dialog
         data class SetAnimeFetchInterval(val anime: Anime) : Dialog
         data class ShowQualities(val episode: Episode, val anime: Anime, val source: AnimeSource) : Dialog

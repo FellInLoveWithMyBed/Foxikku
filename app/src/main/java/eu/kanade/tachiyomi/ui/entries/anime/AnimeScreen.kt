@@ -33,6 +33,8 @@ import eu.kanade.presentation.entries.anime.AnimeScreen
 import eu.kanade.presentation.entries.anime.DuplicateAnimeDialog
 import eu.kanade.presentation.entries.anime.EpisodeOptionsDialogScreen
 import eu.kanade.presentation.entries.anime.EpisodeSettingsDialog
+import eu.kanade.presentation.entries.anime.MergeAnimeDialog
+import eu.kanade.presentation.entries.anime.MergedSettingsDialog
 import eu.kanade.presentation.entries.anime.SeasonSettingsDialog
 import eu.kanade.presentation.entries.anime.components.AnimeImagesDialog
 import eu.kanade.presentation.entries.components.DeleteItemsDialog
@@ -207,6 +209,9 @@ class AnimeScreen(
             }.takeIf { successState.anime.favorite },
             changeAnimeSkipIntro = screenModel::showAnimeSkipIntroDialog
                 .takeIf { successState.anime.favorite && successState.anime.fetchType == FetchType.Episodes },
+            // FOX --> merged entries
+            onMergeClicked = screenModel::showMergeDialog,
+            // FOX <--
             onMultiBookmarkClicked = screenModel::bookmarkEpisodes,
             onMultiFillermarkClicked = screenModel::fillermarkEpisodes,
             onMultiMarkAsSeenClicked = screenModel::markEpisodesSeen,
@@ -278,6 +283,35 @@ class AnimeScreen(
                     },
                 )
             }
+
+            // FOX --> merged entries
+            is AnimeScreenModel.Dialog.MergeAnime -> {
+                MergeAnimeDialog(
+                    candidates = dialog.candidates,
+                    onDismissRequest = onDismissRequest,
+                    onMerge = { duplicate ->
+                        screenModel.mergeWith(dialog.anime, duplicate) { merged ->
+                            navigator.replace(AnimeScreen(merged.id))
+                        }
+                    },
+                )
+            }
+
+            is AnimeScreenModel.Dialog.MergedSettings -> {
+                MergedSettingsDialog(
+                    entries = dialog.entries,
+                    sortMode = dialog.sortMode,
+                    onDismissRequest = onDismissRequest,
+                    onSelectInfo = screenModel::setMergedInfoEntry,
+                    onToggleGetUpdates = screenModel::setMergedGetUpdates,
+                    onToggleDownloadNew = screenModel::setMergedDownloadNew,
+                    onMovePriority = screenModel::moveMergedEntryPriority,
+                    onSortModeChange = screenModel::setMergedSortMode,
+                    onRemoveEntry = screenModel::removeMergedEntry,
+                )
+            }
+
+            // FOX <--
 
             is AnimeScreenModel.Dialog.Migrate -> {
                 MigrateAnimeDialog(

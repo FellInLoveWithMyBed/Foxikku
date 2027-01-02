@@ -88,6 +88,7 @@ import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreenModel
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeSeasonItem
 import eu.kanade.tachiyomi.ui.entries.anime.EpisodeList
 import eu.kanade.tachiyomi.util.system.copyToClipboard
+import exh.source.MERGED_SOURCE_ID
 import kotlinx.coroutines.delay
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.items.episode.model.Episode
@@ -148,6 +149,9 @@ fun AnimeScreen(
     onEditFetchIntervalClicked: (() -> Unit)?,
     onMigrateClicked: (() -> Unit)?,
     changeAnimeSkipIntro: (() -> Unit)?,
+    // FOX --> merged entries
+    onMergeClicked: (() -> Unit)?,
+    // FOX <--
 
     // For bottom action menu
     onMultiBookmarkClicked: (List<Episode>, bookmarked: Boolean) -> Unit,
@@ -214,6 +218,7 @@ fun AnimeScreen(
             onEditIntervalClicked = onEditFetchIntervalClicked,
             onMigrateClicked = onMigrateClicked,
             changeAnimeSkipIntro = changeAnimeSkipIntro,
+            onMergeClicked = onMergeClicked,
             onMultiBookmarkClicked = onMultiBookmarkClicked,
             onMultiFillermarkClicked = onMultiFillermarkClicked,
             onMultiMarkAsSeenClicked = onMultiMarkAsSeenClicked,
@@ -259,6 +264,7 @@ fun AnimeScreen(
             onEditIntervalClicked = onEditFetchIntervalClicked,
             changeAnimeSkipIntro = changeAnimeSkipIntro,
             onMigrateClicked = onMigrateClicked,
+            onMergeClicked = onMergeClicked,
             onMultiBookmarkClicked = onMultiBookmarkClicked,
             onMultiFillermarkClicked = onMultiFillermarkClicked,
             onMultiMarkAsSeenClicked = onMultiMarkAsSeenClicked,
@@ -315,6 +321,9 @@ private fun AnimeScreenSmallImpl(
     onEditIntervalClicked: (() -> Unit)?,
     onMigrateClicked: (() -> Unit)?,
     changeAnimeSkipIntro: (() -> Unit)?,
+    // FOX --> merged entries
+    onMergeClicked: (() -> Unit)?,
+    // FOX <--
     onSettingsClicked: (() -> Unit)?,
 
     // For bottom action menu
@@ -519,6 +528,10 @@ private fun AnimeScreenSmallImpl(
                             onTrackingClicked = onTrackingClicked,
                             onEditIntervalClicked = onEditIntervalClicked,
                             onEditCategory = onEditCategoryClicked,
+                            // FOX --> merged entries
+                            onMergeClicked = onMergeClicked,
+                            isMerged = state.anime.source == MERGED_SOURCE_ID,
+                            // FOX <--
                             modifier = Modifier.ignorePadding(offsetGridPaddingPx),
                         )
                     }
@@ -686,6 +699,9 @@ fun AnimeScreenLargeImpl(
     onEditIntervalClicked: (() -> Unit)?,
     onMigrateClicked: (() -> Unit)?,
     changeAnimeSkipIntro: (() -> Unit)?,
+    // FOX --> merged entries
+    onMergeClicked: (() -> Unit)?,
+    // FOX <--
     onSettingsClicked: (() -> Unit)?,
 
     // For bottom action menu
@@ -867,6 +883,10 @@ fun AnimeScreenLargeImpl(
                                 onTrackingClicked = onTrackingClicked,
                                 onEditIntervalClicked = onEditIntervalClicked,
                                 onEditCategory = onEditCategoryClicked,
+                                // FOX --> merged entries
+                                onMergeClicked = onMergeClicked,
+                                isMerged = state.anime.source == MERGED_SOURCE_ID,
+                                // FOX <--
                             )
                             ExpandableAnimeDescription(
                                 defaultExpandState = true,
