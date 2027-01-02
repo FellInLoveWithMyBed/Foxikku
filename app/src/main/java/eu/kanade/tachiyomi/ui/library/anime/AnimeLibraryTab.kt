@@ -36,6 +36,7 @@ import cafe.adriel.voyager.navigator.tab.TabOptions
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.entries.components.LibraryBottomActionMenu
 import eu.kanade.presentation.library.DeleteLibraryEntryDialog
+import eu.kanade.presentation.library.MergeLibraryEntriesDialog
 import eu.kanade.presentation.library.anime.AnimeLibraryContent
 import eu.kanade.presentation.library.anime.AnimeLibrarySettingsDialog
 import eu.kanade.presentation.library.components.LibraryToolbar
@@ -57,6 +58,7 @@ import kotlinx.coroutines.launch
 import mihon.feature.migration.config.MigrationConfigScreen
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
+import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.domain.items.episode.model.Episode
@@ -196,6 +198,13 @@ data object AnimeLibraryTab : Tab {
                         null
                     },
                     // FOX <--
+                    // FOX --> merged entries
+                    onClickMergeSelected = if (state.selection.size > 1) {
+                        screenModel::openMergeAnimeDialog
+                    } else {
+                        null
+                    },
+                    // FOX <--
                 )
             },
             bottomBar = {
@@ -312,6 +321,28 @@ data object AnimeLibraryTab : Tab {
                     isManga = false,
                 )
             }
+
+            // FOX --> merged entries
+            is AnimeLibraryScreenModel.Dialog.MergeAnime -> {
+                MergeLibraryEntriesDialog(
+                    titles = dialog.anime.map { it.title },
+                    onDismissRequest = onDismissRequest,
+                    onConfirm = {
+                        val selected = dialog.anime
+                        screenModel.clearSelection()
+                        scope.launchIO {
+                            val mergedId = screenModel.smartSearchMerge(selected)
+                            if (mergedId != null) {
+                                withUIContext {
+                                    navigator.push(AnimeScreen(mergedId))
+                                }
+                            }
+                        }
+                    },
+                )
+            }
+
+            // FOX <--
 
             null -> {}
         }

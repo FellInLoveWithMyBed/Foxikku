@@ -827,6 +827,13 @@ class AnimeLibraryScreenModel(
         mutableState.update { it.copy(dialog = Dialog.DeleteAnime(nimeList)) }
     }
 
+    // FOX --> merged entries
+    fun openMergeAnimeDialog() {
+        val animeList = state.value.selection.map { it.anime }
+        mutableState.update { it.copy(dialog = Dialog.MergeAnime(animeList)) }
+    }
+    // FOX <--
+
     fun closeDialog() {
         mutableState.update { it.copy(dialog = null) }
     }
@@ -838,6 +845,10 @@ class AnimeLibraryScreenModel(
             val initialSelection: ImmutableList<CheckboxState<Category>>,
         ) : Dialog
         data class DeleteAnime(val anime: List<Anime>) : Dialog
+
+        // FOX --> merged entries
+        data class MergeAnime(val anime: List<Anime>) : Dialog
+        // FOX <--
     }
 
     @Immutable

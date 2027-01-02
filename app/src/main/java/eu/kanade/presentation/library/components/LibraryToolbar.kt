@@ -29,6 +29,7 @@ import tachiyomi.i18n.action_update_category
 import tachiyomi.i18n.action_update_library
 import tachiyomi.i18n.fox.FXMR
 import tachiyomi.i18n.fox.action_clean_titles
+import tachiyomi.i18n.fox.action_merge_selected
 import tachiyomi.i18n.fox.mass_migration_library_action
 import tachiyomi.presentation.core.components.Pill
 import tachiyomi.presentation.core.i18n.stringResource
@@ -53,6 +54,7 @@ fun LibraryToolbar(
     // FOX -->
     onClickMigrateSelected: (() -> Unit)? = null,
     onClickCleanTitles: (() -> Unit)? = null,
+    onClickMergeSelected: (() -> Unit)? = null,
     // FOX <--
 ) = when {
     selectedCount > 0 -> LibrarySelectionToolbar(
@@ -63,6 +65,7 @@ fun LibraryToolbar(
         // FOX -->
         onClickMigrateSelected = onClickMigrateSelected,
         onClickCleanTitles = onClickCleanTitles,
+        onClickMergeSelected = onClickMergeSelected,
         // FOX <--
     )
 
@@ -153,6 +156,7 @@ private fun LibrarySelectionToolbar(
     // FOX -->
     onClickMigrateSelected: (() -> Unit)? = null,
     onClickCleanTitles: (() -> Unit)? = null,
+    onClickMergeSelected: (() -> Unit)? = null,
     // FOX <--
 ) {
     AppBar(
@@ -186,6 +190,14 @@ private fun LibrarySelectionToolbar(
                         AppBar.OverflowAction(
                             title = stringResource(FXMR.strings.mass_migration_library_action),
                             onClick = onClickMigrateSelected,
+                        ),
+                    )
+                }
+                if (onClickMergeSelected != null) {
+                    result = result.add(
+                        AppBar.OverflowAction(
+                            title = stringResource(FXMR.strings.action_merge_selected),
+                            onClick = onClickMergeSelected,
                         ),
                     )
                 }

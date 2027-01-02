@@ -872,6 +872,13 @@ class MangaLibraryScreenModel(
         mutableState.update { it.copy(dialog = Dialog.DeleteManga(mangaList)) }
     }
 
+    // FOX --> merged entries
+    fun openMergeMangaDialog() {
+        val mangaList = state.value.selection.map { it.manga }
+        mutableState.update { it.copy(dialog = Dialog.MergeManga(mangaList)) }
+    }
+    // FOX <--
+
     fun closeDialog() {
         mutableState.update { it.copy(dialog = null) }
     }
@@ -883,6 +890,10 @@ class MangaLibraryScreenModel(
             val initialSelection: ImmutableList<CheckboxState<Category>>,
         ) : Dialog
         data class DeleteManga(val manga: List<Manga>) : Dialog
+
+        // FOX --> merged entries
+        data class MergeManga(val manga: List<Manga>) : Dialog
+        // FOX <--
     }
 
     @Immutable

@@ -37,6 +37,7 @@ import eu.kanade.domain.ui.model.NavStyle
 import eu.kanade.presentation.category.components.ChangeCategoryDialog
 import eu.kanade.presentation.entries.components.LibraryBottomActionMenu
 import eu.kanade.presentation.library.DeleteLibraryEntryDialog
+import eu.kanade.presentation.library.MergeLibraryEntriesDialog
 import eu.kanade.presentation.library.components.LibraryToolbar
 import eu.kanade.presentation.library.manga.MangaLibraryContent
 import eu.kanade.presentation.library.manga.MangaLibrarySettingsDialog
@@ -58,6 +59,7 @@ import kotlinx.coroutines.launch
 import mihon.feature.migration.config.MangaMigrationConfigScreen
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.lang.launchIO
+import tachiyomi.core.common.util.lang.withUIContext
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.library.manga.LibraryManga
@@ -214,6 +216,13 @@ data object MangaLibraryTab : Tab {
                         null
                     },
                     // FOX <--
+                    // FOX --> merged entries
+                    onClickMergeSelected = if (state.selection.size > 1) {
+                        screenModel::openMergeMangaDialog
+                    } else {
+                        null
+                    },
+                    // FOX <--
                 )
             },
             bottomBar = {
@@ -343,6 +352,28 @@ data object MangaLibraryTab : Tab {
                     isManga = true,
                 )
             }
+
+            // FOX --> merged entries
+            is MangaLibraryScreenModel.Dialog.MergeManga -> {
+                MergeLibraryEntriesDialog(
+                    titles = dialog.manga.map { it.title },
+                    onDismissRequest = onDismissRequest,
+                    onConfirm = {
+                        val selected = dialog.manga
+                        screenModel.clearSelection()
+                        scope.launchIO {
+                            val mergedId = screenModel.smartSearchMerge(selected)
+                            if (mergedId != null) {
+                                withUIContext {
+                                    navigator.push(MangaScreen(mergedId))
+                                }
+                            }
+                        }
+                    },
+                )
+            }
+
+            // FOX <--
 
             null -> {}
         }
