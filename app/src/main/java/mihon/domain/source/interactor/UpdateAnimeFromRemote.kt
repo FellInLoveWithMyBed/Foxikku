@@ -90,6 +90,25 @@ class UpdateAnimeFromRemote(
         }
     }
 
+    // FOX --> merged entries: fetch details without syncing episodes (a merged entry has none of its own)
+    suspend fun awaitDetailsUpdate(
+        source: AnimeSource,
+        anime: Anime,
+        manualFetch: Boolean = false,
+    ): Result<Anime> {
+        return try {
+            val update = withIOContext { source.getAnimeDetails(anime.toSAnime()) }
+            awaitUpdateFromSource(anime, update, manualFetch)
+            val updatedAnime = animeRepository.getAnimeById(anime.id)
+            Result.success(updatedAnime)
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            logcat(LogPriority.ERROR, e)
+            Result.failure(e)
+        }
+    }
+    // FOX <--
+
     suspend fun awaitSeasonsUpdate(
         anime: Anime,
         fetchDetails: Boolean = false,

@@ -372,20 +372,12 @@ class AnimeScreenModel(
                 // FOX --> merged entries refresh the info entry and fetch the episodes of every entry
                 val source = state.source
                 if (source is MergedAnimeSource) {
-                    refreshMergedAnime(
+                    fetchMergedAnime(
+                        source = source,
+                        anime = state.anime,
                         fetchDetails = fetchDetails,
-                        updateDetails = {
-                            updateAnimeFromRemote.awaitEpisodesUpdate(
-                                source = source,
-                                anime = state.anime,
-                                fetchDetails = true,
-                                fetchEpisodes = false,
-                                manualFetch = manualFetch,
-                            ).getOrThrow()
-                        },
-                        fetchEpisodes = {
-                            source.fetchEpisodesAndSync(state.anime, fetchWindow = Pair(0, 0))
-                        },
+                        manualFetch = manualFetch,
+                        updateAnimeFromRemote = updateAnimeFromRemote,
                     )
                     return@withIOContext
                 }
@@ -2104,16 +2096,31 @@ class AnimeScreenModel(
     }
 }
 
-// FOX --> merged entries: a refresh also fetches the details of the info entry
-internal suspend fun refreshMergedAnime(
+// FOX --> merged entries: refresh the info entry details, then fetch episodes of every entry
+internal suspend fun fetchMergedAnime(
+    source: MergedAnimeSource,
+    anime: Anime,
     fetchDetails: Boolean,
-    updateDetails: suspend () -> Unit,
-    fetchEpisodes: suspend () -> Unit,
+    manualFetch: Boolean,
+    updateAnimeFromRemote: UpdateAnimeFromRemote,
+    fetchWindow: Pair<Long, Long> = Pair(0, 0),
 ) {
     if (fetchDetails) {
-        updateDetails()
+        try {
+            updateAnimeFromRemote.awaitDetailsUpdate(
+                source = source,
+                anime = anime,
+                manualFetch = manualFetch,
+            ).getOrThrow()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // FOX --> a failing info entry must not block the episode fetch
+            anime.logcat(LogPriority.ERROR, e) { "Failed to refresh merged anime details for ${anime.id}" }
+            // FOX <--
+        }
     }
-    fetchEpisodes()
+    source.fetchEpisodesAndSync(anime, fetchWindow)
 }
 // FOX <--
 
