@@ -38,22 +38,36 @@ class SmartSearchMerge(
         if (originalManga.id == manga.id) return originalManga
 
         // FOX --> a child of a merge keeps its real source, so find the merge that owns it
-        val existingMerge = if (originalManga.source == MERGED_SOURCE_ID) {
+        val originalMerge = if (originalManga.source == MERGED_SOURCE_ID) {
             originalManga
         } else {
             getMergedIdByMangaId.await(originalManga.id)?.let { getManga.await(it) }
         }
-        if (existingMerge != null) {
-            val references = planMergedReferences(
-                existing = getMergedReferencesById.await(existingMerge.id),
-                mergedManga = existingMerge,
-                mangas = listOf(manga),
-                infoMangaId = null,
-            )
-            if (references.isNotEmpty()) {
-                insertMergedReference.awaitAll(references)
+        val duplicateMerge = if (manga.source == MERGED_SOURCE_ID) {
+            manga
+        } else {
+            getMergedIdByMangaId.await(manga.id)?.let { getManga.await(it) }
+        }
+        val targetMerge = originalMerge ?: duplicateMerge
+        if (targetMerge != null) {
+            // a child that already belongs to another merge must not join a second merge
+            val childToAdd = when {
+                originalMerge == null && duplicateMerge != null -> originalManga
+                duplicateMerge == null || duplicateMerge.id == originalMerge?.id -> manga
+                else -> null
             }
-            return existingMerge
+            if (childToAdd != null) {
+                val references = planMergedReferences(
+                    existing = getMergedReferencesById.await(targetMerge.id),
+                    mergedManga = targetMerge,
+                    mangas = listOf(childToAdd),
+                    infoMangaId = null,
+                )
+                if (references.isNotEmpty()) {
+                    insertMergedReference.awaitAll(references)
+                }
+            }
+            return targetMerge
         }
         // FOX <--
 
