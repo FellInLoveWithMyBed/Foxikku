@@ -76,6 +76,8 @@ import tachiyomi.i18n.MR
 import tachiyomi.i18n.action_share
 import tachiyomi.i18n.aniyomi.AYMR
 import tachiyomi.i18n.aniyomi.display_mode_episode
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.share_link_failed
 import tachiyomi.i18n.unknown_error
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.LoadingScreen
@@ -478,8 +480,11 @@ class AnimeScreen(
                 )
             }
         } catch (e: Exception) {
-            // FOX --> an error with no text must still show a message
-            context.toast(e.message ?: context.stringResource(MR.strings.unknown_error))
+            // FOX --> show a Foxikku message, not the raw error text
+            logcat(LogPriority.ERROR, e) { "Could not share the anime link" }
+            val message = runCatching { context.stringResource(FXMR.strings.share_link_failed) }
+                .getOrElse { context.stringResource(MR.strings.unknown_error) }
+            context.toast(message)
             // FOX <--
         }
     }
