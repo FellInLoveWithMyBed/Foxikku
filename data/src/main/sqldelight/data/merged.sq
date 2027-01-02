@@ -24,6 +24,9 @@ CREATE INDEX merged_merge_id_index ON merged(merge_id);
 selectByMergeId:
 SELECT * FROM merged WHERE merge_id = ?;
 
+selectMergeIdByMangaId:
+SELECT merge_id FROM merged WHERE manga_id = ? AND merge_id != manga_id LIMIT 1;
+
 deleteByMergeId:
 DELETE FROM merged WHERE merge_id = ?;
 

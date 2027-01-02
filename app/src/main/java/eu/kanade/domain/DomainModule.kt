@@ -144,6 +144,7 @@ import tachiyomi.domain.entries.anime.interactor.GetLibraryAnime
 import tachiyomi.domain.entries.anime.interactor.GetMergedAnimeById
 import tachiyomi.domain.entries.anime.interactor.GetMergedAnimeForDownloading
 import tachiyomi.domain.entries.anime.interactor.GetMergedAnimeReferencesById
+import tachiyomi.domain.entries.anime.interactor.GetMergedIdByAnimeId
 import tachiyomi.domain.entries.anime.interactor.GetRelatedAnime
 import tachiyomi.domain.entries.anime.interactor.InsertMergedAnimeReference
 import tachiyomi.domain.entries.anime.interactor.NetworkToLocalAnime
@@ -163,6 +164,7 @@ import tachiyomi.domain.entries.manga.interactor.GetManga
 import tachiyomi.domain.entries.manga.interactor.GetMangaByUrlAndSourceId
 import tachiyomi.domain.entries.manga.interactor.GetMangaFavorites
 import tachiyomi.domain.entries.manga.interactor.GetMangaWithChapters
+import tachiyomi.domain.entries.manga.interactor.GetMergedIdByMangaId
 import tachiyomi.domain.entries.manga.interactor.GetMergedMangaById
 import tachiyomi.domain.entries.manga.interactor.GetMergedMangaForDownloading
 import tachiyomi.domain.entries.manga.interactor.GetMergedReferencesById
@@ -309,6 +311,7 @@ class DomainModule : InjektModule {
         addFactory { GetMergedAnimeById(get()) }
         addFactory { GetMergedAnimeForDownloading(get()) }
         addFactory { GetMergedAnimeReferencesById(get()) }
+        addFactory { GetMergedIdByAnimeId(get()) }
         addFactory { InsertMergedAnimeReference(get()) }
         addFactory { UpdateMergedAnimeSettings(get()) }
         addFactory { DeleteAnimeMergeById(get()) }
@@ -321,6 +324,7 @@ class DomainModule : InjektModule {
         addFactory { GetMergedMangaById(get()) }
         addFactory { GetMergedMangaForDownloading(get()) }
         addFactory { GetMergedReferencesById(get()) }
+        addFactory { GetMergedIdByMangaId(get()) }
         addFactory { InsertMergedReference(get()) }
         addFactory { UpdateMergedSettings(get()) }
         addFactory { DeleteMergeById(get()) }

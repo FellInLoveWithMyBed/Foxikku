@@ -6,6 +6,7 @@ import exh.source.MERGED_SOURCE_ID
 import tachiyomi.domain.category.manga.interactor.GetMangaCategories
 import tachiyomi.domain.category.manga.interactor.SetMangaCategories
 import tachiyomi.domain.entries.manga.interactor.GetManga
+import tachiyomi.domain.entries.manga.interactor.GetMergedIdByMangaId
 import tachiyomi.domain.entries.manga.interactor.GetMergedReferencesById
 import tachiyomi.domain.entries.manga.interactor.InsertMergedReference
 import tachiyomi.domain.entries.manga.interactor.NetworkToLocalManga
@@ -17,6 +18,7 @@ import uy.kohesive.injekt.api.get
 // FOX --> merged entries, ported from Komikku (SmartSearchMerge)
 class SmartSearchMerge(
     private val getManga: GetManga = Injekt.get(),
+    private val getMergedIdByMangaId: GetMergedIdByMangaId = Injekt.get(),
     private val getMergedReferencesById: GetMergedReferencesById = Injekt.get(),
     private val insertMergedReference: InsertMergedReference = Injekt.get(),
     private val networkToLocalManga: NetworkToLocalManga = Injekt.get(),
@@ -35,33 +37,25 @@ class SmartSearchMerge(
             ?: throw IllegalArgumentException("Unknown manga $originalMangaId")
         if (originalManga.id == manga.id) return originalManga
 
-        if (originalManga.source == MERGED_SOURCE_ID) {
-            val children = getMergedReferencesById.await(originalMangaId)
-            if (children.any { it.mangaSourceId == manga.source && it.mangaUrl == manga.url }) {
-                return originalManga
-            }
-
-            val references = mutableListOf(
-                MergedMangaReference(
-                    id = -1,
-                    isInfoManga = false,
-                    getChapterUpdates = true,
-                    chapterSortMode = 0,
-                    chapterPriority = 0,
-                    downloadChapters = true,
-                    mergeId = originalManga.id,
-                    mergeUrl = originalManga.url,
-                    mangaId = manga.id,
-                    mangaUrl = manga.url,
-                    mangaSourceId = manga.source,
-                ),
-            )
-            if (children.none { it.mangaSourceId == MERGED_SOURCE_ID }) {
-                references += markerReference(originalManga)
-            }
-            insertMergedReference.awaitAll(references)
-            return originalManga
+        // FOX --> a child of a merge keeps its real source, so find the merge that owns it
+        val existingMerge = if (originalManga.source == MERGED_SOURCE_ID) {
+            originalManga
+        } else {
+            getMergedIdByMangaId.await(originalManga.id)?.let { getManga.await(it) }
         }
+        if (existingMerge != null) {
+            val references = planMergedReferences(
+                existing = getMergedReferencesById.await(existingMerge.id),
+                mergedManga = existingMerge,
+                mangas = listOf(manga),
+                infoMangaId = null,
+            )
+            if (references.isNotEmpty()) {
+                insertMergedReference.awaitAll(references)
+            }
+            return existingMerge
+        }
+        // FOX <--
 
         var mergedManga = Manga.create()
             .copy(
@@ -80,63 +74,78 @@ class SmartSearchMerge(
             )
 
         val existingManga = getManga.await(mergedManga.url, mergedManga.source)
-        if (existingManga != null) {
+        val existingReferences = if (existingManga != null) {
             mergedManga = existingManga
+            getMergedReferencesById.await(existingManga.id)
         } else {
             mergedManga = networkToLocalManga.await(mergedManga)
+            emptyList()
         }
 
         getMangaCategories.await(originalMangaId)
             .let { categories -> setMangaCategories.await(mergedManga.id, categories.map { it.id }) }
 
         insertMergedReference.awaitAll(
-            listOf(
-                MergedMangaReference(
-                    id = -1,
-                    isInfoManga = true,
-                    getChapterUpdates = true,
-                    chapterSortMode = 0,
-                    chapterPriority = 0,
-                    downloadChapters = true,
-                    mergeId = mergedManga.id,
-                    mergeUrl = mergedManga.url,
-                    mangaId = originalManga.id,
-                    mangaUrl = originalManga.url,
-                    mangaSourceId = originalManga.source,
-                ),
-                MergedMangaReference(
-                    id = -1,
-                    isInfoManga = false,
-                    getChapterUpdates = true,
-                    chapterSortMode = 0,
-                    chapterPriority = 0,
-                    downloadChapters = true,
-                    mergeId = mergedManga.id,
-                    mergeUrl = mergedManga.url,
-                    mangaId = manga.id,
-                    mangaUrl = manga.url,
-                    mangaSourceId = manga.source,
-                ),
-                markerReference(mergedManga),
+            planMergedReferences(
+                existing = existingReferences,
+                mergedManga = mergedManga,
+                mangas = listOf(originalManga, manga),
+                infoMangaId = originalManga.id,
             ),
         )
         return mergedManga
     }
+}
 
-    private fun markerReference(mergedManga: Manga): MergedMangaReference {
-        return MergedMangaReference(
-            id = -1,
-            isInfoManga = false,
-            getChapterUpdates = false,
-            chapterSortMode = 0,
-            chapterPriority = -1,
-            downloadChapters = false,
-            mergeId = mergedManga.id,
-            mergeUrl = mergedManga.url,
-            mangaId = mergedManga.id,
-            mangaUrl = mergedManga.url,
-            mangaSourceId = MERGED_SOURCE_ID,
-        )
+// FOX --> merged entries: rows to add for [mangas], skipping children already in the merge
+internal fun planMergedReferences(
+    existing: List<MergedMangaReference>,
+    mergedManga: Manga,
+    mangas: List<Manga>,
+    infoMangaId: Long?,
+): List<MergedMangaReference> {
+    val knownIds = existing.mapNotNull { it.mangaId }.toSet()
+    val knownUrls = existing.map { it.mangaSourceId to it.mangaUrl }.toSet()
+    val references = mangas
+        .filterNot { it.id in knownIds || (it.source to it.url) in knownUrls }
+        .map { manga ->
+            MergedMangaReference(
+                id = -1,
+                isInfoManga = manga.id == infoMangaId,
+                getChapterUpdates = true,
+                chapterSortMode = 0,
+                chapterPriority = 0,
+                downloadChapters = true,
+                mergeId = mergedManga.id,
+                mergeUrl = mergedManga.url,
+                mangaId = manga.id,
+                mangaUrl = manga.url,
+                mangaSourceId = manga.source,
+            )
+        }
+        .toMutableList()
+    if (references.isEmpty()) return references
+    if (existing.none { it.mangaSourceId == MERGED_SOURCE_ID } &&
+        references.none { it.mangaSourceId == MERGED_SOURCE_ID }
+    ) {
+        references += markerReference(mergedManga)
     }
+    return references
+}
+
+private fun markerReference(mergedManga: Manga): MergedMangaReference {
+    return MergedMangaReference(
+        id = -1,
+        isInfoManga = false,
+        getChapterUpdates = false,
+        chapterSortMode = 0,
+        chapterPriority = -1,
+        downloadChapters = false,
+        mergeId = mergedManga.id,
+        mergeUrl = mergedManga.url,
+        mangaId = mergedManga.id,
+        mangaUrl = mergedManga.url,
+        mangaSourceId = MERGED_SOURCE_ID,
+    )
 }
 // FOX <--

@@ -30,6 +30,10 @@ class MangaMergeRepositoryImpl(
         return handler.subscribeToList { mergedQueries.selectByMergeId(id, MergedMangaMapper::map) }
     }
 
+    override suspend fun getMergeIdByMangaId(mangaId: Long): Long? {
+        return handler.awaitOneOrNull { mergedQueries.selectMergeIdByMangaId(mangaId) }
+    }
+
     override suspend fun updateSettings(update: MergeMangaSettingsUpdate): Boolean {
         return try {
             partialUpdate(update)

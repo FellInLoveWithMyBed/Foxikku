@@ -13,6 +13,8 @@ interface AnimeMergeRepository {
 
     suspend fun getReferencesById(id: Long): List<MergedAnimeReference>
 
+    suspend fun getMergeIdByAnimeId(animeId: Long): Long?
+
     suspend fun subscribeReferencesById(id: Long): Flow<List<MergedAnimeReference>>
 
     suspend fun updateSettings(update: MergeAnimeSettingsUpdate): Boolean

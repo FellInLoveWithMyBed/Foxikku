@@ -30,6 +30,10 @@ class AnimeMergeRepositoryImpl(
         return handler.subscribeToList { mergedQueries.selectByMergeId(id, MergedAnimeMapper::map) }
     }
 
+    override suspend fun getMergeIdByAnimeId(animeId: Long): Long? {
+        return handler.awaitOneOrNull { mergedQueries.selectMergeIdByAnimeId(animeId) }
+    }
+
     override suspend fun updateSettings(update: MergeAnimeSettingsUpdate): Boolean {
         return try {
             partialUpdate(update)

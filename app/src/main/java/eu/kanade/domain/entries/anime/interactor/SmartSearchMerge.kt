@@ -8,6 +8,7 @@ import tachiyomi.domain.category.anime.interactor.GetAnimeCategories
 import tachiyomi.domain.category.anime.interactor.SetAnimeCategories
 import tachiyomi.domain.entries.anime.interactor.GetAnime
 import tachiyomi.domain.entries.anime.interactor.GetMergedAnimeReferencesById
+import tachiyomi.domain.entries.anime.interactor.GetMergedIdByAnimeId
 import tachiyomi.domain.entries.anime.interactor.InsertMergedAnimeReference
 import tachiyomi.domain.entries.anime.interactor.NetworkToLocalAnime
 import tachiyomi.domain.entries.anime.model.Anime
@@ -18,6 +19,7 @@ import uy.kohesive.injekt.api.get
 // FOX --> merged entries, ported from Anikku/Komikku (SmartSearchMerge)
 class SmartSearchMerge(
     private val getAnime: GetAnime = Injekt.get(),
+    private val getMergedIdByAnimeId: GetMergedIdByAnimeId = Injekt.get(),
     private val getMergedAnimeReferencesById: GetMergedAnimeReferencesById = Injekt.get(),
     private val insertMergedAnimeReference: InsertMergedAnimeReference = Injekt.get(),
     private val networkToLocalAnime: NetworkToLocalAnime = Injekt.get(),
@@ -36,33 +38,25 @@ class SmartSearchMerge(
             ?: throw IllegalArgumentException("Unknown anime $originalAnimeId")
         if (originalAnime.id == anime.id) return originalAnime
 
-        if (originalAnime.source == MERGED_SOURCE_ID) {
-            val children = getMergedAnimeReferencesById.await(originalAnimeId)
-            if (children.any { it.animeSourceId == anime.source && it.animeUrl == anime.url }) {
-                return originalAnime
-            }
-
-            val references = mutableListOf(
-                MergedAnimeReference(
-                    id = -1,
-                    isInfoAnime = false,
-                    getEpisodeUpdates = true,
-                    episodeSortMode = 0,
-                    episodePriority = 0,
-                    downloadEpisodes = true,
-                    mergeId = originalAnime.id,
-                    mergeUrl = originalAnime.url,
-                    animeId = anime.id,
-                    animeUrl = anime.url,
-                    animeSourceId = anime.source,
-                ),
-            )
-            if (children.none { it.animeSourceId == MERGED_SOURCE_ID }) {
-                references += markerReference(originalAnime)
-            }
-            insertMergedAnimeReference.awaitAll(references)
-            return originalAnime
+        // FOX --> a child of a merge keeps its real source, so find the merge that owns it
+        val existingMerge = if (originalAnime.source == MERGED_SOURCE_ID) {
+            originalAnime
+        } else {
+            getMergedIdByAnimeId.await(originalAnime.id)?.let { getAnime.await(it) }
         }
+        if (existingMerge != null) {
+            val references = planMergedReferences(
+                existing = getMergedAnimeReferencesById.await(existingMerge.id),
+                mergedAnime = existingMerge,
+                animes = listOf(anime),
+                infoAnimeId = null,
+            )
+            if (references.isNotEmpty()) {
+                insertMergedAnimeReference.awaitAll(references)
+            }
+            return existingMerge
+        }
+        // FOX <--
 
         var mergedAnime = Anime.create()
             .copy(
@@ -80,63 +74,78 @@ class SmartSearchMerge(
             )
 
         val existingAnime = getAnime.await(mergedAnime.url, mergedAnime.source)
-        if (existingAnime != null) {
+        val existingReferences = if (existingAnime != null) {
             mergedAnime = existingAnime
+            getMergedAnimeReferencesById.await(existingAnime.id)
         } else {
             mergedAnime = networkToLocalAnime.await(mergedAnime)
+            emptyList()
         }
 
         getAnimeCategories.await(originalAnimeId)
             .let { categories -> setAnimeCategories.await(mergedAnime.id, categories.map { it.id }) }
 
         insertMergedAnimeReference.awaitAll(
-            listOf(
-                MergedAnimeReference(
-                    id = -1,
-                    isInfoAnime = true,
-                    getEpisodeUpdates = true,
-                    episodeSortMode = 0,
-                    episodePriority = 0,
-                    downloadEpisodes = true,
-                    mergeId = mergedAnime.id,
-                    mergeUrl = mergedAnime.url,
-                    animeId = originalAnime.id,
-                    animeUrl = originalAnime.url,
-                    animeSourceId = originalAnime.source,
-                ),
-                MergedAnimeReference(
-                    id = -1,
-                    isInfoAnime = false,
-                    getEpisodeUpdates = true,
-                    episodeSortMode = 0,
-                    episodePriority = 0,
-                    downloadEpisodes = true,
-                    mergeId = mergedAnime.id,
-                    mergeUrl = mergedAnime.url,
-                    animeId = anime.id,
-                    animeUrl = anime.url,
-                    animeSourceId = anime.source,
-                ),
-                markerReference(mergedAnime),
+            planMergedReferences(
+                existing = existingReferences,
+                mergedAnime = mergedAnime,
+                animes = listOf(originalAnime, anime),
+                infoAnimeId = originalAnime.id,
             ),
         )
         return mergedAnime
     }
+}
 
-    private fun markerReference(mergedAnime: Anime): MergedAnimeReference {
-        return MergedAnimeReference(
-            id = -1,
-            isInfoAnime = false,
-            getEpisodeUpdates = false,
-            episodeSortMode = 0,
-            episodePriority = -1,
-            downloadEpisodes = false,
-            mergeId = mergedAnime.id,
-            mergeUrl = mergedAnime.url,
-            animeId = mergedAnime.id,
-            animeUrl = mergedAnime.url,
-            animeSourceId = MERGED_SOURCE_ID,
-        )
+// FOX --> merged entries: rows to add for [animes], skipping children already in the merge
+internal fun planMergedReferences(
+    existing: List<MergedAnimeReference>,
+    mergedAnime: Anime,
+    animes: List<Anime>,
+    infoAnimeId: Long?,
+): List<MergedAnimeReference> {
+    val knownIds = existing.mapNotNull { it.animeId }.toSet()
+    val knownUrls = existing.map { it.animeSourceId to it.animeUrl }.toSet()
+    val references = animes
+        .filterNot { it.id in knownIds || (it.source to it.url) in knownUrls }
+        .map { anime ->
+            MergedAnimeReference(
+                id = -1,
+                isInfoAnime = anime.id == infoAnimeId,
+                getEpisodeUpdates = true,
+                episodeSortMode = 0,
+                episodePriority = 0,
+                downloadEpisodes = true,
+                mergeId = mergedAnime.id,
+                mergeUrl = mergedAnime.url,
+                animeId = anime.id,
+                animeUrl = anime.url,
+                animeSourceId = anime.source,
+            )
+        }
+        .toMutableList()
+    if (references.isEmpty()) return references
+    if (existing.none { it.animeSourceId == MERGED_SOURCE_ID } &&
+        references.none { it.animeSourceId == MERGED_SOURCE_ID }
+    ) {
+        references += markerReference(mergedAnime)
     }
+    return references
+}
+
+private fun markerReference(mergedAnime: Anime): MergedAnimeReference {
+    return MergedAnimeReference(
+        id = -1,
+        isInfoAnime = false,
+        getEpisodeUpdates = false,
+        episodeSortMode = 0,
+        episodePriority = -1,
+        downloadEpisodes = false,
+        mergeId = mergedAnime.id,
+        mergeUrl = mergedAnime.url,
+        animeId = mergedAnime.id,
+        animeUrl = mergedAnime.url,
+        animeSourceId = MERGED_SOURCE_ID,
+    )
 }
 // FOX <--
