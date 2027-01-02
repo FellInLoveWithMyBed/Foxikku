@@ -241,5 +241,19 @@
     <string name="extension_update_unsigned">Update rejected: the extension is not signed</string>
     <string name="extension_update_signature_mismatch">Update rejected: the extension signature does not match the installed extension</string>
     <string name="extension_update_copy_failed">Update failed: could not save the extension file</string>
+    <!-- Parents guide and cast, ported from Nuvio. -->
+    <string name="parents_guide">Parents guide</string>
+    <string name="cast">Cast</string>
+    <string name="guide_nudity">Nudity</string>
+    <string name="guide_violence">Violence</string>
+    <string name="guide_profanity">Profanity</string>
+    <string name="guide_alcohol_drugs">Alcohol and drugs</string>
+    <string name="guide_frightening">Frightening scenes</string>
+    <string name="rating_none">None</string>
+    <string name="rating_mild">Mild</string>
+    <string name="rating_moderate">Moderate</string>
+    <string name="rating_severe">Severe</string>
+    <string name="pref_player_show_parents_guide">Show parents guide</string>
+    <string name="pref_player_show_parents_guide_summary">Show content ratings during playback. Off by default.</string>
     <!-- FOX <-->
 </resources>
