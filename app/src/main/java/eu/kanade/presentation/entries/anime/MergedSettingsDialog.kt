@@ -37,7 +37,7 @@ import tachiyomi.i18n.fox.merged_edit_settings
 import tachiyomi.i18n.fox.merged_get_updates
 import tachiyomi.i18n.fox.merged_info_entry
 import tachiyomi.i18n.fox.merged_priority
-import tachiyomi.i18n.fox.merged_sort_mode
+import tachiyomi.i18n.fox.merged_sort_mode_episodes
 import tachiyomi.i18n.fox.merged_sort_mode_highest_episode
 import tachiyomi.i18n.fox.merged_sort_mode_most_episodes
 import tachiyomi.i18n.fox.merged_sort_mode_none
@@ -167,7 +167,7 @@ fun MergedSettingsDialog(
                     HorizontalDivider()
                 }
                 Text(
-                    text = stringResource(FXMR.strings.merged_sort_mode),
+                    text = stringResource(FXMR.strings.merged_sort_mode_episodes),
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
                 )

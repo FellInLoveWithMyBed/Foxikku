@@ -264,6 +264,7 @@
     <string name="merged_download_new">Download new</string>
     <string name="merged_get_updates">Get updates</string>
     <string name="merged_sort_mode">Chapter sort mode</string>
+    <string name="merged_sort_mode_episodes">Episode sort mode</string>
     <string name="merged_sort_mode_none">No dedupe</string>
     <string name="merged_sort_mode_priority">Priority</string>
     <string name="merged_sort_mode_most">Most chapters</string>
