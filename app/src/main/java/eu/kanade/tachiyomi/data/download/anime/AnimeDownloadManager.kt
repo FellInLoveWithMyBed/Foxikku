@@ -4,6 +4,7 @@ import android.content.Context
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.model.Video
 import eu.kanade.tachiyomi.data.download.anime.model.AnimeDownload
+import eu.kanade.tachiyomi.data.download.findDownloadChild
 import eu.kanade.tachiyomi.util.size
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.asFlow
@@ -399,7 +400,7 @@ class AnimeDownloadManager(
 
         // Assume there's only 1 version of the episode name formats present
         val oldFolder = oldNames.asSequence()
-            .mapNotNull { animeDir.findFile(it) }
+            .mapNotNull { findDownloadChild(animeDir, it) }
             .firstOrNull()
 
         val newName = provider.getEpisodeDirName(newEpisode.name, newEpisode.scanlator)

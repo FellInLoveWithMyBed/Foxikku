@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.data.download.manga
 
 import android.content.Context
+import eu.kanade.tachiyomi.data.download.findDownloadChild
 import eu.kanade.tachiyomi.data.download.manga.model.MangaDownload
 import eu.kanade.tachiyomi.source.MangaSource
 import eu.kanade.tachiyomi.source.model.Page
@@ -382,8 +383,8 @@ class MangaDownloadManager(
         if (oldName == newName) return
 
         val sourceDir = provider.findSourceDir(source) ?: return
-        val oldDir = sourceDir.findFile(oldName)?.takeIf { it.isDirectory } ?: return
-        if (sourceDir.findFile(newName) != null) {
+        val oldDir = findDownloadChild(sourceDir, oldName)?.takeIf { it.isDirectory } ?: return
+        if (findDownloadChild(sourceDir, newName) != null) {
             logcat(LogPriority.WARN) { "Download folder already exists for title: $newName" }
             return
         }
@@ -423,7 +424,7 @@ class MangaDownloadManager(
 
         // Assume there's only 1 version of the chapter name formats present
         val oldDownload = oldNames.asSequence()
-            .mapNotNull { mangaDir.findFile(it) }
+            .mapNotNull { findDownloadChild(mangaDir, it) }
             .firstOrNull() ?: return
 
         var newName = provider.getChapterDirName(newChapter.name, newChapter.scanlator)
