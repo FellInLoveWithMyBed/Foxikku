@@ -16,6 +16,8 @@ import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.player.PlayerActivity
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.action_search_hint
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.deep_link_open_failed
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.EmptyScreen
@@ -53,8 +55,10 @@ class DeepLinkAnimeScreen(
                 }
 
                 is DeepLinkAnimeScreenModel.State.Error -> {
-                    val errorState = state as DeepLinkAnimeScreenModel.State.Error
-                    EmptyScreen(message = errorState.throwable.message ?: "Unknown exception")
+                    EmptyScreen(
+                        stringRes = FXMR.strings.deep_link_open_failed,
+                        modifier = Modifier.padding(contentPadding),
+                    )
                 }
 
                 is DeepLinkAnimeScreenModel.State.Result -> {

@@ -221,6 +221,7 @@
     <string name="pref_show_updating_progress_banner">Show updating progress banner</string>
     <!-- Link opening when no app can handle the link. -->
     <string name="no_app_to_open_link">No app can open this link</string>
+    <string name="deep_link_open_failed">Could not open this link</string>
     <string name="could_not_get_link">Could not get the link</string>
     <!-- Player failure messages. -->
     <string name="player_video_load_failed">Could not load this video. Try another server.</string>
