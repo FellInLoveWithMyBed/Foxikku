@@ -5,11 +5,13 @@ import aniyomi.domain.anime.SeasonDisplayMode
 import eu.kanade.tachiyomi.animesource.model.AnimeUpdateStrategy
 import eu.kanade.tachiyomi.animesource.model.FetchType
 import eu.kanade.tachiyomi.animesource.model.SAnime
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import mihon.core.common.extensions.EMPTY
 import tachiyomi.core.common.preference.TriState
 import java.io.Serializable
 import java.time.Instant
+import kotlin.jvm.Transient
 import kotlin.math.pow
 
 @Immutable
@@ -44,8 +46,20 @@ data class Anime(
     val seasonFlags: Long,
     val seasonNumber: Double,
     val seasonSourceOrder: Long,
+    @Transient
     val memo: JsonObject,
 ) : Serializable {
+
+    // FOX --> memo is a JsonObject, which is not java.io.Serializable. Save it as text so
+    // saved state (Voyager screen args in a Bundle) never fails to parcel an Anime.
+    private val memoSerialized: String? = memo.takeIf { it.isNotEmpty() }?.toString()
+
+    private fun readResolve(): Any = copy(
+        memo = memoSerialized
+            ?.let { Json.parseToJsonElement(it) as? JsonObject }
+            ?: JsonObject.EMPTY,
+    )
+    // FOX <--
 
     val expectedNextUpdate: Instant?
         get() = nextUpdate

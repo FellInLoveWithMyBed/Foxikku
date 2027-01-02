@@ -112,3 +112,12 @@
 -keep class eu.kanade.tachiyomi.animesource.** extends eu.kanade.tachiyomi.animesource.AnimeSource { public protected *; }
 -keep,allowoptimization class eu.kanade.tachiyomi.util.JsoupExtensionsKt { public protected *; }
 # FOX <--
+
+# FOX --> Java serialization of saved state (Voyager screens in a Bundle) needs the
+# serialization hooks of Anime; R8 must not remove or rename them.
+-keepclassmembers class * implements java.io.Serializable {
+    private java.lang.Object readResolve();
+    private void writeObject(java.io.ObjectOutputStream);
+    private void readObject(java.io.ObjectInputStream);
+}
+# FOX <--
