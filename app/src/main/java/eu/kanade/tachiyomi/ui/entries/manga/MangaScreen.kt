@@ -35,6 +35,8 @@ import eu.kanade.presentation.entries.components.SetIntervalDialog
 import eu.kanade.presentation.entries.manga.ChapterSettingsDialog
 import eu.kanade.presentation.entries.manga.DuplicateMangaDialog
 import eu.kanade.presentation.entries.manga.MangaScreen
+import eu.kanade.presentation.entries.manga.MergeMangaDialog
+import eu.kanade.presentation.entries.manga.MergedSettingsDialog
 import eu.kanade.presentation.entries.manga.components.EditMangaDialog
 import eu.kanade.presentation.entries.manga.components.MangaCoverDialog
 import eu.kanade.presentation.entries.manga.components.ScanlatorFilterDialog
@@ -188,6 +190,7 @@ class MangaScreen(
                 onEditFetchIntervalClicked = onEditFetchInterval,
                 // FOX --> custom manga info edit dialog
                 onEditManga = screenModel::showEditMangaDialog,
+                onMergeClicked = screenModel::showMergeDialog,
                 // FOX <--
                 onMigrateClicked = ::openMangaMigrationSearch.takeIf { successState.manga.favorite },
                 onMultiBookmarkClicked = screenModel::bookmarkChapters,
@@ -268,6 +271,32 @@ class MangaScreen(
                     onDismissRequest = onDismissRequest,
                     onSave = screenModel::saveCustomMangaInfo,
                     onReset = screenModel::resetCustomMangaInfo,
+                )
+            }
+
+            is MangaScreenModel.Dialog.MergeManga -> {
+                MergeMangaDialog(
+                    candidates = dialog.candidates,
+                    onDismissRequest = onDismissRequest,
+                    onMerge = { duplicate ->
+                        screenModel.mergeWith(dialog.manga, duplicate) { merged ->
+                            navigator.replace(MangaScreen(merged.id))
+                        }
+                    },
+                )
+            }
+
+            is MangaScreenModel.Dialog.MergedSettings -> {
+                MergedSettingsDialog(
+                    entries = dialog.entries,
+                    sortMode = dialog.sortMode,
+                    onDismissRequest = onDismissRequest,
+                    onSelectInfo = screenModel::setMergedInfoEntry,
+                    onToggleGetUpdates = screenModel::setMergedGetUpdates,
+                    onToggleDownloadNew = screenModel::setMergedDownloadNew,
+                    onMovePriority = screenModel::moveMergedEntryPriority,
+                    onSortModeChange = screenModel::setMergedSortMode,
+                    onRemoveEntry = screenModel::removeMergedEntry,
                 )
             }
 

@@ -75,6 +75,7 @@ import eu.kanade.tachiyomi.ui.browse.manga.extension.details.MangaSourcePreferen
 import eu.kanade.tachiyomi.ui.entries.manga.ChapterList
 import eu.kanade.tachiyomi.ui.entries.manga.MangaScreenModel
 import eu.kanade.tachiyomi.util.system.copyToClipboard
+import exh.source.MERGED_SOURCE_ID
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.items.chapter.model.Chapter
 import tachiyomi.domain.items.chapter.service.missingChaptersCount
@@ -133,6 +134,7 @@ fun MangaScreen(
     onMigrateClicked: (() -> Unit)?,
     // FOX --> custom manga info edit dialog
     onEditManga: (() -> Unit)?,
+    onMergeClicked: (() -> Unit)?,
     // FOX <--
 
     // For bottom action menu
@@ -201,6 +203,7 @@ fun MangaScreen(
             onMigrateClicked = onMigrateClicked,
             // FOX --> custom manga info edit dialog
             onEditManga = onEditManga,
+            onMergeClicked = onMergeClicked,
             // FOX <--
             onMultiBookmarkClicked = onMultiBookmarkClicked,
             onMultiMarkAsReadClicked = onMultiMarkAsReadClicked,
@@ -249,6 +252,7 @@ fun MangaScreen(
             onMigrateClicked = onMigrateClicked,
             // FOX --> custom manga info edit dialog
             onEditManga = onEditManga,
+            onMergeClicked = onMergeClicked,
             // FOX <--
             onMultiBookmarkClicked = onMultiBookmarkClicked,
             onMultiMarkAsReadClicked = onMultiMarkAsReadClicked,
@@ -307,6 +311,7 @@ private fun MangaScreenSmallImpl(
     onMigrateClicked: (() -> Unit)?,
     // FOX --> custom manga info edit dialog
     onEditManga: (() -> Unit)?,
+    onMergeClicked: (() -> Unit)?,
     // FOX <--
     onSettingsClicked: (() -> Unit)?,
 
@@ -506,6 +511,10 @@ private fun MangaScreenSmallImpl(
                             onTrackingClicked = onTrackingClicked,
                             onEditIntervalClicked = onEditIntervalClicked,
                             onEditCategory = onEditCategoryClicked,
+                            // FOX --> merged entries
+                            onMergeClicked = onMergeClicked,
+                            isMerged = state.manga.source == MERGED_SOURCE_ID,
+                            // FOX <--
                         )
                     }
 
@@ -615,6 +624,7 @@ fun MangaScreenLargeImpl(
     onMigrateClicked: (() -> Unit)?,
     // FOX --> custom manga info edit dialog
     onEditManga: (() -> Unit)?,
+    onMergeClicked: (() -> Unit)?,
     // FOX <--
     onSettingsClicked: (() -> Unit)?,
 
@@ -802,6 +812,10 @@ fun MangaScreenLargeImpl(
                             onTrackingClicked = onTrackingClicked,
                             onEditIntervalClicked = onEditIntervalClicked,
                             onEditCategory = onEditCategoryClicked,
+                            // FOX --> merged entries
+                            onMergeClicked = onMergeClicked,
+                            isMerged = state.manga.source == MERGED_SOURCE_ID,
+                            // FOX <--
                         )
                         ExpandableMangaDescription(
                             defaultExpandState = true,

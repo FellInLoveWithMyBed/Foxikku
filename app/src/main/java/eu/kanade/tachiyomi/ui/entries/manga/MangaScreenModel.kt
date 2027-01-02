@@ -40,6 +40,8 @@ import eu.kanade.domain.track.model.AutoTrackState
 import eu.kanade.domain.track.service.TrackPreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.presentation.entries.DownloadAction
+import eu.kanade.presentation.entries.manga.MergeCandidate
+import eu.kanade.presentation.entries.manga.MergedSettingsEntry
 import eu.kanade.presentation.entries.manga.components.ChapterDownloadAction
 import eu.kanade.presentation.util.formattedMessage
 import eu.kanade.tachiyomi.data.download.manga.MangaDownloadCache
@@ -90,17 +92,22 @@ import tachiyomi.domain.category.manga.interactor.GetMangaCategories
 import tachiyomi.domain.category.manga.interactor.SetMangaCategories
 import tachiyomi.domain.category.model.Category
 import tachiyomi.domain.entries.applyFilter
+import tachiyomi.domain.entries.manga.interactor.DeleteMergeById
 import tachiyomi.domain.entries.manga.interactor.GetDuplicateLibraryManga
 import tachiyomi.domain.entries.manga.interactor.GetManga
 import tachiyomi.domain.entries.manga.interactor.GetMangaWithChapters
 import tachiyomi.domain.entries.manga.interactor.GetMergedMangaById
+import tachiyomi.domain.entries.manga.interactor.GetMergedReferencesById
 import tachiyomi.domain.entries.manga.interactor.NetworkToLocalManga
 import tachiyomi.domain.entries.manga.interactor.ResetCustomMangaInfo
 import tachiyomi.domain.entries.manga.interactor.SetCustomMangaInfo
 import tachiyomi.domain.entries.manga.interactor.SetMangaChapterFlags
+import tachiyomi.domain.entries.manga.interactor.UpdateMergedSettings
 import tachiyomi.domain.entries.manga.model.CustomMangaInfo
 import tachiyomi.domain.entries.manga.model.Manga
 import tachiyomi.domain.entries.manga.model.MangaCover
+import tachiyomi.domain.entries.manga.model.MergeMangaSettingsUpdate
+import tachiyomi.domain.entries.manga.model.MergedMangaReference
 import tachiyomi.domain.entries.manga.model.asMangaCover
 import tachiyomi.domain.entries.manga.repository.MangaRepository
 import tachiyomi.domain.items.chapter.interactor.GetChaptersByMangaId
@@ -125,6 +132,8 @@ import tachiyomi.i18n.aniyomi.trackers_updated_summary_manga
 import tachiyomi.i18n.chapter_settings_updated
 import tachiyomi.i18n.confirm_tracker_update
 import tachiyomi.i18n.delete_downloads_for_manga
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.merge_unknown_entry
 import tachiyomi.i18n.internal_error
 import tachiyomi.i18n.no_chapters_error
 import tachiyomi.i18n.track_error
@@ -159,6 +168,9 @@ class MangaScreenModel(
     // FOX --> merged entries
     private val getMergedChaptersByMangaId: GetMergedChaptersByMangaId = Injekt.get(),
     private val getMergedMangaById: GetMergedMangaById = Injekt.get(),
+    private val getMergedReferencesById: GetMergedReferencesById = Injekt.get(),
+    private val updateMergedSettings: UpdateMergedSettings = Injekt.get(),
+    private val deleteMergeById: DeleteMergeById = Injekt.get(),
     private val smartSearchMerge: SmartSearchMerge = Injekt.get(),
     // FOX <--
     private val syncChaptersWithSource: SyncChaptersWithSource = Injekt.get(),
@@ -555,6 +567,186 @@ class MangaScreenModel(
     // FOX --> merged entries, ported from Komikku
     suspend fun smartSearchMerge(manga: Manga, originalMangaId: Long): Manga {
         return smartSearchMerge.smartSearchMerge(manga, originalMangaId)
+    }
+
+    fun showMergeDialog() {
+        val state = successState ?: return
+        if (state.manga.source == MERGED_SOURCE_ID) {
+            updateSuccessState { it.copy(dialog = Dialog.MergedSettings()) }
+            screenModelScope.launchIO {
+                reloadMergedSettings(state.manga.id)
+            }
+        } else {
+            screenModelScope.launchIO {
+                val sourceManager = Injekt.get<MangaSourceManager>()
+                val candidates = getDuplicateLibraryManga.await(state.manga)
+                    .filterNot { it.id == state.manga.id || it.source == MERGED_SOURCE_ID }
+                    .map { MergeCandidate(it, sourceManager.getOrStub(it.source).toString()) }
+                updateSuccessState { it.copy(dialog = Dialog.MergeManga(state.manga, candidates)) }
+            }
+        }
+    }
+
+    fun mergeWith(manga: Manga, duplicate: Manga, onMerged: (Manga) -> Unit) {
+        screenModelScope.launchIO {
+            val merged = smartSearchMerge.smartSearchMerge(duplicate, manga.id)
+            updateSuccessState { it.copy(dialog = null) }
+            withUIContext { onMerged(merged) }
+        }
+    }
+
+    fun setMergedInfoEntry(entryId: Long) {
+        val state = successState ?: return
+        val dialog = state.dialog as? Dialog.MergedSettings ?: return
+        screenModelScope.launchIO {
+            updateMergedSettings.awaitAll(
+                dialog.entries.map { entry ->
+                    MergeMangaSettingsUpdate(
+                        id = entry.id,
+                        isInfoManga = entry.id == entryId,
+                        getChapterUpdates = null,
+                        chapterPriority = null,
+                        downloadChapters = null,
+                        chapterSortMode = null,
+                    )
+                },
+            )
+            reloadMergedSettings(state.manga.id)
+        }
+    }
+
+    fun setMergedGetUpdates(entryId: Long, enabled: Boolean) {
+        val state = successState ?: return
+        screenModelScope.launchIO {
+            updateMergedSettings.await(
+                MergeMangaSettingsUpdate(
+                    id = entryId,
+                    isInfoManga = null,
+                    getChapterUpdates = enabled,
+                    chapterPriority = null,
+                    downloadChapters = null,
+                    chapterSortMode = null,
+                ),
+            )
+            reloadMergedSettings(state.manga.id)
+        }
+    }
+
+    fun setMergedDownloadNew(entryId: Long, enabled: Boolean) {
+        val state = successState ?: return
+        screenModelScope.launchIO {
+            updateMergedSettings.await(
+                MergeMangaSettingsUpdate(
+                    id = entryId,
+                    isInfoManga = null,
+                    getChapterUpdates = null,
+                    chapterPriority = null,
+                    downloadChapters = enabled,
+                    chapterSortMode = null,
+                ),
+            )
+            reloadMergedSettings(state.manga.id)
+        }
+    }
+
+    fun setMergedSortMode(sortMode: Int) {
+        val state = successState ?: return
+        screenModelScope.launchIO {
+            val marker = getMergedReferencesById.await(state.manga.id)
+                .firstOrNull { it.mangaSourceId == MERGED_SOURCE_ID } ?: return@launchIO
+            updateMergedSettings.await(
+                MergeMangaSettingsUpdate(
+                    id = marker.id,
+                    isInfoManga = null,
+                    getChapterUpdates = null,
+                    chapterPriority = null,
+                    downloadChapters = null,
+                    chapterSortMode = sortMode,
+                ),
+            )
+            reloadMergedSettings(state.manga.id)
+        }
+    }
+
+    fun moveMergedEntryPriority(entryId: Long, up: Boolean) {
+        val state = successState ?: return
+        val dialog = state.dialog as? Dialog.MergedSettings ?: return
+        val index = dialog.entries.indexOfFirst { it.id == entryId }
+        val target = if (up) index - 1 else index + 1
+        if (index == -1 || target !in dialog.entries.indices) return
+        val reordered = dialog.entries.toMutableList().apply { add(target, removeAt(index)) }
+        screenModelScope.launchIO {
+            updateMergedSettings.awaitAll(
+                reordered.mapIndexed { priority, entry ->
+                    MergeMangaSettingsUpdate(
+                        id = entry.id,
+                        isInfoManga = null,
+                        getChapterUpdates = null,
+                        chapterPriority = priority,
+                        downloadChapters = null,
+                        chapterSortMode = null,
+                    )
+                },
+            )
+            reloadMergedSettings(state.manga.id)
+        }
+    }
+
+    fun removeMergedEntry(entryId: Long) {
+        val state = successState ?: return
+        val dialog = state.dialog as? Dialog.MergedSettings ?: return
+        val wasInfo = dialog.entries.firstOrNull { it.id == entryId }?.isInfo == true
+        screenModelScope.launchIO {
+            deleteMergeById.await(entryId)
+            if (wasInfo) {
+                val next = getMergedReferencesById.await(state.manga.id)
+                    .filterNot { it.mangaSourceId == MERGED_SOURCE_ID }
+                    .minByOrNull { it.chapterPriority }
+                if (next != null) {
+                    updateMergedSettings.await(
+                        MergeMangaSettingsUpdate(
+                            id = next.id,
+                            isInfoManga = true,
+                            getChapterUpdates = null,
+                            chapterPriority = null,
+                            downloadChapters = null,
+                            chapterSortMode = null,
+                        ),
+                    )
+                }
+            }
+            reloadMergedSettings(state.manga.id)
+        }
+    }
+
+    private suspend fun loadMergedSettings(mangaId: Long): Dialog.MergedSettings {
+        val references = getMergedReferencesById.await(mangaId)
+        val mangas = getMergedMangaById.await(mangaId).associateBy { it.id }
+        val sourceManager = Injekt.get<MangaSourceManager>()
+        val sortMode = references.firstOrNull { it.mangaSourceId == MERGED_SOURCE_ID }?.chapterSortMode
+            ?: MergedMangaReference.CHAPTER_SORT_NONE
+        val entries = references
+            .filterNot { it.mangaSourceId == MERGED_SOURCE_ID }
+            .sortedWith(compareBy({ it.chapterPriority }, { it.id }))
+            .map { reference ->
+                MergedSettingsEntry(
+                    id = reference.id,
+                    title = reference.mangaId?.let { mangas[it]?.title }
+                        ?: context.stringResource(FXMR.strings.merge_unknown_entry, reference.mangaId ?: 0L),
+                    sourceName = sourceManager.getOrStub(reference.mangaSourceId).toString(),
+                    isInfo = reference.isInfoManga,
+                    getUpdates = reference.getChapterUpdates,
+                    downloadNew = reference.downloadChapters,
+                )
+            }
+        return Dialog.MergedSettings(entries = entries, sortMode = sortMode)
+    }
+
+    private suspend fun reloadMergedSettings(mangaId: Long) {
+        val dialog = loadMergedSettings(mangaId)
+        updateSuccessState {
+            if (it.dialog is Dialog.MergedSettings) it.copy(dialog = dialog) else it
+        }
     }
     // FOX <--
 
@@ -1295,6 +1487,14 @@ class MangaScreenModel(
 
         // FOX --> custom manga info edit dialog
         data class EditManga(val manga: Manga) : Dialog
+        // FOX <--
+
+        // FOX --> merged entries
+        data class MergeManga(val manga: Manga, val candidates: List<MergeCandidate>) : Dialog
+        data class MergedSettings(
+            val entries: List<MergedSettingsEntry> = emptyList(),
+            val sortMode: Int = MergedMangaReference.CHAPTER_SORT_NONE,
+        ) : Dialog
         // FOX <--
 
         data class Migrate(val newManga: Manga, val oldManga: Manga) : Dialog
