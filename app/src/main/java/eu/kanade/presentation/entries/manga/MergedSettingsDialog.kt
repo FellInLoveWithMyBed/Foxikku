@@ -25,6 +25,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import tachiyomi.domain.entries.manga.model.MergedMangaReference
@@ -84,12 +86,19 @@ fun MergedSettingsDialog(
                     style = MaterialTheme.typography.titleSmall,
                     modifier = Modifier.padding(bottom = 4.dp),
                 )
+                val infoEntryLabel = stringResource(FXMR.strings.merged_info_entry)
                 entries.forEachIndexed { index, entry ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        RadioButton(selected = entry.isInfo, onClick = { onSelectInfo(entry.id) })
+                        RadioButton(
+                            selected = entry.isInfo,
+                            onClick = { onSelectInfo(entry.id) },
+                            modifier = Modifier.semantics {
+                                contentDescription = infoEntryLabel + ": " + entry.title
+                            },
+                        )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = entry.title,
