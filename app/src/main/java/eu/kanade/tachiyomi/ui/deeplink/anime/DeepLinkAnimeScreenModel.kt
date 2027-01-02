@@ -70,12 +70,18 @@ class DeepLinkAnimeScreenModel(
 
     private suspend fun getEpisodeFromSEpisode(sEpisode: SEpisode, anime: Anime, source: AnimeSource): Episode? {
         val localEpisode = getEpisodeByUrlAndAnimeId.await(sEpisode.url, anime.id)
+        if (localEpisode != null) return localEpisode
 
-        return localEpisode
-            ?: updateAnimeFromRemote.awaitEpisodesUpdate(anime, fetchEpisodes = true)
-                .getOrThrow()
-                .newEpisodes
-                .find { it.url == sEpisode.url }
+        // A failed episode refresh must not hide the anime page. Open the anime and skip the episode.
+        val refreshed = try {
+            updateAnimeFromRemote.awaitEpisodesUpdate(anime, fetchEpisodes = true).getOrThrow()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logcat(LogPriority.WARN, e) { "Failed to refresh episodes for anime deep link" }
+            return null
+        }
+        return refreshed.newEpisodes.find { it.url == sEpisode.url }
     }
 
     private suspend fun getAnimeFromSAnime(sAnime: SAnime, sourceId: Long): Anime {
