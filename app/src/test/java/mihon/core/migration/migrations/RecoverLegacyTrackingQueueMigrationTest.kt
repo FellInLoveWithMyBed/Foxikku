@@ -62,6 +62,9 @@ class RecoverLegacyTrackingQueueMigrationTest {
         result.keys shouldBe emptySet()
         result.manga shouldBe false
         result.anime shouldBe false
+        result.skipped shouldBe listOf(
+            LegacyQueueSkip("7", "track id exists in both manga and anime tables"),
+        )
     }
 
     @Test
@@ -78,5 +81,27 @@ class RecoverLegacyTrackingQueueMigrationTest {
 
         added shouldBe listOf(10L to 2.0)
         result.keys shouldBe setOf("10")
+        result.skipped.map { it.key to it.reason } shouldBe listOf(
+            "9" to "track id not found in manga or anime tracks",
+            "not-a-number" to "invalid track id",
+            "11" to "invalid or non-positive progress",
+        )
+    }
+
+    @Test
+    fun `zero and negative legacy values are reported as not migrated`() {
+        val result = recoverLegacyQueue(
+            items = mapOf("20" to 0f, "21" to -3f),
+            mangaTrackIds = setOf(20L, 21L),
+            animeTrackIds = emptySet(),
+            addManga = { _, _ -> error("must not add") },
+            addAnime = { _, _ -> error("must not add") },
+        )
+
+        result.keys shouldBe emptySet()
+        result.skipped.map { it.key to it.reason } shouldBe listOf(
+            "20" to "invalid or non-positive progress",
+            "21" to "invalid or non-positive progress",
+        )
     }
 }

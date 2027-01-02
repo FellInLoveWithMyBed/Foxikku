@@ -21,8 +21,9 @@ import tachiyomi.domain.track.manga.repository.MangaTrackRepository
 /**
  * The old shared `tracking_queue` file stored only a track id and a progress value. Manga track
  * ids and anime track ids come from different tables and can overlap. A queued value is moved
- * only when its id exists in exactly one of the two track tables. Ambiguous and unknown entries
- * stay in the old file.
+ * only when its id exists in exactly one of the two track tables. Ambiguous, unknown and invalid
+ * entries stay in the old file so we never write progress to the wrong track type. The new
+ * stores do not read that file, so the migration logs each kept entry as not migrated.
  */
 class RecoverLegacyTrackingQueueMigration : Migration {
     override val version = Migration.ALWAYS
@@ -40,20 +41,26 @@ class RecoverLegacyTrackingQueueMigration : Migration {
         return try {
             val mangaIds = mangaRepository.getMangaTracksAsFlow().first().map { it.id }.toSet()
             val animeIds = animeRepository.getAnimeTracksAsFlow().first().map { it.id }.toSet()
-            recoverLegacyQueue(
+            val recovered = recoverLegacyQueue(
                 items = legacy.all,
                 mangaTrackIds = mangaIds,
                 animeTrackIds = animeIds,
                 addManga = mangaStore::addManga,
                 addAnime = animeStore::addAnime,
-            ).also { recovered ->
-                if (recovered.keys.isEmpty()) return false
-                legacy.edit {
-                    recovered.keys.forEach { remove(it) }
+            )
+            recovered.skipped.forEach { skip ->
+                logcat(LogPriority.WARN) {
+                    "Legacy tracking queue entry ${skip.key} was not migrated and stays in the old " +
+                        "file: ${skip.reason}"
                 }
-                if (recovered.manga) DelayedMangaTrackingUpdateJob.setupTask(context)
-                if (recovered.anime) DelayedAnimeTrackingUpdateJob.setupTask(context)
-            }.keys.isNotEmpty()
+            }
+            if (recovered.keys.isEmpty()) return false
+            legacy.edit {
+                recovered.keys.forEach { remove(it) }
+            }
+            if (recovered.manga) DelayedMangaTrackingUpdateJob.setupTask(context)
+            if (recovered.anime) DelayedAnimeTrackingUpdateJob.setupTask(context)
+            true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -67,7 +74,14 @@ class RecoverLegacyTrackingQueueMigration : Migration {
     }
 }
 
-internal data class RecoveredLegacyQueue(val keys: Set<String>, val manga: Boolean, val anime: Boolean)
+internal data class LegacyQueueSkip(val key: String, val reason: String)
+
+internal data class RecoveredLegacyQueue(
+    val keys: Set<String>,
+    val manga: Boolean,
+    val anime: Boolean,
+    val skipped: List<LegacyQueueSkip>,
+)
 
 internal fun recoverLegacyQueue(
     items: Map<String, *>,
@@ -77,27 +91,48 @@ internal fun recoverLegacyQueue(
     addAnime: (Long, Double) -> Unit,
 ): RecoveredLegacyQueue {
     val recoveredKeys = mutableSetOf<String>()
+    val skipped = mutableListOf<LegacyQueueSkip>()
     var manga = false
     var anime = false
 
     items.forEach { (rawKey, rawValue) ->
-        val trackId = rawKey.toLongOrNull() ?: return@forEach
-        val progress = legacyQueueProgress(rawValue) ?: return@forEach
+        val trackId = rawKey.toLongOrNull()
+        if (trackId == null) {
+            skipped += LegacyQueueSkip(rawKey, "invalid track id")
+            return@forEach
+        }
+        val progress = legacyQueueProgress(rawValue)
+        if (progress == null) {
+            skipped += LegacyQueueSkip(rawKey, "invalid or non-positive progress")
+            return@forEach
+        }
         val inManga = trackId in mangaTrackIds
         val inAnime = trackId in animeTrackIds
-        if (inManga == inAnime) return@forEach
+        when {
+            inManga && inAnime -> {
+                skipped += LegacyQueueSkip(rawKey, "track id exists in both manga and anime tables")
+                return@forEach
+            }
 
-        if (inManga) {
-            addManga(trackId, progress)
-            manga = true
-        } else {
-            addAnime(trackId, progress)
-            anime = true
+            !inManga && !inAnime -> {
+                skipped += LegacyQueueSkip(rawKey, "track id not found in manga or anime tracks")
+                return@forEach
+            }
+
+            inManga -> {
+                addManga(trackId, progress)
+                manga = true
+            }
+
+            else -> {
+                addAnime(trackId, progress)
+                anime = true
+            }
         }
         recoveredKeys += rawKey
     }
 
-    return RecoveredLegacyQueue(recoveredKeys, manga, anime)
+    return RecoveredLegacyQueue(recoveredKeys, manga, anime, skipped)
 }
 
 internal fun legacyQueueProgress(value: Any?): Double? {
