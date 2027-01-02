@@ -219,10 +219,13 @@
     <string name="pref_show_restoring_progress_banner">Show restoring progress banner</string>
     <string name="pref_show_syncing_progress_banner">Show syncing progress banner</string>
     <string name="pref_show_updating_progress_banner">Show updating progress banner</string>
+    <!-- Global search and migration search: a source had no results. -->
+    <string name="global_search_no_results">No results found</string>
     <!-- Link opening when no app can handle the link. -->
     <string name="no_app_to_open_link">No app can open this link</string>
     <string name="deep_link_open_failed">Could not open this link</string>
     <string name="could_not_get_link">Could not get the link</string>
+    <string name="share_link_failed">Could not share the link</string>
     <!-- Player failure messages. -->
     <string name="player_video_load_failed">Could not load this video. Try another server.</string>
     <string name="player_videos_load_failed">Could not load the videos for this episode</string>

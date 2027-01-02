@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import eu.kanade.presentation.browse.GlobalSearchErrorResultItem
 import eu.kanade.presentation.browse.GlobalSearchLoadingResultItem
 import eu.kanade.presentation.browse.GlobalSearchResultItem
+import eu.kanade.presentation.browse.globalSearchErrorMessage
 import eu.kanade.presentation.browse.manga.components.BulkFavoriteMangaDialogs
 import eu.kanade.presentation.browse.manga.components.GlobalMangaSearchCardRow
 import eu.kanade.presentation.browse.manga.components.GlobalMangaSearchToolbar
@@ -22,7 +23,10 @@ import eu.kanade.tachiyomi.ui.browse.manga.source.globalsearch.MangaSearchScreen
 import eu.kanade.tachiyomi.ui.browse.manga.source.globalsearch.MangaSourceFilter
 import eu.kanade.tachiyomi.util.system.LocaleHelper
 import tachiyomi.domain.entries.manga.model.Manga
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.global_search_no_results
 import tachiyomi.presentation.core.components.material.Scaffold
+import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
 fun GlobalMangaSearchScreen(
@@ -156,7 +160,10 @@ internal fun GlobalSearchContent(
 
                         is MangaSearchItemResult.Error -> {
                             GlobalSearchErrorResultItem(
-                                message = result.throwable.message,
+                                message = globalSearchErrorMessage(
+                                    result.throwable,
+                                    stringResource(FXMR.strings.global_search_no_results),
+                                ),
                                 onRetry = { onRetrySource(source) },
                             )
                         }

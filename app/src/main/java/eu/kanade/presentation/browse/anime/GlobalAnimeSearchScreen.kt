@@ -14,6 +14,7 @@ import eu.kanade.presentation.browse.GlobalSearchResultItem
 import eu.kanade.presentation.browse.anime.components.BulkFavoriteAnimeDialogs
 import eu.kanade.presentation.browse.anime.components.GlobalAnimeSearchCardRow
 import eu.kanade.presentation.browse.anime.components.GlobalAnimeSearchToolbar
+import eu.kanade.presentation.browse.globalSearchErrorMessage
 import eu.kanade.presentation.components.BulkSelectionToolbar
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.ui.browse.anime.BulkFavoriteAnimeScreenModel
@@ -22,7 +23,10 @@ import eu.kanade.tachiyomi.ui.browse.anime.source.globalsearch.AnimeSearchScreen
 import eu.kanade.tachiyomi.ui.browse.anime.source.globalsearch.AnimeSourceFilter
 import eu.kanade.tachiyomi.util.system.LocaleHelper
 import tachiyomi.domain.entries.anime.model.Anime
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.global_search_no_results
 import tachiyomi.presentation.core.components.material.Scaffold
+import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
 fun GlobalAnimeSearchScreen(
@@ -156,7 +160,10 @@ internal fun GlobalSearchContent(
 
                         is AnimeSearchItemResult.Error -> {
                             GlobalSearchErrorResultItem(
-                                message = result.throwable.message,
+                                message = globalSearchErrorMessage(
+                                    result.throwable,
+                                    stringResource(FXMR.strings.global_search_no_results),
+                                ),
                                 onRetry = { onRetrySource(source) },
                             )
                         }
