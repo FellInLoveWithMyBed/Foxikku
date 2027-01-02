@@ -39,30 +39,46 @@ class CastMediaBuilder {
             thumbnailUrl?.let { addImage(WebImage(it.toUri())) }
         }
 
-        val subtitleTracks = video.subtitleTracks.mapIndexed { index, track ->
+        val subtitleTracks = castTextTracks(video).mapIndexed { index, track ->
             MediaTrack.Builder(index.toLong(), MediaTrack.TYPE_TEXT)
                 .setContentId(track.url)
-                .setContentType(CastUrlPolicy.subtitleContentType(track.url))
+                .setContentType(track.contentType)
                 .setSubtype(MediaTrack.SUBTYPE_SUBTITLES)
                 .setName(track.lang)
                 .build()
         }
 
-        val audioTracks = video.audioTracks.mapIndexed { index, track ->
-            MediaTrack.Builder((subtitleTracks.size + index).toLong(), MediaTrack.TYPE_AUDIO)
-                .setContentId(track.url)
-                .setName(track.lang)
-                .setContentType(CastUrlPolicy.videoContentType(track.url))
-                .build()
-        }
-
+        // FOX --> Chromecast: the default receiver (CC1AD845) supports only text tracks from the
+        // API. A side-loaded audio track plays as its own stream, so after a seek the video moves
+        // and the audio stays behind. Send no audio tracks: the receiver plays the audio inside
+        // the video stream, which always seeks together with the picture.
         return MediaInfo.Builder(videoUrl)
             .setContentType(contentType)
             .setStreamType(MediaInfo.STREAM_TYPE_BUFFERED)
             .setMetadata(metadata)
             .setStreamDuration(durationMs)
-            .setMediaTracks(subtitleTracks + audioTracks)
+            .apply { if (subtitleTracks.isNotEmpty()) setMediaTracks(subtitleTracks) }
             .build()
+        // FOX <--
     }
 }
+
+// FOX --> Chromecast: the default receiver (CC1AD845) supports only text tracks from the API.
+// A side-loaded audio track plays as its own stream, so after a seek the video moves and the
+// audio stays behind. Only subtitle tracks are sent; the audio inside the video stream always
+// seeks together with the picture.
+internal data class CastTextTrack(
+    val url: String,
+    val lang: String,
+    val contentType: String,
+)
+
+internal fun castTextTracks(video: Video): List<CastTextTrack> =
+    video.subtitleTracks.map { track ->
+        CastTextTrack(
+            url = track.url,
+            lang = track.lang,
+            contentType = CastUrlPolicy.subtitleContentType(track.url),
+        )
+    }
 // FOX <--
