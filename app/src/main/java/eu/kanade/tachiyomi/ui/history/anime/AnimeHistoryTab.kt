@@ -162,7 +162,7 @@ fun Screen.animeHistoryTab(
                         onDismissRequest = onDismissRequest,
                         onClickTitle = { navigator.push(AnimeScreen(dialog.oldAnime.id)) },
                         onClickSeasons = {
-                            navigator.push(MigrateSeasonSelectScreen(dialog.oldAnime, dialog.newAnime))
+                            navigator.push(MigrateSeasonSelectScreen(dialog.oldAnime.id, dialog.newAnime.id))
                         },
                         onPopScreen = { navigator.replace(AnimeScreen(dialog.oldAnime.id)) },
                     )

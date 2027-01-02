@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalConfiguration
@@ -31,6 +32,7 @@ import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.webview.WebViewScreen
 import kotlinx.coroutines.launch
 import mihon.presentation.core.util.collectAsLazyPagingItems
+import tachiyomi.domain.entries.anime.interactor.GetAnime
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.action_filter
@@ -39,9 +41,11 @@ import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
 import tachiyomi.presentation.core.screens.LoadingScreen
 import tachiyomi.source.local.entries.anime.LocalAnimeSource
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 
 data class AnimeSourceSearchScreen(
-    private val oldAnime: Anime,
+    private val oldAnimeId: Long,
     private val sourceId: Long,
     private val query: String?,
 ) : Screen() {
@@ -59,6 +63,16 @@ data class AnimeSourceSearchScreen(
 
         val screenModel = rememberScreenModel { BrowseAnimeSourceScreenModel(sourceId, query) }
         val state by screenModel.state.collectAsState()
+
+        val getAnime = remember { Injekt.get<GetAnime>() }
+        val oldAnimeState by produceState<Anime?>(initialValue = null, key1 = oldAnimeId) {
+            value = getAnime.await(oldAnimeId)
+        }
+        val oldAnime = oldAnimeState
+        if (oldAnime == null) {
+            LoadingScreen()
+            return
+        }
 
         val snackbarHostState = remember { SnackbarHostState() }
 
@@ -129,7 +143,7 @@ data class AnimeSourceSearchScreen(
                     screenModel = rememberScreenModel { MigrateAnimeDialogScreenModel() },
                     onDismissRequest = onDismissRequest,
                     onClickTitle = { navigator.push(AnimeScreen(dialog.newAnime.id)) },
-                    onClickSeasons = { navigator.push(MigrateSeasonSelectScreen(oldAnime, dialog.newAnime)) },
+                    onClickSeasons = { navigator.push(MigrateSeasonSelectScreen(oldAnime.id, dialog.newAnime.id)) },
                     onPopScreen = {
                         scope.launch {
                             navigator.popUntilRoot()

@@ -4,6 +4,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
@@ -21,14 +22,17 @@ import eu.kanade.tachiyomi.ui.browse.anime.migration.search.MigrateAnimeDialogSc
 import eu.kanade.tachiyomi.ui.entries.anime.AnimeScreen
 import eu.kanade.tachiyomi.ui.webview.WebViewScreen
 import mihon.presentation.core.util.collectAsLazyPagingItems
+import tachiyomi.domain.entries.anime.interactor.GetAnime
 import tachiyomi.domain.entries.anime.model.Anime
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.screens.LoadingScreen
 import tachiyomi.source.local.entries.anime.LocalAnimeSource
+import uy.kohesive.injekt.Injekt
+import uy.kohesive.injekt.api.get
 
 data class MigrateSeasonSelectScreen(
-    private val oldAnime: Anime,
-    private val anime: Anime,
+    private val oldAnimeId: Long,
+    private val animeId: Long,
 ) : Screen() {
     @Composable
     override fun Content() {
@@ -39,6 +43,20 @@ data class MigrateSeasonSelectScreen(
 
         val uriHandler = LocalUriHandler.current
         val navigator = LocalNavigator.currentOrThrow
+
+        val getAnime = remember { Injekt.get<GetAnime>() }
+        val animeState by produceState<Anime?>(initialValue = null, key1 = animeId) {
+            value = getAnime.await(animeId)
+        }
+        val oldAnimeState by produceState<Anime?>(initialValue = null, key1 = oldAnimeId) {
+            value = getAnime.await(oldAnimeId)
+        }
+        val anime = animeState
+        val oldAnime = oldAnimeState
+        if (anime == null || oldAnime == null) {
+            LoadingScreen()
+            return
+        }
 
         val screenModel = rememberScreenModel { MigrateSeasonSelectScreenModel(anime) }
         val state by screenModel.state.collectAsState()
@@ -90,7 +108,7 @@ data class MigrateSeasonSelectScreen(
                     screenModel = rememberScreenModel { MigrateAnimeDialogScreenModel() },
                     onDismissRequest = onDismissRequest,
                     onClickTitle = { navigator.push(AnimeScreen(dialog.newAnime.id)) },
-                    onClickSeasons = { navigator.push(MigrateSeasonSelectScreen(oldAnime, dialog.newAnime)) },
+                    onClickSeasons = { navigator.push(MigrateSeasonSelectScreen(oldAnime.id, dialog.newAnime.id)) },
                     onPopScreen = {
                         onDismissRequest()
                     },

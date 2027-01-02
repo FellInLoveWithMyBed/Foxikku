@@ -1,5 +1,7 @@
 package eu.kanade.tachiyomi.ui.entries.anime
 
+import eu.kanade.tachiyomi.ui.browse.anime.migration.anime.season.MigrateSeasonSelectScreen
+import eu.kanade.tachiyomi.ui.browse.anime.migration.search.AnimeSourceSearchScreen
 import io.kotest.matchers.shouldBe
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -50,5 +52,18 @@ class AnimeSavedStateSerializationTest {
 
         copy shouldBe original
         copy.memo shouldBe JsonObject(emptyMap())
+    }
+
+    @Test
+    fun `migration screens save only ids`() {
+        val seasonScreen = MigrateSeasonSelectScreen(oldAnimeId = 1L, animeId = 2L)
+        val searchScreen = AnimeSourceSearchScreen(oldAnimeId = 3L, sourceId = 4L, query = "query")
+
+        roundTrip(seasonScreen) shouldBe MigrateSeasonSelectScreen(oldAnimeId = 1L, animeId = 2L)
+        roundTrip(searchScreen) shouldBe AnimeSourceSearchScreen(
+            oldAnimeId = 3L,
+            sourceId = 4L,
+            query = "query",
+        )
     }
 }

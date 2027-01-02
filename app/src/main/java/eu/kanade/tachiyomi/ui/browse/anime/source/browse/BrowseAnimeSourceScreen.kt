@@ -349,7 +349,9 @@ data class BrowseAnimeSourceScreen(
                     screenModel = MigrateAnimeDialogScreenModel(),
                     onDismissRequest = onDismissRequest,
                     onClickTitle = { navigator.push(AnimeScreen(dialog.oldAnime.id)) },
-                    onClickSeasons = { navigator.push(MigrateSeasonSelectScreen(dialog.oldAnime, dialog.newAnime)) },
+                    onClickSeasons = {
+                        navigator.push(MigrateSeasonSelectScreen(dialog.oldAnime.id, dialog.newAnime.id))
+                    },
                     onPopScreen = {
                         onDismissRequest()
                     },

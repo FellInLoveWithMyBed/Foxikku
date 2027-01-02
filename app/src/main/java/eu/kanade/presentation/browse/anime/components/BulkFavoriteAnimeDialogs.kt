@@ -55,7 +55,7 @@ fun BulkFavoriteAnimeDialogs(
                 onDismissRequest = screenModel::dismissDialog,
                 onClickTitle = { navigator?.push(AnimeScreen(dialog.oldEntry.id)) },
                 onClickSeasons = {
-                    navigator?.push(MigrateSeasonSelectScreen(dialog.oldEntry, dialog.newEntry))
+                    navigator?.push(MigrateSeasonSelectScreen(dialog.oldEntry.id, dialog.newEntry.id))
                 },
                 onPopScreen = {
                     screenModel.dismissDialog()

@@ -39,7 +39,7 @@ class MigrateAnimeSearchScreen(private val animeId: Long) : Screen() {
             onRetrySource = screenModel::retrySource,
             onClickSource = { source ->
                 dialogState.anime?.let {
-                    navigator.push(AnimeSourceSearchScreen(it, source.id, state.searchQuery))
+                    navigator.push(AnimeSourceSearchScreen(it.id, source.id, state.searchQuery))
                 }
             },
             onClickItem = { anime ->
@@ -63,7 +63,7 @@ class MigrateAnimeSearchScreen(private val animeId: Long) : Screen() {
                     onClickTitle = {
                         navigator.push(AnimeScreen(dialog.anime.id, true))
                     },
-                    onClickSeasons = { navigator.push(MigrateSeasonSelectScreen(oldAnime, dialog.anime)) },
+                    onClickSeasons = { navigator.push(MigrateSeasonSelectScreen(oldAnime.id, dialog.anime.id)) },
                     onPopScreen = {
                         if (navigator.lastItem is AnimeScreen) {
                             val lastItem = navigator.lastItem
