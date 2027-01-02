@@ -272,6 +272,9 @@ class NotificationReceiver : BroadcastReceiver() {
                 }
             } catch (e: Exception) {
                 logcat(LogPriority.ERROR, e)
+                withContext(Dispatchers.Main) {
+                    context.toast(context.stringResource(AYMR.strings.download_error))
+                }
             } finally {
                 pendingResult.finish()
             }
@@ -305,6 +308,9 @@ class NotificationReceiver : BroadcastReceiver() {
                 }
             } catch (e: Exception) {
                 logcat(LogPriority.ERROR, e)
+                withContext(Dispatchers.Main) {
+                    context.toast(context.stringResource(AYMR.strings.download_error))
+                }
             } finally {
                 pendingResult.finish()
             }
