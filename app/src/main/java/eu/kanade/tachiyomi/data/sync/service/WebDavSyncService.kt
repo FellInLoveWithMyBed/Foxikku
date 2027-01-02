@@ -27,6 +27,7 @@ import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.empty_backup_error
 import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.sync_conflict_detected
 import tachiyomi.i18n.fox.webdav_invalid_settings
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
@@ -222,7 +223,7 @@ class WebDavSyncService(
 
             response.code == HTTP_PRECONDITION_FAILED -> {
                 response.close()
-                notifier.showSyncError("Sync conflict detected. Another device changed the remote backup.")
+                notifier.showSyncError(context.stringResource(FXMR.strings.sync_conflict_detected))
                 false
             }
 

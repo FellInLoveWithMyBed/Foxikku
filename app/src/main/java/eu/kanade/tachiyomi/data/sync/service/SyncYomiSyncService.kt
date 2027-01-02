@@ -23,6 +23,8 @@ import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.empty_backup_error
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.sync_conflict_try_again
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
 import java.util.concurrent.TimeUnit
@@ -154,7 +156,7 @@ class SyncYomiSyncService(
             syncPreferences.lastSyncEtag().set(newETag)
             true
         } else if (response.code == HTTP_PRECONDITION_FAILED) {
-            notifier.showSyncError("Sync data changed on another device. Please sync again.")
+            notifier.showSyncError(context.stringResource(FXMR.strings.sync_conflict_try_again))
             false
         } else {
             val responseBody = response.body.string()

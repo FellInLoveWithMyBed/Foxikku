@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.data.sync.service
 
 import android.content.Context
+import android.content.res.Resources
 import eu.kanade.domain.sync.SyncPreferences
 import eu.kanade.tachiyomi.data.backup.models.Backup
 import eu.kanade.tachiyomi.data.backup.models.BackupManga
@@ -8,6 +9,7 @@ import eu.kanade.tachiyomi.data.sync.SyncNotifier
 import eu.kanade.tachiyomi.data.testutil.FakePreferenceStore
 import eu.kanade.tachiyomi.data.testutil.LocalHttpServer
 import io.kotest.matchers.shouldBe
+import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
@@ -19,7 +21,11 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.protobuf.ProtoBuf
 import okhttp3.Credentials
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import tachiyomi.i18n.fox.FXMR
+import tachiyomi.i18n.fox.sync_conflict_detected
+import tachiyomi.i18n.fox.sync_conflict_try_again
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -29,8 +35,16 @@ class SyncServicesTest {
         encodeDefaults = true
         ignoreUnknownKeys = true
     }
+    private val resources = mockk<Resources>(relaxed = true)
     private val context = mockk<Context>(relaxed = true)
     private val notifier = mockk<SyncNotifier>(relaxed = true)
+
+    @BeforeEach
+    fun stubSyncConflictStrings() {
+        every { context.resources } returns resources
+        every { resources.getString(FXMR.strings.sync_conflict_try_again.resourceId) } returns "conflict try again"
+        every { resources.getString(FXMR.strings.sync_conflict_detected.resourceId) } returns "conflict detected"
+    }
 
     @Test
     fun `sync yomi uploads a new backup and keeps the returned etag`() = withServer({ request ->
@@ -68,7 +82,7 @@ class SyncServicesTest {
         service.doSync(syncData(localBackup())) shouldBe null
 
         preferences.lastSyncEtag().get() shouldBe ""
-        verify(exactly = 1) { notifier.showSyncError("Sync data changed on another device. Please sync again.") }
+        verify(exactly = 1) { notifier.showSyncError("conflict try again") }
     }
 
     @Test
@@ -136,7 +150,7 @@ class SyncServicesTest {
         service.doSync(syncData(localBackup())) shouldBe null
 
         preferences.lastSyncEtag().get() shouldBe ""
-        verify(exactly = 1) { notifier.showSyncError(any()) }
+        verify(exactly = 1) { notifier.showSyncError("conflict detected") }
     }
 
     @Test
